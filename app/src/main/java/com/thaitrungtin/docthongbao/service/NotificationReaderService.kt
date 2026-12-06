@@ -43,6 +43,9 @@ import com.thaitrungtin.docthongbao.core.NotificationGuardEvaluator
 import com.thaitrungtin.docthongbao.core.NotificationPayload
 import com.thaitrungtin.docthongbao.core.RuntimeEnvironment
 import com.thaitrungtin.docthongbao.core.SpeechOptions
+import com.thaitrungtin.docthongbao.core.UnreadNotifEntry
+import com.thaitrungtin.docthongbao.core.UnreadNotifFilter
+import com.thaitrungtin.docthongbao.core.UnreadNotifStore
 import com.thaitrungtin.docthongbao.core.VoiceSpeaker
 import com.thaitrungtin.docthongbao.data.AppConditionOverrides
 import com.thaitrungtin.docthongbao.data.AppPriority
@@ -240,7 +243,7 @@ class NotificationReaderService : NotificationListenerService() {
         setConnected(true)
         syncKeepAliveState()
         MediaSessionBridge.startObserving(this)
-        seedActiveDeliveryNotifications()
+        seedActiveNotificationsForIsland()
         IslandOverlayManager.refreshContent()
         if (HomeInfoWidgetProvider.hasActiveWidgets(this)) {
             HomeInfoWidgetProvider.updateNow(this)
@@ -322,6 +325,7 @@ class NotificationReaderService : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         val key = sbn?.key ?: return
         DeliveryTrackerStore.onNotificationRemoved(key)
+        UnreadNotifStore.onRemoved(key)
         val pending = pendingTasksByKey.remove(key)
         if (pending != null) {
             pendingTasks.remove(pending)
@@ -330,12 +334,32 @@ class NotificationReaderService : NotificationListenerService() {
         speaker.stopIfTagMatches(key)
     }
 
-    private fun seedActiveDeliveryNotifications() {
+    private fun seedActiveNotificationsForIsland() {
         runCatching {
-            activeNotifications?.forEach { sbn ->
+            val active = activeNotifications ?: return
+            val unread = ArrayList<UnreadNotifEntry>()
+            for (sbn in active) {
                 feedDeliveryTracker(sbn)
+                toUnreadEntryIfEligible(sbn)?.let { unread.add(it) }
             }
+            UnreadNotifStore.replaceAll(unread)
         }
+    }
+
+    private fun toUnreadEntryIfEligible(sbn: StatusBarNotification): UnreadNotifEntry? {
+        val pkg = sbn.packageName ?: return null
+        val n = sbn.notification ?: return null
+        val ok = UnreadNotifFilter.shouldInclude(
+            packageName = pkg,
+            ownPackageName = packageName,
+            isClearable = sbn.isClearable,
+            isOngoing = sbn.isOngoing || (n.flags and Notification.FLAG_ONGOING_EVENT) != 0,
+            isForegroundService = (n.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0,
+            isGroupSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0,
+            category = n.category
+        )
+        if (!ok) return null
+        return UnreadNotifEntry(key = sbn.key, packageName = pkg, postTimeMs = sbn.postTime)
     }
 
     private fun feedDeliveryTracker(sbn: StatusBarNotification) {
@@ -360,8 +384,14 @@ class NotificationReaderService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
         if (sbn == null) return
-        // Always feed Delivery / Ride live tracker for Dynamic Island (even if TTS is muted/paused)
+        // Always feed Delivery / Ride live tracker & Unread App Icons for Dynamic Island (even if TTS is muted/paused)
         feedDeliveryTracker(sbn)
+        val unreadEntry = toUnreadEntryIfEligible(sbn)
+        if (unreadEntry != null) {
+            UnreadNotifStore.onPosted(unreadEntry)
+        } else {
+            UnreadNotifStore.onRemoved(sbn.key)
+        }
         if (!settings.masterEnabled) return
 
         val pkg = sbn.packageName ?: return

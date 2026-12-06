@@ -620,7 +620,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:max="68" />
+                        android:max="88" />
 
                     <TextView
                         android:id="@+id/btnTestIslandDelivery"

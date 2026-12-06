@@ -939,7 +939,8 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             val theme = resolveTheme(context, prefs.themeStyle, today)
             val layoutStyle = prefs.layoutStyle
 
-            root.findViewById<View>(R.id.wRoot)?.setBackgroundResource(theme.rootBgRes)
+            val rootBgView = root.findViewById<View>(R.id.wRoot) ?: root
+            rootBgView.setBackgroundResource(theme.rootBgRes)
             root.findViewById<View>(R.id.wCompassPill)?.setBackgroundResource(theme.pillBgRes)
             root.findViewById<View>(R.id.wMusicPill)?.setBackgroundResource(theme.pillBgRes)
             root.findViewById<TextClock>(R.id.wClockTime)?.setTextColor(theme.primaryColor)

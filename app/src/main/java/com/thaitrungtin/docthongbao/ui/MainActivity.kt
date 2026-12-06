@@ -1462,10 +1462,10 @@ class MainActivity : AppCompatActivity() {
             IslandOverlayManager.onSettingsChanged(this)
         })
 
-        sbIslandW.progress = (widgetPrefs.islandWidthOffsetDp + 24).coerceIn(0, 68)
+        sbIslandW.progress = (widgetPrefs.islandWidthOffsetDp + 48).coerceIn(0, 88)
         updateIslandWidthLabel(widgetPrefs.islandWidthOffsetDp)
         sbIslandW.setOnSeekBarChangeListener(simpleSeekListener { p ->
-            val offset = p - 24
+            val offset = p - 48
             widgetPrefs.islandWidthOffsetDp = offset
             updateIslandWidthLabel(offset)
             IslandOverlayManager.onSettingsChanged(this)

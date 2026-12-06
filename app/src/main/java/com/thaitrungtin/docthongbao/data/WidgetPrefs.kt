@@ -104,8 +104,8 @@ class WidgetPrefs(context: Context) {
         set(value) = prefs.edit().putInt(KEY_ISLAND_Y_DP, value.coerceIn(0, 44)).apply()
 
     var islandWidthOffsetDp: Int
-        get() = prefs.getInt(KEY_ISLAND_W_DP, 0).coerceIn(-24, 44)
-        set(value) = prefs.edit().putInt(KEY_ISLAND_W_DP, value.coerceIn(-24, 44)).apply()
+        get() = prefs.getInt(KEY_ISLAND_W_DP, 0).coerceIn(-48, 40)
+        set(value) = prefs.edit().putInt(KEY_ISLAND_W_DP, value.coerceIn(-48, 40)).apply()
 
     fun saveWeather(snapshot: WeatherSnapshot) {
         val encodedDays = snapshot.days.take(4).joinToString(";") { d ->

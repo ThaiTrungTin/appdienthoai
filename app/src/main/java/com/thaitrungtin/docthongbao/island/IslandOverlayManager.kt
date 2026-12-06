@@ -13,6 +13,7 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -38,7 +39,7 @@ import com.thaitrungtin.docthongbao.core.MediaSessionBridge
 import com.thaitrungtin.docthongbao.core.MediaTimeFormatter
 import com.thaitrungtin.docthongbao.core.RamBoostHelper
 import com.thaitrungtin.docthongbao.core.TrackedOrder
-import com.thaitrungtin.docthongbao.core.WidgetColorPalette
+import com.thaitrungtin.docthongbao.core.UnreadNotifStore
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
 import com.thaitrungtin.docthongbao.ui.AudioOutputPopupActivity
 import com.thaitrungtin.docthongbao.widget.HomeInfoWidgetProvider
@@ -63,7 +64,11 @@ private sealed class IslandPage(val id: String, val tabLabel: String) {
  *     the punch-hole camera inside the status bar on Android 14/15 HyperOS).
  *  2. Fallback: Service/App host with SYSTEM_ALERT_WINDOW -> TYPE_APPLICATION_OVERLAY.
  *
- * Automatically hides on screen-off and landscape fullscreen to guarantee zero standby battery drain.
+ * Compact pill features:
+ *  - Dynamically compact width per page + wide user calibration slider down to ~50dp.
+ *  - Widget pill displays authentic app icons of active unread notifications sitting in the shade.
+ *  - Swipe cycle includes an extra Stealth Hidden slot (e.g., 3 pages -> 4th swipe hides pill invisibly
+ *    into the camera punch-hole; swiping across the camera again immediately brings it back!).
  */
 @SuppressLint("StaticFieldLeak")
 object IslandOverlayManager {
@@ -83,6 +88,7 @@ object IslandOverlayManager {
     private var expandedView: View? = null
 
     private var isExpanded = false
+    private var isPillHiddenBySwipe = false
     private var isScreenInteractive = true
     private var isLandscape = false
     private var isDraggingMediaSeek = false
@@ -101,12 +107,17 @@ object IslandOverlayManager {
             lastKnownDeliveryKeys = newKeys
             if (newlyArrived != null) {
                 selectedPageId = "del:${newlyArrived.key}"
+                isPillHiddenBySwipe = false
             }
             syncOverlayState()
         }
     }
 
     private val mediaListener: () -> Unit = {
+        mainHandler.post { syncOverlayState() }
+    }
+
+    private val unreadNotifListener: () -> Unit = {
         mainHandler.post { syncOverlayState() }
     }
 
@@ -133,7 +144,6 @@ object IslandOverlayManager {
             isScreenInteractive = isDeviceInteractive(service)
             ensureListenersRegistered()
             MediaSessionBridge.startObserving(service)
-            // Upgrade existing fallback overlay seamlessly to TYPE_ACCESSIBILITY_OVERLAY
             if (!activeHostIsAccessibility && (pillView != null || expandedView != null)) {
                 detachAllViewsLocked()
             }
@@ -202,6 +212,8 @@ object IslandOverlayManager {
             if (fallbackHost == null) {
                 fallbackHost = context.applicationContext
             }
+            // Unhide immediately when user actively adjusts settings/sliders so they see live changes
+            isPillHiddenBySwipe = false
             ensureListenersRegistered()
             syncOverlayState()
         }
@@ -216,6 +228,7 @@ object IslandOverlayManager {
     }
 
     fun expandToDeliveryDemo(context: Context) {
+        isPillHiddenBySwipe = false
         DeliveryTrackerStore.postDemoOrder()
         mainHandler.post {
             if (fallbackHost == null) fallbackHost = context.applicationContext
@@ -229,6 +242,7 @@ object IslandOverlayManager {
         listenersRegistered = true
         DeliveryTrackerStore.addListener(deliveryListener)
         MediaSessionBridge.addListener(mediaListener)
+        UnreadNotifStore.addListener(unreadNotifListener)
     }
 
     private fun resolveHost(): Pair<Context, Boolean>? {
@@ -257,13 +271,12 @@ object IslandOverlayManager {
         val pages = buildPages(hostCtx, prefs)
         currentPages = pages
 
-        val hasLiveActivity = pages.any { it !is IslandPage.Widget }
+        val hasLiveActivity = pages.any { it !is IslandPage.Widget } || UnreadNotifStore.distinctPackages(1).isNotEmpty()
         if (!hasLiveActivity && !prefs.islandAlwaysShowIdle) {
             detachAllViewsLocked()
             return
         }
 
-        // Ensure selectedPageId always points to a valid active page
         if (pages.none { it.id == selectedPageId }) {
             selectedPageId = pages.first().id
         }
@@ -281,16 +294,14 @@ object IslandOverlayManager {
             if (pillView == null) {
                 attachPillLocked(hostCtx, isAcc)
             }
-            updatePillLayoutParams(hostCtx, prefs)
-            renderPillContent(hostCtx)
+            renderPillContent(hostCtx, prefs)
         }
     }
 
     private fun buildPages(context: Context, prefs: WidgetPrefs): List<IslandPage> {
         val pages = ArrayList<IslandPage>(4)
         if (prefs.islandShowDelivery) {
-            val orders = DeliveryTrackerStore.snapshot()
-            for (o in orders) {
+            for (o in DeliveryTrackerStore.snapshot()) {
                 pages.add(IslandPage.Delivery(o))
             }
         }
@@ -306,30 +317,67 @@ object IslandOverlayManager {
     private fun currentPage(): IslandPage =
         currentPages.firstOrNull { it.id == selectedPageId } ?: currentPages.firstOrNull() ?: IslandPage.Widget
 
-    private fun cyclePage(delta: Int) {
+    /**
+     * Cycles compact pill across [Page 0 .. Page N-1, HIDDEN] -> wrapping smoothly back to visible!
+     * Example with 3 items: 1 -> 2 -> 3 -> Hidden (4th swipe) -> 1 (5th swipe).
+     */
+    private fun cyclePillPage(delta: Int) {
+        val hostCtx = resolveHost()?.first ?: return
+        val prefs = WidgetPrefs(hostCtx)
+        if (currentPages.isEmpty()) return
+
+        if (isPillHiddenBySwipe) {
+            isPillHiddenBySwipe = false
+            selectedPageId = if (delta > 0) currentPages.first().id else currentPages.last().id
+            renderPillContent(hostCtx, prefs)
+            animatePillReveal()
+            return
+        }
+
+        val curIdx = currentPages.indexOfFirst { it.id == selectedPageId }.coerceAtLeast(0)
+        val nextRaw = curIdx + delta
+        if (nextRaw >= currentPages.size || nextRaw < 0) {
+            // Reached past the last (or before first) page -> enter Stealth Hidden state!
+            isPillHiddenBySwipe = true
+            renderPillContent(hostCtx, prefs)
+            return
+        }
+
+        selectedPageId = currentPages[nextRaw].id
+        renderPillContent(hostCtx, prefs)
+        animatePillNudge(delta)
+    }
+
+    private fun cycleExpandedPage(delta: Int) {
         if (currentPages.size <= 1) return
         val curIdx = currentPages.indexOfFirst { it.id == selectedPageId }.coerceAtLeast(0)
         val nextIdx = (curIdx + delta + currentPages.size) % currentPages.size
         selectedPageId = currentPages[nextIdx].id
-
-        val hostCtx = resolveHost()?.first ?: return
-        if (isExpanded) {
-            animateExpandedPageSwitch(delta)
-            renderExpandedContent()
-        } else {
-            animatePillNudge(delta)
-            renderPillContent(hostCtx)
-        }
+        animateExpandedPageSwitch(delta)
+        renderExpandedContent()
     }
 
     private fun animatePillNudge(direction: Int) {
         val view = pillView ?: return
-        val shift = dp(view.context, if (direction > 0) -10 else 10).toFloat()
+        val shift = dp(view.context, if (direction > 0) -8 else 8).toFloat()
         view.animate().cancel()
+        view.scaleX = 1f
         view.translationX = shift
-        view.alpha = 0.78f
+        view.alpha = 0.8f
         view.animate()
             .translationX(0f)
+            .alpha(1f)
+            .setDuration(160L)
+            .start()
+    }
+
+    private fun animatePillReveal() {
+        val view = pillView ?: return
+        view.animate().cancel()
+        view.scaleX = 0.55f
+        view.alpha = 0.2f
+        view.animate()
+            .scaleX(1f)
             .alpha(1f)
             .setDuration(170L)
             .start()
@@ -349,7 +397,7 @@ object IslandOverlayManager {
     }
 
     // =========================================================================
-    // Compact Pill Window
+    // Compact Pill Window (Dynamic Width + Unread App Icons + Swipe-to-Hide)
     // =========================================================================
 
     @SuppressLint("ClickableViewAccessibility")
@@ -366,8 +414,8 @@ object IslandOverlayManager {
         }
 
         val lp = WindowManager.LayoutParams(
-            dp(hostCtx, (164 + prefs.islandWidthOffsetDp).coerceIn(128, 224)),
-            dp(hostCtx, 31),
+            dp(hostCtx, 88),
+            dp(hostCtx, 27),
             windowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -384,8 +432,7 @@ object IslandOverlayManager {
             }
         }
 
-        // Gesture detector: horizontal swipe switches pages, tap or swipe-down expands!
-        val swipeThreshold = dp(hostCtx, 20).toFloat()
+        val swipeThreshold = dp(hostCtx, 18).toFloat()
         val tapSlop = dp(hostCtx, 12).toFloat()
         var downX = 0f
         var downY = 0f
@@ -405,9 +452,10 @@ object IslandOverlayManager {
                         val dy = ev.rawY - downY
                         if (abs(dx) >= swipeThreshold && abs(dx) > abs(dy) * 1.15f) {
                             handled = true
-                            cyclePage(if (dx < 0) 1 else -1)
+                            cyclePillPage(if (dx < 0) 1 else -1)
                         } else if (dy >= swipeThreshold && dy > abs(dx) * 1.15f) {
                             handled = true
+                            isPillHiddenBySwipe = false
                             expandLocked()
                         }
                     }
@@ -418,10 +466,14 @@ object IslandOverlayManager {
                         val dx = ev.rawX - downX
                         val dy = ev.rawY - downY
                         if (abs(dx) <= tapSlop && abs(dy) <= tapSlop) {
-                            expandLocked()
+                            // Tap expands when visible; when hidden, require swipe so accidental touches never pop up.
+                            if (!isPillHiddenBySwipe) {
+                                expandLocked()
+                            }
                         } else if (abs(dx) > abs(dy)) {
-                            cyclePage(if (dx < 0) 1 else -1)
+                            cyclePillPage(if (dx < 0) 1 else -1)
                         } else if (dy > 0) {
+                            isPillHiddenBySwipe = false
                             expandLocked()
                         }
                     }
@@ -444,12 +496,12 @@ object IslandOverlayManager {
         }
     }
 
-    private fun updatePillLayoutParams(hostCtx: Context, prefs: WidgetPrefs) {
+    private fun updatePillLayoutParams(hostCtx: Context, targetWidthDp: Int, yOffsetDp: Int) {
         val wm = activeWindowManager ?: return
         val view = pillView ?: return
         val lp = pillLayoutParams ?: return
-        val targetW = dp(hostCtx, (164 + prefs.islandWidthOffsetDp).coerceIn(128, 224))
-        val targetY = dp(hostCtx, prefs.islandYOffsetDp)
+        val targetW = dp(hostCtx, targetWidthDp)
+        val targetY = dp(hostCtx, yOffsetDp)
         if (lp.width != targetW || lp.y != targetY) {
             lp.width = targetW
             lp.y = targetY
@@ -457,18 +509,57 @@ object IslandOverlayManager {
         }
     }
 
-    private fun renderPillContent(context: Context) {
+    private fun renderPillContent(context: Context, prefs: WidgetPrefs) {
         val view = pillView ?: return
+        val leftGroup = view.findViewById<View>(R.id.islandPillLeft)
+        val rightGroup = view.findViewById<View>(R.id.islandPillRight)
+        val spacer = view.findViewById<View>(R.id.islandCameraSpacer)
+
         val ivIcon = view.findViewById<ImageView>(R.id.islandPillIcon)
-        val tvLeft = view.findViewById<TextView>(R.id.islandPillLeftText)
+        val ivNotifL0 = view.findViewById<ImageView>(R.id.islandNotifL0)
+        val ivNotifL1 = view.findViewById<ImageView>(R.id.islandNotifL1)
+
         val eqFlipper = view.findViewById<ViewFlipper>(R.id.islandPillEqFlipper)
         val eqPaused = view.findViewById<ImageView>(R.id.islandPillEqPaused)
         val tvRight = view.findViewById<TextView>(R.id.islandPillRightText)
+        val ivNotifR0 = view.findViewById<ImageView>(R.id.islandNotifR0)
+        val ivNotifR1 = view.findViewById<ImageView>(R.id.islandNotifR1)
+        val tvNotifMore = view.findViewById<TextView>(R.id.islandNotifMore)
+
+        // Stealth Hidden State: invisible 48dp touch strip directly over camera punch-hole!
+        // Swiping left/right across the camera brings the pill right back.
+        if (isPillHiddenBySwipe) {
+            view.background = null
+            leftGroup.visibility = View.GONE
+            rightGroup.visibility = View.GONE
+            spacer.visibility = View.GONE
+            updatePillLayoutParams(context, targetWidthDp = 48, yOffsetDp = prefs.islandYOffsetDp)
+            return
+        }
+
+        // Visible Pill State
+        view.setBackgroundResource(R.drawable.bg_island_pill)
+        leftGroup.visibility = View.VISIBLE
+        rightGroup.visibility = View.VISIBLE
+        spacer.visibility = View.VISIBLE
+
+        // Reset all slot views first
+        ivIcon.visibility = View.GONE
+        ivNotifL0.visibility = View.GONE
+        ivNotifL1.visibility = View.GONE
+        eqFlipper.visibility = View.GONE
+        eqPaused.visibility = View.GONE
+        tvRight.visibility = View.GONE
+        ivNotifR0.visibility = View.GONE
+        ivNotifR1.visibility = View.GONE
+        tvNotifMore.visibility = View.GONE
+
+        val widthAdj = prefs.islandWidthOffsetDp
+        val baseWidthDp: Int
 
         when (val page = currentPage()) {
             is IslandPage.Delivery -> {
                 val order = page.order
-                tvLeft.visibility = View.GONE
                 ivIcon.visibility = View.VISIBLE
                 val appBmp = loadRoundedAppIcon(context, order.packageName, 44)
                 if (appBmp != null) {
@@ -478,15 +569,13 @@ object IslandOverlayManager {
                     ivIcon.setImageResource(R.drawable.ic_island_delivery)
                     ivIcon.setColorFilter(order.accentColor)
                 }
-                eqFlipper.visibility = View.GONE
-                eqPaused.visibility = View.GONE
                 tvRight.visibility = View.VISIBLE
                 tvRight.text = order.compactBadge
                 tvRight.setTextColor(order.accentColor)
+                baseWidthDp = 112
             }
             is IslandPage.Music -> {
                 val snap = page.snapshot
-                tvLeft.visibility = View.GONE
                 ivIcon.visibility = View.VISIBLE
                 ivIcon.clearColorFilter()
                 ivIcon.setImageBitmap(
@@ -497,39 +586,74 @@ object IslandOverlayManager {
                         isDark = true
                     )
                 )
-                tvRight.visibility = View.GONE
                 if (snap.isPlaying) {
-                    eqPaused.visibility = View.GONE
                     eqFlipper.visibility = View.VISIBLE
                     if (!eqFlipper.isFlipping) eqFlipper.startFlipping()
                 } else {
-                    eqFlipper.visibility = View.GONE
                     eqPaused.visibility = View.VISIBLE
                 }
+                baseWidthDp = 104
             }
             is IslandPage.Widget -> {
-                ivIcon.visibility = View.GONE
-                tvLeft.visibility = View.VISIBLE
-                val weather = WidgetPrefs(context).loadWeather()
-                tvLeft.text = if (weather != null) "${weather.currentTemp}°" else {
-                    val cal = Calendar.getInstance()
-                    String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
-                }
-                tvLeft.setTextColor(Color.parseColor("#E5E7EB"))
+                // Widget pill displays ONLY authentic app icons of active unread notifications!
+                val unreadPkgs = UnreadNotifStore.distinctPackages(maxCount = 8)
+                val iconCount = unreadPkgs.size
 
-                eqFlipper.visibility = View.GONE
-                eqPaused.visibility = View.GONE
-                tvRight.visibility = View.VISIBLE
-                val bat = DeviceStatusReader.readPhoneBattery(context)
-                if (bat.isCharging && bat.chargingWatts != null) {
-                    tvRight.text = "⚡${bat.chargingWatts}W"
-                    tvRight.setTextColor(WidgetColorPalette.chargingPowerColor(bat.chargingWatts, isDark = true))
-                } else {
-                    tvRight.text = "${bat.percent}%"
-                    tvRight.setTextColor(WidgetColorPalette.batteryColor(bat.percent, isDark = true))
+                fun bindNotifIcon(target: ImageView, pkg: String?) {
+                    if (pkg == null) {
+                        target.visibility = View.GONE
+                        return
+                    }
+                    val bmp = loadRoundedAppIcon(context, pkg, 42)
+                    if (bmp != null) {
+                        target.clearColorFilter()
+                        target.setImageBitmap(bmp)
+                        target.visibility = View.VISIBLE
+                    } else {
+                        target.visibility = View.GONE
+                    }
+                }
+
+                when (iconCount) {
+                    0 -> {
+                        baseWidthDp = 56
+                    }
+                    1 -> {
+                        bindNotifIcon(ivNotifL0, unreadPkgs[0])
+                        baseWidthDp = 76
+                    }
+                    2 -> {
+                        bindNotifIcon(ivNotifL0, unreadPkgs[0])
+                        bindNotifIcon(ivNotifR0, unreadPkgs[1])
+                        baseWidthDp = 82
+                    }
+                    3 -> {
+                        bindNotifIcon(ivNotifL0, unreadPkgs[0])
+                        bindNotifIcon(ivNotifL1, unreadPkgs[1])
+                        bindNotifIcon(ivNotifR0, unreadPkgs[2])
+                        baseWidthDp = 100
+                    }
+                    4 -> {
+                        bindNotifIcon(ivNotifL0, unreadPkgs[0])
+                        bindNotifIcon(ivNotifL1, unreadPkgs[1])
+                        bindNotifIcon(ivNotifR0, unreadPkgs[2])
+                        bindNotifIcon(ivNotifR1, unreadPkgs[3])
+                        baseWidthDp = 112
+                    }
+                    else -> {
+                        bindNotifIcon(ivNotifL0, unreadPkgs[0])
+                        bindNotifIcon(ivNotifL1, unreadPkgs[1])
+                        bindNotifIcon(ivNotifR0, unreadPkgs[2])
+                        tvNotifMore.text = "+${iconCount - 3}"
+                        tvNotifMore.visibility = View.VISIBLE
+                        baseWidthDp = 116
+                    }
                 }
             }
         }
+
+        val finalWidthDp = (baseWidthDp + widthAdj).coerceIn(46, 180)
+        updatePillLayoutParams(context, targetWidthDp = finalWidthDp, yOffsetDp = prefs.islandYOffsetDp)
     }
 
     // =========================================================================
@@ -596,8 +720,8 @@ object IslandOverlayManager {
         root.findViewById<View>(R.id.btnIslandCollapse).setOnClickListener { collapseLocked() }
 
         card.ignoredSwipeView = sbProgress
-        card.onSwipeLeft = { cyclePage(1) }
-        card.onSwipeRight = { cyclePage(-1) }
+        card.onSwipeLeft = { cycleExpandedPage(1) }
+        card.onSwipeRight = { cycleExpandedPage(-1) }
         card.onSwipeUp = { collapseLocked() }
         card.onBackRequested = { collapseLocked() }
 
@@ -671,7 +795,6 @@ object IslandOverlayManager {
             activeHostIsAccessibility = isAcc
             expandedView = root
 
-            // Crisp spring-in reveal animation
             card.alpha = 0f
             card.scaleX = 0.92f
             card.scaleY = 0.85f
@@ -695,6 +818,13 @@ object IslandOverlayManager {
         val card = root.findViewById<View>(R.id.islandExpandedCard)
         card.setBackgroundResource(theme.rootBgRes)
         root.findViewById<ImageView>(R.id.btnIslandCollapse)?.setColorFilter(theme.secondaryColor)
+
+        // Ensure drag handle has crisp contrast on both Dark/Night and Light/Dawn themes
+        root.findViewById<View>(R.id.islandDragHandle)?.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(hostCtx, 4).toFloat()
+            setColor(if (theme.isDark) Color.parseColor("#4DFFFFFF") else Color.parseColor("#33111827"))
+        }
 
         // Rebuild interactive tab chips
         val tabBar = root.findViewById<LinearLayout>(R.id.islandTabBar)
@@ -910,11 +1040,10 @@ object IslandOverlayManager {
     private fun bindEmbeddedWidgetPage(context: Context, root: View) {
         val widgetView = root.findViewById<View>(R.id.islandWidgetInclude) ?: return
         HomeInfoWidgetProvider.bindViewPreview(context, widgetView)
-        // Remove nested card background & padding so it sits seamlessly inside the expanded Island card
-        widgetView.findViewById<View>(R.id.wRoot)?.apply {
-            background = null
-            setPadding(0, dp(context, 2), 0, dp(context, 2))
-        }
+        // Strip widgetView's own card background & outer padding directly (Note: <include android:id>
+        // overrides wRoot's id, so modifying widgetView directly fixes the white-card bug on Dark/Night themes!)
+        widgetView.background = null
+        widgetView.setPadding(0, dp(context, 2), 0, dp(context, 2))
     }
 
     private fun wireEmbeddedWidgetClicks(hostCtx: Context, widgetView: View?) {

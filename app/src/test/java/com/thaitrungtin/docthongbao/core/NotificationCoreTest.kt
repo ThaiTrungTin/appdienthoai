@@ -1147,4 +1147,45 @@ class NotificationCoreTest {
             )
         )
     }
+
+    @Test
+    fun unreadNotifFilterKeepsClearableUserAppsNewestFirstAndExcludesOngoingSystem() {
+        // Real user unread apps -> included
+        assertTrue(
+            UnreadNotifFilter.shouldInclude(
+                packageName = "com.zing.zalo",
+                ownPackageName = "com.thaitrungtin.docthongbao",
+                isClearable = true,
+                isOngoing = false,
+                isForegroundService = false,
+                isGroupSummary = false,
+                category = "msg"
+            )
+        )
+        // Own app / ongoing / foreground / group summary / systemUI -> excluded
+        assertFalse(
+            UnreadNotifFilter.shouldInclude("com.thaitrungtin.docthongbao", "com.thaitrungtin.docthongbao", true, false, false, false, null)
+        )
+        assertFalse(
+            UnreadNotifFilter.shouldInclude("com.spotify.music", "com.thaitrungtin.docthongbao", false, true, true, false, "transport")
+        )
+        assertFalse(
+            UnreadNotifFilter.shouldInclude("com.android.systemui", "com.thaitrungtin.docthongbao", true, false, false, false, null)
+        )
+        assertFalse(
+            UnreadNotifFilter.shouldInclude("com.zing.zalo", "com.thaitrungtin.docthongbao", true, false, false, true, "msg")
+        )
+
+        // Deduplicates by package & sorts newest-first
+        val list = listOf(
+            UnreadNotifEntry("k1", "com.zing.zalo", 1000L),
+            UnreadNotifEntry("k2", "com.facebook.orca", 3000L),
+            UnreadNotifEntry("k3", "com.zing.zalo", 5000L),
+            UnreadNotifEntry("k4", "com.google.android.gm", 2000L)
+        )
+        assertEquals(
+            listOf("com.zing.zalo", "com.facebook.orca", "com.google.android.gm"),
+            UnreadNotifFilter.distinctLatestPackages(list)
+        )
+    }
 }
