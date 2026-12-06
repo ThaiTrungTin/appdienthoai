@@ -1,6 +1,6 @@
 {
-  "versionCode": 14,
-  "versionName": "1.8.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.8.0.apk",
-  "notes": "- Thêm nút Bật/Tắt nhanh Đọc Thông Báo ngay trên thanh vuốt xuống (Trung tâm điều khiển / Quick Settings Tile): tắt là im sạch 100%, bật lên là chạy lại theo đúng cài đặt sẵn\n- Thêm nút lọc nhanh 'Đang bật' (gộp Thường + Q.Trọng) ở tab Ứng dụng\n- Tự động hủy/im tiếng ngay khi bạn vuốt xóa hoặc bấm mở thông báo đó"
+  "versionCode": 15,
+  "versionName": "1.8.1",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.8.1.apk",
+  "notes": "- Sửa lỗi cuộc gọi nhỡ Zalo/Messenger bị đọc thành 'vừa gửi tin nhắn': nay tự phân biệt đọc rõ 'đã nhỡ cuộc gọi thoại' hoặc 'đã nhỡ cuộc gọi video'"
 }

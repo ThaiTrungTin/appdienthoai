@@ -649,4 +649,39 @@ class NotificationCoreTest {
             NotificationGuardEvaluator.blockReason(global, bankExceptions, envScreenOnSilent.copy(isInCall = true))
         )
     }
+
+    @Test
+    fun zaloAndMessengerMissedCallsSpeakVoiceOrVideoInsteadOfMessage() {
+        val zaloMissedVoice = NotificationPayload(
+            packageName = "com.zing.zalo",
+            rawAppName = "Zalo",
+            customAlias = null,
+            title = "Thái Thái",
+            text = "Bạn đã nhỡ cuộc gọi thoại",
+            category = "msg"
+        )
+        assertEquals(
+            "Zalo: Thái Thái, đã nhỡ cuộc gọi thoại",
+            NotificationFormatter.formatSpeech(zaloMissedVoice, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE)
+        )
+
+        val messMissedVideo = NotificationPayload(
+            packageName = "com.facebook.orca",
+            rawAppName = "Messenger",
+            customAlias = null,
+            title = "Thái Thái",
+            text = "Bạn đã bỏ lỡ cuộc gọi video từ Thái Thái",
+            category = "msg"
+        )
+        assertEquals(
+            "Messenger: Thái Thái, đã nhỡ cuộc gọi video",
+            NotificationFormatter.formatSpeech(messMissedVideo, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE)
+        )
+
+        val messEnglishMissedVideo = messMissedVideo.copy(text = "Missed video call")
+        assertEquals(
+            "Messenger: Thái Thái, đã nhỡ cuộc gọi video",
+            NotificationFormatter.formatSpeech(messEnglishMissedVideo, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE)
+        )
+    }
 }

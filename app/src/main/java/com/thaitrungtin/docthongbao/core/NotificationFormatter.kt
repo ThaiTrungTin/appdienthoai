@@ -139,6 +139,7 @@ object NotificationFormatter {
             ImportantReadMode.SENDER_MESSAGE -> formatImportantSender(
                 appName = appName,
                 cleanTitle = cleanTitle,
+                cleanBody = cleanBody,
                 isMessaging = isMessagingNotification(payload)
             )
             ImportantReadMode.TITLE_ONLY -> {
@@ -261,8 +262,17 @@ object NotificationFormatter {
     private fun formatImportantSender(
         appName: String,
         cleanTitle: String,
+        cleanBody: String,
         isMessaging: Boolean
     ): String {
+        val missedCallLabel = detectMissedCallType(cleanTitle, cleanBody)
+        if (missedCallLabel != null) {
+            return when {
+                cleanTitle.isEmpty() -> "$appName: $missedCallLabel"
+                looksLikeNonSenderPhrase(cleanTitle) -> "$appName: $cleanTitle"
+                else -> "$appName: $cleanTitle, $missedCallLabel"
+            }
+        }
         if (cleanTitle.isEmpty()) {
             return "Thông báo quan trọng từ $appName"
         }
@@ -270,6 +280,31 @@ object NotificationFormatter {
             return "$appName: $cleanTitle vừa gửi tin nhắn"
         }
         return "$appName: $cleanTitle"
+    }
+
+    private fun detectMissedCallType(title: String, body: String): String? {
+        val lower = "$title $body".lowercase()
+        val isMissedCall = lower.contains("cuộc gọi nhỡ") ||
+            lower.contains("nhỡ cuộc gọi") ||
+            lower.contains("nhỡ một cuộc gọi") ||
+            lower.contains("bỏ lỡ cuộc gọi") ||
+            lower.contains("bỏ lỡ một cuộc gọi") ||
+            lower.contains("cuộc gọi thoại nhỡ") ||
+            lower.contains("cuộc gọi video nhỡ") ||
+            lower.contains("gọi nhỡ") ||
+            lower.contains("missed call") ||
+            lower.contains("missed a call") ||
+            lower.contains("missed voice call") ||
+            lower.contains("missed audio call") ||
+            lower.contains("missed video call") ||
+            lower.contains("missed a video")
+        if (!isMissedCall) return null
+
+        return if (lower.contains("video")) {
+            "đã nhỡ cuộc gọi video"
+        } else {
+            "đã nhỡ cuộc gọi thoại"
+        }
     }
 
     private fun formatImportantWithBody(
