@@ -11,4 +11,3 @@
 *.keystore
 !debug.keystore
 *.jks
-release/

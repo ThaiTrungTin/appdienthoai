@@ -22,7 +22,7 @@
 
 ## Cài đặt trên điện thoại Android
 
-1. Tải file `.apk` (từ mục **Actions → Build Android APK** hoặc file build cục bộ) và cài đặt.
+1. Tải trực tiếp file APK: [DocThongBao-v1.0.0.apk](https://github.com/ThaiTrungTin/appdienthoai/raw/main/release/DocThongBao-v1.0.0.apk) và cài đặt trên điện thoại.
 2. Mở **Đọc Thông Báo** → bấm **Cấp quyền** để bật quyền **Truy cập thông báo (Notification Access)**.
 3. Nếu điện thoại chưa có giọng Tiếng Việt, vào **Cài đặt TTS** → chọn **Nhận dạng và tổng hợp lời nói của Google** → Tiếng Việt.
 4. *(Khuyên dùng trên Xiaomi, Oppo, Vivo, Samsung)*: Vào tab **Cài đặt → Miễn trừ giới hạn pin** để hệ điều hành không tự đóng dịch vụ khi chạy nền.
