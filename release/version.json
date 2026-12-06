@@ -1,6 +1,6 @@
 {
-  "versionCode": 20,
-  "versionName": "2.3.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.3.0.apk",
-  "notes": "- Thêm 3 kiểu hiển thị chỉ số chọn ngay trong tab Widget: Kết hợp (mặc định: Trái 2 vòng tròn Pin ĐT + Tai nghe · Phải 2 thanh ngang RAM + Bộ nhớ) | 4 Vòng tròn | Thanh ngang.\n- Thêm chế độ màu nền 'Theo giờ' tự chuyển mượt theo 4 khung thời gian trong ngày: Bình minh (05h-08h), Ban ngày (08h-17h), Hoàng hôn (17h-19h), Ban đêm (19h-05h).\n- Hiển thị công suất sạc thực (W) ngay khi cắm sạc (ví dụ 40.6°·25W) để kiểm tra nhanh củ/cáp sạc nhanh.\n- Tích hợp trạm quan trắc khí tượng sân bay thực tế (METAR gần nhất, ví dụ VVTS Tân Sơn Nhất cho TP. HCM / Thủ Đức) giúp nhiệt độ, độ ẩm và hướng gió trên Widget khớp sát với app Thời tiết của máy."
+  "versionCode": 21,
+  "versionName": "2.4.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.4.0.apk",
+  "notes": "- Thêm icon nhiệt kế trước nhiệt độ pin và icon tia sét trước công suất sạc (W) ở cả 3 chế độ bố cục; nới nhẹ phần vòng tròn cho rộng thoáng.\n- Icon tia sét & số W tự đổi màu theo công suất sạc (Vàng <15W · Xanh lá 15-29W · Xanh dương rực >=30W).\n- Thay chữ 'Chưa KN' ở ô Tai nghe bằng icon ngắt kết nối gọn đẹp (vòng tai nghe gạch chéo + icon Bluetooth tắt).\n- Gắn phím tắt 1 chạm trực tiếp cho từng ô trên Widget: Pin -> Cài đặt Pin, Tai nghe -> Cài đặt Bluetooth, RAM -> Xóa RAM / Tăng tốc của máy, Bộ nhớ -> Dọn dẹp của máy, Ngày/Âm lịch -> Tab Widget."
 }

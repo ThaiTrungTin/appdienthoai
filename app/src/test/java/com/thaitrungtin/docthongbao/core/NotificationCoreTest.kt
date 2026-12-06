@@ -956,5 +956,12 @@ class NotificationCoreTest {
         assertEquals(TimeOfDaySlot.NIGHT, WidgetColorPalette.timeOfDaySlot(23))
         assertEquals(TimeOfDaySlot.NIGHT, WidgetColorPalette.timeOfDaySlot(1))
         assertTrue(TimeOfDaySlot.NIGHT.isDark)
+
+        // Charging wattage dynamic alert colors
+        assertEquals(WidgetColorPalette.AMBER_LIGHT, WidgetColorPalette.chargingPowerColor(8, false))
+        assertEquals(WidgetColorPalette.GREEN_LIGHT, WidgetColorPalette.chargingPowerColor(22, false))
+        assertEquals(WidgetColorPalette.SKY_LIGHT, WidgetColorPalette.chargingPowerColor(45, false))
+        assertEquals(WidgetColorPalette.SKY_DARK, WidgetColorPalette.chargingPowerColor(67, true))
+        assertEquals(WidgetColorPalette.AMBER_DARK, WidgetColorPalette.chargingPowerColor(null, true))
     }
 }

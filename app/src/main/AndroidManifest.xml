@@ -44,11 +44,27 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <intent>
+            <action android:name="miui.intent.action.GARBAGE_CLEANUP" />
+        </intent>
+        <intent>
+            <action android:name="miui.intent.action.MEMORY_CLEAN" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.POWER_USAGE_SUMMARY" />
+        </intent>
+        <intent>
+            <action android:name="android.os.storage.action.MANAGE_STORAGE" />
+        </intent>
         <package android:name="com.miui.weather2" />
+        <package android:name="com.miui.securitycenter" />
+        <package android:name="com.miui.cleanmaster" />
         <package android:name="com.android.deskclock" />
         <package android:name="com.google.android.deskclock" />
         <package android:name="com.sec.android.daemonapp" />
+        <package android:name="com.sec.android.lool" />
         <package android:name="com.coloros.weather2" />
+        <package android:name="com.coloros.phonemanager" />
         <package android:name="com.oplus.weather" />
     </queries>
 

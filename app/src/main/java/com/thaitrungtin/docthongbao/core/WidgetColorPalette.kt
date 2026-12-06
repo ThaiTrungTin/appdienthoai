@@ -75,5 +75,17 @@ object WidgetColorPalette {
         return if (isDark) BLUE_DARK else BLUE_LIGHT
     }
 
+    /**
+     * Semantic color for charging wattage icon & readout:
+     * >= 30W: Turbo / HyperCharge (Electric Sky Blue)
+     * 15..29W: Fast Charge (Green)
+     * 1..14W (or unknown): Standard / Slow Charge (Amber)
+     */
+    fun chargingPowerColor(watts: Int?, isDark: Boolean): Int = when {
+        watts != null && watts >= 30 -> if (isDark) SKY_DARK else SKY_LIGHT
+        watts != null && watts >= 15 -> if (isDark) GREEN_DARK else GREEN_LIGHT
+        else -> if (isDark) AMBER_DARK else AMBER_LIGHT
+    }
+
     fun trackColor(isDark: Boolean): Int = if (isDark) TRACK_DARK else TRACK_LIGHT
 }

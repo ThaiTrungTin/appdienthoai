@@ -14,6 +14,7 @@ import kotlin.math.sin
 enum class GaugeIconType {
     PHONE,
     HEADSET,
+    HEADSET_OFF,
     RAM,
     STORAGE
 }
@@ -78,6 +79,7 @@ object WidgetGraphicRenderer {
         trackColor: Int,
         isDark: Boolean,
         isCharging: Boolean = false,
+        chargingBoltColor: Int = Color.parseColor("#F59E0B"),
         sizePx: Int = 128
     ): Bitmap {
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
@@ -113,8 +115,9 @@ object WidgetGraphicRenderer {
         // 3. Center symbol / icon
         val iconColor = if (isDark) Color.parseColor("#E5E7EB") else Color.parseColor("#1F2937")
         when (iconType) {
-            GaugeIconType.PHONE -> drawPhoneIcon(canvas, cx, cy - sizePx * 0.01f, sizePx * 0.19f, iconColor, isCharging)
-            GaugeIconType.HEADSET -> drawHeadsetIcon(canvas, cx, cy - sizePx * 0.01f, sizePx * 0.19f, accentColor)
+            GaugeIconType.PHONE -> drawPhoneIcon(canvas, cx, cy - sizePx * 0.01f, sizePx * 0.19f, iconColor, isCharging, chargingBoltColor)
+            GaugeIconType.HEADSET -> drawHeadsetIcon(canvas, cx, cy - sizePx * 0.01f, sizePx * 0.19f, accentColor, crossedOut = false)
+            GaugeIconType.HEADSET_OFF -> drawHeadsetIcon(canvas, cx, cy - sizePx * 0.01f, sizePx * 0.19f, accentColor, crossedOut = true)
             GaugeIconType.RAM -> drawCenterBadgeText(canvas, cx, cy + sizePx * 0.045f, "RAM", sizePx * 0.175f, iconColor)
             GaugeIconType.STORAGE -> drawCenterBadgeText(canvas, cx, cy + sizePx * 0.045f, "ROM", sizePx * 0.175f, iconColor)
         }
@@ -137,7 +140,8 @@ object WidgetGraphicRenderer {
         cy: Float,
         halfH: Float,
         color: Int,
-        isCharging: Boolean
+        isCharging: Boolean,
+        boltColor: Int
     ) {
         val halfW = halfH * 0.62f
         val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -148,7 +152,6 @@ object WidgetGraphicRenderer {
         val body = RectF(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
         canvas.drawRoundRect(body, halfH * 0.22f, halfH * 0.22f, strokePaint)
 
-        // Top earpiece notch line
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
             strokeWidth = halfH * 0.12f
@@ -157,13 +160,12 @@ object WidgetGraphicRenderer {
         canvas.drawLine(cx - halfW * 0.35f, cy - halfH * 0.66f, cx + halfW * 0.35f, cy - halfH * 0.66f, linePaint)
 
         if (isCharging) {
-            // Crisp amber lightning bolt inside phone body
             val boltPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = Color.parseColor("#F59E0B")
+                this.color = boltColor
                 style = Paint.Style.FILL
             }
-            val bw = halfW * 0.55f
-            val bh = halfH * 0.50f
+            val bw = halfW * 0.58f
+            val bh = halfH * 0.52f
             val path = Path().apply {
                 moveTo(cx + bw * 0.15f, cy - bh * 0.72f)
                 lineTo(cx - bw * 0.75f, cy + bh * 0.14f)
@@ -175,12 +177,18 @@ object WidgetGraphicRenderer {
             }
             canvas.drawPath(path, boltPaint)
         } else {
-            // Home bar indicator at bottom of phone
             canvas.drawLine(cx - halfW * 0.32f, cy + halfH * 0.66f, cx + halfW * 0.32f, cy + halfH * 0.66f, linePaint)
         }
     }
 
-    private fun drawHeadsetIcon(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+    private fun drawHeadsetIcon(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        r: Float,
+        color: Int,
+        crossedOut: Boolean
+    ) {
         val archPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
             style = Paint.Style.STROKE
@@ -201,6 +209,16 @@ object WidgetGraphicRenderer {
         val rightCup = RectF(cx + r * 0.95f - cupW, cupTop, cx + r * 0.95f, cupTop + cupH)
         canvas.drawRoundRect(leftCup, cupW * 0.45f, cupW * 0.45f, cupPaint)
         canvas.drawRoundRect(rightCup, cupW * 0.45f, cupW * 0.45f, cupPaint)
+
+        if (crossedOut) {
+            val slashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                style = Paint.Style.STROKE
+                strokeWidth = r * 0.20f
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawLine(cx - r * 0.95f, cy - r * 0.85f, cx + r * 0.95f, cy + r * 0.85f, slashPaint)
+        }
     }
 
     private fun drawCenterBadgeText(

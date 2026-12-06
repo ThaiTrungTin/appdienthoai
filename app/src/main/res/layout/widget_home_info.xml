@@ -247,74 +247,133 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <!-- Left Card: 2 Circular Gauges (Phone Battery + Headset) -->
+        <!-- Left Card: 2 Circular Gauges (slightly wider so Temp icon + Charging W icon fit comfortably) -->
         <LinearLayout
             android:id="@+id/wHybridLeftCard"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1.05"
+            android:layout_weight="1.18"
             android:background="@drawable/bg_widget_pill_light"
             android:gravity="center"
             android:orientation="horizontal"
-            android:paddingHorizontal="6dp"
+            android:paddingHorizontal="5dp"
             android:paddingVertical="5dp">
 
-            <!-- Phone Battery Ring -->
+            <!-- Phone Battery Ring (tap -> Battery Settings) -->
             <LinearLayout
+                android:id="@+id/wHybBatArea"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_weight="1.22"
                 android:gravity="center"
                 android:orientation="vertical">
 
                 <ImageView
                     android:id="@+id/wHybBatRing"
-                    android:layout_width="54dp"
-                    android:layout_height="54dp"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
                     android:contentDescription="@null"
                     android:scaleType="fitCenter" />
 
-                <TextView
-                    android:id="@+id/wHybBatSub"
-                    android:layout_width="match_parent"
+                <!-- Thermometer icon + Temp °C + Dynamic-colored Charge Bolt icon + W -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:ellipsize="end"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:text="--°C"
-                    android:textColor="#4B5563"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="2dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/wHybTempIcon"
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_w_temp" />
+
+                    <TextView
+                        android:id="@+id/wHybBatTemp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="1dp"
+                        android:maxLines="1"
+                        android:text="--°C"
+                        android:textColor="#4B5563"
+                        android:textSize="9.2sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/wHybChargeGroup"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="3dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:id="@+id/wHybBoltIcon"
+                            android:layout_width="10dp"
+                            android:layout_height="10dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_w_bolt" />
+
+                        <TextView
+                            android:id="@+id/wHybWatts"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="25W"
+                            android:textColor="#F59E0B"
+                            android:textSize="9.2sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
             </LinearLayout>
 
-            <!-- Headset Ring -->
+            <!-- Headset Ring (tap -> Bluetooth Settings) -->
             <LinearLayout
+                android:id="@+id/wHybHsArea"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_weight="0.88"
                 android:gravity="center"
                 android:orientation="vertical">
 
                 <ImageView
                     android:id="@+id/wHybHsRing"
-                    android:layout_width="54dp"
-                    android:layout_height="54dp"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
                     android:contentDescription="@null"
                     android:scaleType="fitCenter" />
 
-                <TextView
-                    android:id="@+id/wHybHsSub"
+                <!-- Disconnected pure icon OR Connected device name -->
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:ellipsize="end"
+                    android:layout_marginTop="2dp"
                     android:gravity="center"
-                    android:maxLines="1"
-                    android:text="Chưa KN"
-                    android:textColor="#6B7280"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/wHybHsOffIcon"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_w_bt_off" />
+
+                    <TextView
+                        android:id="@+id/wHybHsSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:text=""
+                        android:textColor="#6B7280"
+                        android:textSize="9.2sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
@@ -322,21 +381,21 @@
             android:layout_width="6dp"
             android:layout_height="1dp" />
 
-        <!-- Right Stack: 2 Horizontal Bars (RAM + Storage) -->
+        <!-- Right Stack: 2 Horizontal Bars (RAM -> Clear RAM | Storage -> Cleaner) -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1.05"
+            android:layout_weight="0.98"
             android:orientation="vertical">
 
-            <!-- Hybrid RAM Pill -->
+            <!-- Hybrid RAM Pill (tap -> RAM Cleaner / Booster) -->
             <LinearLayout
                 android:id="@+id/wHybRamPill"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_widget_pill_light"
                 android:orientation="vertical"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="8dp"
                 android:paddingVertical="6dp">
 
                 <LinearLayout
@@ -351,21 +410,21 @@
                         android:layout_height="wrap_content"
                         android:text="RAM --%"
                         android:textColor="#111827"
-                        android:textSize="10.2sp"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/wHybRamDetail"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
+                        android:layout_marginStart="3dp"
                         android:layout_weight="1"
                         android:ellipsize="end"
                         android:gravity="end"
                         android:maxLines="1"
                         android:text="--/-- GB"
                         android:textColor="#6B7280"
-                        android:textSize="9.5sp" />
+                        android:textSize="9.2sp" />
                 </LinearLayout>
 
                 <ImageView
@@ -377,7 +436,7 @@
                     android:scaleType="fitXY" />
             </LinearLayout>
 
-            <!-- Hybrid Storage Pill -->
+            <!-- Hybrid Storage Pill (tap -> Storage Cleaner) -->
             <LinearLayout
                 android:id="@+id/wHybStoragePill"
                 android:layout_width="match_parent"
@@ -385,7 +444,7 @@
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_widget_pill_light"
                 android:orientation="vertical"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="8dp"
                 android:paddingVertical="6dp">
 
                 <LinearLayout
@@ -400,21 +459,21 @@
                         android:layout_height="wrap_content"
                         android:text="Bộ nhớ --%"
                         android:textColor="#111827"
-                        android:textSize="10.2sp"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/wHybStorageDetail"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
+                        android:layout_marginStart="3dp"
                         android:layout_weight="1"
                         android:ellipsize="end"
                         android:gravity="end"
                         android:maxLines="1"
                         android:text="--/-- GB"
                         android:textColor="#6B7280"
-                        android:textSize="9.5sp" />
+                        android:textSize="9.2sp" />
                 </LinearLayout>
 
                 <ImageView
@@ -439,80 +498,138 @@
         android:background="@drawable/bg_widget_pill_light"
         android:gravity="center"
         android:orientation="horizontal"
-        android:paddingHorizontal="6dp"
+        android:paddingHorizontal="5dp"
         android:paddingVertical="5dp"
         android:visibility="gone">
 
-        <!-- Ring 1: Phone Battery -->
+        <!-- Ring 1: Phone Battery (tap -> Battery Settings) -->
         <LinearLayout
+            android:id="@+id/wRingBatArea"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_weight="1.18"
             android:gravity="center"
             android:orientation="vertical">
 
             <ImageView
                 android:id="@+id/wRingBat"
-                android:layout_width="54dp"
-                android:layout_height="54dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
                 android:contentDescription="@null"
                 android:scaleType="fitCenter" />
 
-            <TextView
-                android:id="@+id/wRingBatSub"
-                android:layout_width="match_parent"
+            <LinearLayout
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="1"
-                android:text="--°C"
-                android:textColor="#4B5563"
-                android:textSize="9.5sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/wRingTempIcon"
+                    android:layout_width="9.5dp"
+                    android:layout_height="9.5dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_w_temp" />
+
+                <TextView
+                    android:id="@+id/wRingBatTemp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="1dp"
+                    android:maxLines="1"
+                    android:text="--°C"
+                    android:textColor="#4B5563"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/wRingChargeGroup"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/wRingBoltIcon"
+                        android:layout_width="9.5dp"
+                        android:layout_height="9.5dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_w_bolt" />
+
+                    <TextView
+                        android:id="@+id/wRingWatts"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:text="25W"
+                        android:textColor="#F59E0B"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
 
-        <!-- Ring 2: Headset -->
+        <!-- Ring 2: Headset (tap -> Bluetooth Settings) -->
         <LinearLayout
+            android:id="@+id/wRingHsArea"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_weight="0.92"
             android:gravity="center"
             android:orientation="vertical">
 
             <ImageView
                 android:id="@+id/wRingHs"
-                android:layout_width="54dp"
-                android:layout_height="54dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
                 android:contentDescription="@null"
                 android:scaleType="fitCenter" />
 
-            <TextView
-                android:id="@+id/wRingHsSub"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:ellipsize="end"
+                android:layout_marginTop="2dp"
                 android:gravity="center"
-                android:maxLines="1"
-                android:text="Chưa KN"
-                android:textColor="#6B7280"
-                android:textSize="9.5sp"
-                android:textStyle="bold" />
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/wRingHsOffIcon"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_w_bt_off" />
+
+                <TextView
+                    android:id="@+id/wRingHsSub"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text=""
+                    android:textColor="#6B7280"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
         </LinearLayout>
 
-        <!-- Ring 3: RAM -->
+        <!-- Ring 3: RAM (tap -> RAM Cleaner) -->
         <LinearLayout
+            android:id="@+id/wRingRamArea"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_weight="0.95"
             android:gravity="center"
             android:orientation="vertical">
 
             <ImageView
                 android:id="@+id/wRingRam"
-                android:layout_width="54dp"
-                android:layout_height="54dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
                 android:contentDescription="@null"
                 android:scaleType="fitCenter" />
 
@@ -520,27 +637,28 @@
                 android:id="@+id/wRingRamSub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="1"
                 android:text="--/--G"
                 android:textColor="#6B7280"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
 
-        <!-- Ring 4: Storage -->
+        <!-- Ring 4: Storage (tap -> Storage Cleaner) -->
         <LinearLayout
+            android:id="@+id/wRingStorageArea"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_weight="0.95"
             android:gravity="center"
             android:orientation="vertical">
 
             <ImageView
                 android:id="@+id/wRingStorage"
-                android:layout_width="54dp"
-                android:layout_height="54dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
                 android:contentDescription="@null"
                 android:scaleType="fitCenter" />
 
@@ -548,13 +666,13 @@
                 android:id="@+id/wRingStorageSub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="1"
                 android:text="--/--G"
                 android:textColor="#6B7280"
-                android:textSize="9.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -574,15 +692,15 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
-            <!-- Left Pill: Phone Battery + Charging Watts + Temperature -->
+            <!-- Left Pill: Phone Battery + Bolt W + Thermometer Temp (tap -> Battery Settings) -->
             <LinearLayout
                 android:id="@+id/wBatteryPill"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_weight="1.08"
                 android:background="@drawable/bg_widget_pill_light"
                 android:orientation="vertical"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="8dp"
                 android:paddingVertical="6dp">
 
                 <LinearLayout
@@ -593,8 +711,8 @@
 
                     <ImageView
                         android:id="@+id/wBatIcon"
-                        android:layout_width="12dp"
-                        android:layout_height="12dp"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_w_battery" />
 
@@ -602,11 +720,38 @@
                         android:id="@+id/wBatPercent"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="3dp"
+                        android:layout_marginStart="2dp"
                         android:text="--%"
                         android:textColor="#111827"
-                        android:textSize="10.2sp"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/wBarChargeGroup"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="3dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:id="@+id/wBarBoltIcon"
+                            android:layout_width="10.5dp"
+                            android:layout_height="10.5dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_w_bolt" />
+
+                        <TextView
+                            android:id="@+id/wBarWatts"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="25W"
+                            android:textColor="#F59E0B"
+                            android:textSize="9.8sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <TextView
                         android:layout_width="0dp"
@@ -615,8 +760,8 @@
 
                     <ImageView
                         android:id="@+id/wTempIcon"
-                        android:layout_width="12dp"
-                        android:layout_height="12dp"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_w_temp" />
 
@@ -624,10 +769,10 @@
                         android:id="@+id/wBatTemp"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="2dp"
+                        android:layout_marginStart="1dp"
                         android:text="--°C"
                         android:textColor="#4B5563"
-                        android:textSize="10.2sp"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -644,15 +789,15 @@
                 android:layout_width="6dp"
                 android:layout_height="1dp" />
 
-            <!-- Right Pill: Dedicated Headset Slot -->
+            <!-- Right Pill: Dedicated Headset Slot (tap -> Bluetooth Settings) -->
             <LinearLayout
                 android:id="@+id/wHeadsetPill"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_weight="0.92"
                 android:background="@drawable/bg_widget_pill_light"
                 android:orientation="vertical"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="8dp"
                 android:paddingVertical="6dp">
 
                 <LinearLayout
@@ -678,8 +823,16 @@
                         android:maxLines="1"
                         android:text="Tai nghe"
                         android:textColor="#111827"
-                        android:textSize="10.2sp"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/wHeadsetOffIcon"
+                        android:layout_width="12.5dp"
+                        android:layout_height="12.5dp"
+                        android:layout_marginStart="4dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_w_bt_off" />
 
                     <TextView
                         android:id="@+id/wHeadsetBadge"
@@ -687,10 +840,11 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:maxLines="1"
-                        android:text="Chưa KN"
+                        android:text=""
                         android:textColor="#6B7280"
                         android:textSize="10sp"
-                        android:textStyle="bold" />
+                        android:textStyle="bold"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <ImageView
@@ -709,7 +863,7 @@
             android:layout_marginTop="6dp"
             android:orientation="horizontal">
 
-            <!-- RAM Pill -->
+            <!-- RAM Pill (tap -> RAM Cleaner) -->
             <LinearLayout
                 android:id="@+id/wRamPill"
                 android:layout_width="0dp"
@@ -717,7 +871,7 @@
                 android:layout_weight="1"
                 android:background="@drawable/bg_widget_pill_light"
                 android:orientation="vertical"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="8dp"
                 android:paddingVertical="6dp">
 
                 <LinearLayout
@@ -732,21 +886,21 @@
                         android:layout_height="wrap_content"
                         android:text="RAM --%"
                         android:textColor="#111827"
-                        android:textSize="10.2sp"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/wRamDetail"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
+                        android:layout_marginStart="3dp"
                         android:layout_weight="1"
                         android:ellipsize="end"
                         android:gravity="end"
                         android:maxLines="1"
                         android:text="--/-- GB"
                         android:textColor="#6B7280"
-                        android:textSize="9.5sp" />
+                        android:textSize="9.2sp" />
                 </LinearLayout>
 
                 <ImageView
@@ -762,7 +916,7 @@
                 android:layout_width="6dp"
                 android:layout_height="1dp" />
 
-            <!-- Storage Pill -->
+            <!-- Storage Pill (tap -> Storage Cleaner) -->
             <LinearLayout
                 android:id="@+id/wStoragePill"
                 android:layout_width="0dp"
@@ -770,7 +924,7 @@
                 android:layout_weight="1"
                 android:background="@drawable/bg_widget_pill_light"
                 android:orientation="vertical"
-                android:paddingHorizontal="9dp"
+                android:paddingHorizontal="8dp"
                 android:paddingVertical="6dp">
 
                 <LinearLayout
@@ -785,21 +939,21 @@
                         android:layout_height="wrap_content"
                         android:text="Bộ nhớ --%"
                         android:textColor="#111827"
-                        android:textSize="10.2sp"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/wStorageDetail"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
+                        android:layout_marginStart="3dp"
                         android:layout_weight="1"
                         android:ellipsize="end"
                         android:gravity="end"
                         android:maxLines="1"
                         android:text="--/-- GB"
                         android:textColor="#6B7280"
-                        android:textSize="9.5sp" />
+                        android:textSize="9.2sp" />
                 </LinearLayout>
 
                 <ImageView

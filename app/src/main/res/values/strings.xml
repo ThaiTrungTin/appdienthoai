@@ -31,7 +31,7 @@
     <string name="widget_layout_hybrid">Kết hợp</string>
     <string name="widget_layout_rings">4 Vòng tròn</string>
     <string name="widget_layout_bars">Thanh ngang</string>
-    <string name="widget_tap_hint">Chạm đồng hồ mở app Đồng hồ · Chạm la bàn mở app Thời tiết · Chạm nhiệt độ để làm mới · Chạm pin/tai nghe/RAM mở tab này.</string>
+    <string name="widget_tap_hint">Chạm: Đồng hồ → app Đồng hồ · Ngày/Âm lịch → tab này · Thời tiết → làm mới · La bàn → app Thời tiết · Pin → Cài đặt Pin · Tai nghe → Bluetooth · RAM → Xóa RAM · Bộ nhớ → Dọn dẹp máy.</string>
     <string name="section_widget_status">Thiết bị &amp; Quyền Widget</string>
     <string name="widget_headset_label">Tai nghe kết nối (Bluetooth / dây · Trái / Phải / Hộp)</string>
     <string name="widget_memory_label">RAM &amp; Bộ nhớ trong (Realtime)</string>
