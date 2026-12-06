@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.4.1",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.4.1.apk",
-  "notes": "- Đặt mặc định TẮT (Bỏ qua) cho toàn bộ ứng dụng chưa chọn (kể cả ngân hàng/ví), bạn tự gạt bật từng app cần đọc\n- Giữ nguyên danh sách ứng dụng bạn đã cấu hình trước đó"
+  "versionCode": 8,
+  "versionName": "1.4.2",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.4.2.apk",
+  "notes": "- Sửa lỗi MoMo đọc nhầm số điện thoại sau dấu gạch ngang trong lời nhắn (vd: - 0364605514) thành tiền bị trừ\n- Hỗ trợ chuẩn mẫu 'Số tiền 2.000 đ, kèm lời nhắn...' của MoMo và bỏ qua mọi số nằm trong nội dung lời nhắn khi tách số tiền"
 }

@@ -8,7 +8,7 @@ package com.thaitrungtin.docthongbao.core
 object BankNotificationParser {
 
     enum class BankStyle {
-        /** "Bạn đã nhận 10.000 đồng" / "Tài khoản trừ 10.000 đồng" */
+        /** "Bạn đã nhận 10.000 đồng" / "Đã trừ 10.000 đồng" */
         AMOUNT_ONLY,
 
         /** "VCB: Bạn đã nhận 10.000 đồng" / "VCB: Đã trừ 10.000 đồng" */
@@ -75,7 +75,7 @@ object BankNotificationParser {
         "thông báo biến động",
         "số dư hiện tại",
         "số dư mới",
-        "nhận tiền thành công",
+        "nhận tiền",
         "nhận được tiền",
         "chuyển khoản",
         "giao dịch thành công",
@@ -91,44 +91,63 @@ object BankNotificationParser {
         "trừ", "giảm", "ghi nợ", "thanh toán", "đã chuyển", "chuyển đi", "rút tiền", "chi tiêu", "mua hàng", "debit"
     )
 
-    // Signed amount: "+2,000 VND", "- 120.000đ", "+10,000 VNĐ", "VND +10,000"
+    // Real Vietnamese currency amounts never start with '0' (prevents matching phone numbers like 0364605514).
+    private const val NUM_GROUP = """[1-9]\d{0,2}(?:[.,]\d{3})+|[1-9]\d*"""
+    private const val NUM_GROUP_4PLUS = """[1-9]\d{0,2}(?:[.,]\d{3})+|[1-9]\d{3,}"""
+
+    // 1. Signed amount WITH explicit currency unit: "+2,000 VND", "- 120.000đ", "VND +10,000"
     private val SIGNED_AMOUNT_UNIT_AFTER_REGEX = Regex(
-        """([+-])\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:VND|VNĐ|đồng|đ|d(?![\p{L}\p{N}]))""",
+        """([+-])\s*($NUM_GROUP)\s*(?:VND|VNĐ|đồng|đ|d(?![\p{L}\p{N}]))""",
         RegexOption.IGNORE_CASE
     )
     private val SIGNED_AMOUNT_UNIT_BEFORE_REGEX = Regex(
-        """(?:VND|VNĐ|đ)\s*([+-])\s*(\d{1,3}(?:[.,]\d{3})+|\d+)(?![\p{L}\p{N}])""",
+        """(?:VND|VNĐ|đ)\s*([+-])\s*($NUM_GROUP)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE
     )
-    private val SIGNED_AMOUNT_PLAIN_REGEX = Regex(
-        """([+-])\s*(\d{1,3}(?:[.,]\d{3})+|\d{4,})(?![\p{L}\p{N}])"""
-    )
 
-    // Verb before amount: "vừa tăng 10,000 VND", "tăng thêm VND 50,000", "nhận được 200.000đ", "ghi có 100,000 VND", "vừa giảm 20,000 VND"
+    // 2. Verb before amount: "vừa tăng 10,000 VND", "nhận được 200.000đ", "ghi có VND 250,000", "vừa giảm 20,000 VND"
     private val VERB_AMOUNT_REGEX = Regex(
-        """(nhận được|vừa nhận|đã nhận|nhận tiền|nhận|được cộng|cộng thêm|cộng|vừa tăng|tăng thêm|tăng|ghi có|chuyển vào|nạp thành công|nạp tiền|vừa giảm|giảm|ghi nợ|bị trừ|đã trừ|trừ|thanh toán|đã chuyển|chuyển đi|rút tiền|rút|chi tiêu)\s+(?:(?:số tiền|khoản tiền|tiền|chuyển khoản|thêm|vào|tài khoản|tk)\s+){0,3}(?:(?:VND|VNĐ)\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+)(?:\s*(?:VND|VNĐ|đồng|đ|d(?![\p{L}\p{N}])))?""",
+        """(nhận được|vừa nhận|đã nhận|nhận tiền|nhận|được cộng|cộng thêm|cộng|vừa tăng|tăng thêm|tăng|ghi có|chuyển vào|nạp thành công|nạp tiền|vừa giảm|giảm|ghi nợ|bị trừ|đã trừ|trừ|thanh toán|đã chuyển|chuyển đi|rút tiền|rút|chi tiêu)\s+(?:(?:số tiền|khoản tiền|tiền|chuyển khoản|thêm|vào|tài khoản|tk)\s+){0,3}(?:(?:VND|VNĐ)\s*)?($NUM_GROUP)(?:\s*(?:VND|VNĐ|đồng|đ|d(?![\p{L}\p{N}])))?""",
         RegexOption.IGNORE_CASE
     )
 
-    // Labelled amount fallback (common in VIB / ACB / VPBank): "Số tiền: 50,000 VND", "GD: 100,000 VND", "PS: 50.000đ"
+    // 3. Labelled amount (colon optional, e.g. MoMo "Số tiền 2.000 đ", VIB "Số tiền giao dịch: 150,000 VND")
     private val LABELLED_AMOUNT_REGEX = Regex(
-        """(?:số tiền(?:\s+giao dịch|\s+chuyển)?|giá trị(?:\s+giao dịch)?|biến động|giao dịch|gd|ps|amount)\s*[:\-]\s*(?:(?:VND|VNĐ)\s*)?([+-])?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(?:VND|VNĐ|đồng|đ)?(?![\p{L}\p{N}])""",
+        """(?:số tiền(?:\s+giao dịch|\s+chuyển)?|giá trị(?:\s+giao dịch)?|biến động|giao dịch|gd|ps|amount)\s*[:\-]?\s*(?:(?:VND|VNĐ)\s*)?([+-])?\s*($NUM_GROUP)\s*(?:VND|VNĐ|đồng|đ)(?![\p{L}\p{N}])""",
+        RegexOption.IGNORE_CASE
+    )
+    private val LABELLED_AMOUNT_COLON_REGEX = Regex(
+        """(?:số tiền(?:\s+giao dịch|\s+chuyển)?|giá trị(?:\s+giao dịch)?|biến động|giao dịch|gd|ps|amount)\s*[:\-]\s*([+-])?\s*($NUM_GROUP_4PLUS)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE
     )
 
-    // Last-resort currency token in a confirmed bank alert (after stripping balance clauses): "10,000 VND" or "VND 10,000"
+    // 4. Signed plain amount without currency unit: requires sign directly attached to non-zero digit
+    // (e.g. "+10,000", "-50.000") so hyphens like "NAME - 0364605514" or "ORDER - 2026" NEVER match.
+    private val SIGNED_AMOUNT_PLAIN_REGEX = Regex(
+        """(?<![\p{L}\p{N}])([+-])($NUM_GROUP_4PLUS)(?![\p{L}\p{N}])"""
+    )
+
+    // 5. Last-resort explicit currency token after stripping memos & balance clauses: "2.000 đ", "10,000 VND", "VND 10,000"
     private val ANY_CURRENCY_AFTER_REGEX = Regex(
-        """(\d{1,3}(?:[.,]\d{3})+|\d{3,})\s*(?:VND|VNĐ|đồng|đ)(?![\p{L}\p{N}])""",
+        """($NUM_GROUP)\s*(?:VND|VNĐ|đồng|đ)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE
     )
     private val ANY_CURRENCY_BEFORE_REGEX = Regex(
-        """(?:VND|VNĐ)\s*(\d{1,3}(?:[.,]\d{3})+|\d{3,})(?![\p{L}\p{N}])""",
+        """(?:VND|VNĐ)\s*($NUM_GROUP)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE
     )
 
-    // Matches transfer note/memo sections like "ND: ...", "Nội dung: ...", "Lời nhắn: ..."
+    // Strips transfer memo / quoted message BEFORE extracting money amount so phone numbers or
+    // random numbers inside customer messages (e.g., `kèm lời nhắn: "TIN - 0364605514"`) are ignored.
+    private val MEMO_TAIL_REGEX = Regex(
+        """(?:,?\s*kèm\s+lời nhắn|\blời nhắn|\bnội dung(?:\s+chuyển tiền|\s+giao dịch)?|\bnd|\bghi chú|\bcontent|\bremark|\bref)\s*[:\-].*$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val QUOTED_SEGMENT_REGEX = Regex(""""[^"]*"""")
+
+    // Matches transfer note/memo sections like "kèm lời nhắn: ...", "ND: ...", "Nội dung: ..."
     private val NOTE_REGEX = Regex(
-        """(?:nội dung(?:\s+chuyển tiền|\s+giao dịch)?|nd|lời nhắn|ghi chú|content|remark|mô tả)\s*[:\-]\s*(.+)""",
+        """(?:(?:kèm\s+)?lời nhắn|nội dung(?:\s+chuyển tiền|\s+giao dịch)?|nd|ghi chú|content|remark|mô tả)\s*[:\-]\s*(.+)""",
         RegexOption.IGNORE_CASE
     )
 
@@ -159,7 +178,7 @@ object BankNotificationParser {
         RegexOption.IGNORE_CASE
     )
 
-    // Strips balance clauses like "Số dư hiện tại 15,000,000 VND", "SD: 25,000,000VND", "Số dư: VND 5,000,000"
+    // Strips balance clauses like "Số dư hiện tại 15,000,000 VND", "SD: 25,000,000VND"
     // without touching "Số dư TK VCB 1018006758 +2,000 VND".
     private val BALANCE_CLAUSE_REGEX = Regex(
         """(?:số dư(?:\s+hiện tại|\s+mới|\s+khả dụng|\s+cuối|\s+sau gd)?|sd|balance)\s*[:\-]?\s*[+-]?\s*(?:(?:VND|VNĐ)\s*)?\d[\d.,]*\s*(?:VND|VNĐ|đ|đồng)?""",
@@ -168,7 +187,7 @@ object BankNotificationParser {
 
     // Normalizes currency for natural Vietnamese TTS pronunciation
     private val CURRENCY_TOKEN_REGEX = Regex(
-        """([+-])?\s*(\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+|\d+)\s*(VND|VNĐ|đ)(?![\p{L}\p{N}])""",
+        """([+-])?\s*($NUM_GROUP)\s*(VND|VNĐ|đ)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE
     )
 
@@ -212,8 +231,7 @@ object BankNotificationParser {
     }
 
     /**
-     * Returns true when this notification looks like a bank/e-wallet transaction alert
-     * so Important bank apps automatically speak the transfer amount without extra setup.
+     * Returns true when this notification looks like a bank/e-wallet transaction alert.
      */
     fun looksLikeBankTransaction(
         packageName: String,
@@ -231,7 +249,11 @@ object BankNotificationParser {
                 lower.contains("vnđ")
         }
         if (!isBank) return false
-        return extractAmount(title, body, allowLooseCurrency = isKnownBankPackage(packageName) || hasBankKeyword(title, body)) != null
+        return extractAmount(
+            title,
+            body,
+            allowLooseCurrency = isKnownBankPackage(packageName) || hasBankKeyword(title, body)
+        ) != null
     }
 
     /**
@@ -267,7 +289,7 @@ object BankNotificationParser {
         }
 
         val note = extractTransferNote(body) ?: extractTransferNote(title)
-        val rawSender = extractWalletSender(combined)
+        val rawSender = extractWalletSender(title) ?: extractWalletSender(stripMemoAndQuotes(body))
         val sender = rawSender?.takeIf { s ->
             note == null || !note.contains(s, ignoreCase = true)
         }
@@ -313,24 +335,41 @@ object BankNotificationParser {
         return BANK_KEYWORDS.any { lower.contains(it) }
     }
 
+    private fun stripMemoAndQuotes(text: String): String {
+        var cleaned = MEMO_TAIL_REGEX.replace(text, " ")
+        cleaned = QUOTED_SEGMENT_REGEX.replace(cleaned, " ")
+        return cleaned
+    }
+
     private fun extractAmount(
         title: String,
         body: String,
         allowLooseCurrency: Boolean
     ): ParsedAmount? {
-        // 1. Check signed amount in title first (e.g., Techcombank "+ 350,000 VND")
-        findSignedAmount(title)?.let { return it }
+        // Strip total-balance clauses and customer memo/quotes BEFORE scanning for money amount
+        // so account balances or phone numbers like "- 0364605514" inside memos never pollute amount.
+        val bodyCore = BALANCE_CLAUSE_REGEX.replace(stripMemoAndQuotes(body), " ")
+        val titleCore = stripMemoAndQuotes(title)
+        val combinedCore = "$titleCore. $bodyCore"
 
-        // Strip balance clauses before inspecting body so total balance is never selected.
-        val bodyNoBalance = BALANCE_CLAUSE_REGEX.replace(body, " ")
+        // 1. Signed amount WITH explicit currency unit (highest confidence: "+2,000 VND", "-120.000đ")
+        findSignedAmountWithUnit(titleCore)?.let { return it }
+        findSignedAmountWithUnit(bodyCore)?.let { return it }
 
-        // 2. Check signed amount in body (VCB, MB Bank, BIDV, etc.)
-        findSignedAmount(bodyNoBalance)?.let { return it }
+        // 2. Explicit labelled amount WITH currency unit (e.g. MoMo "Số tiền 2.000 đ", VIB "Số tiền giao dịch: 150,000 VND")
+        LABELLED_AMOUNT_REGEX.find(combinedCore)?.let { m ->
+            val sign = m.groupValues[1]
+            val num = m.groupValues[2]
+            val direction = when (sign) {
+                "+" -> Direction.CREDIT
+                "-" -> Direction.DEBIT
+                else -> inferDirectionFromContext(combinedCore)
+            }
+            return ParsedAmount(direction = direction, digits = num)
+        }
 
-        val combinedNoBalance = "$title. $bodyNoBalance"
-
-        // 3. Check Vietnamese credit/debit verbs ("vừa tăng 10,000 VND", "nhận được 200.000đ", "ghi có 50,000 VND")
-        VERB_AMOUNT_REGEX.find(combinedNoBalance)?.let { m ->
+        // 3. Vietnamese credit/debit verbs ("vừa tăng 10,000 VND", "nhận được 200.000đ", "ghi có VND 250,000")
+        VERB_AMOUNT_REGEX.find(combinedCore)?.let { m ->
             val verb = m.groupValues[1].lowercase()
             val num = m.groupValues[2]
             val direction = if (CREDIT_KEYWORDS.any { verb.contains(it) }) {
@@ -341,27 +380,31 @@ object BankNotificationParser {
             return ParsedAmount(direction = direction, digits = num)
         }
 
-        // 4. Check labelled amount ("Số tiền: 50,000 VND", "GD: 100,000 VND")
-        LABELLED_AMOUNT_REGEX.find(combinedNoBalance)?.let { m ->
+        // 4. Explicit labelled amount with colon without unit ("GD: +50,000")
+        LABELLED_AMOUNT_COLON_REGEX.find(combinedCore)?.let { m ->
             val sign = m.groupValues[1]
             val num = m.groupValues[2]
             val direction = when (sign) {
                 "+" -> Direction.CREDIT
                 "-" -> Direction.DEBIT
-                else -> inferDirectionFromContext(combinedNoBalance)
+                else -> inferDirectionFromContext(combinedCore)
             }
             return ParsedAmount(direction = direction, digits = num)
         }
 
-        // 5. Last resort for confirmed bank notifications: find first VND amount (after balance removal)
+        // 5. Tightly attached signed plain amount without unit ("+10,000", "-50.000"; never "- 0364605514")
+        findSignedAmountPlain(titleCore)?.let { return it }
+        findSignedAmountPlain(bodyCore)?.let { return it }
+
+        // 6. Last resort for confirmed bank/wallet alerts: any explicit VND/đ currency amount in core text
         if (allowLooseCurrency) {
-            val match = ANY_CURRENCY_AFTER_REGEX.find(bodyNoBalance)
-                ?: ANY_CURRENCY_BEFORE_REGEX.find(bodyNoBalance)
-                ?: ANY_CURRENCY_AFTER_REGEX.find(title)
-                ?: ANY_CURRENCY_BEFORE_REGEX.find(title)
+            val match = ANY_CURRENCY_AFTER_REGEX.find(bodyCore)
+                ?: ANY_CURRENCY_BEFORE_REGEX.find(bodyCore)
+                ?: ANY_CURRENCY_AFTER_REGEX.find(titleCore)
+                ?: ANY_CURRENCY_BEFORE_REGEX.find(titleCore)
             if (match != null) {
                 return ParsedAmount(
-                    direction = inferDirectionFromContext(combinedNoBalance),
+                    direction = inferDirectionFromContext(combinedCore),
                     digits = match.groupValues[1]
                 )
             }
@@ -370,12 +413,22 @@ object BankNotificationParser {
         return null
     }
 
-    private fun findSignedAmount(text: String): ParsedAmount? {
+    private fun findSignedAmountWithUnit(text: String): ParsedAmount? {
         if (text.isEmpty()) return null
         val match = SIGNED_AMOUNT_UNIT_AFTER_REGEX.find(text)
             ?: SIGNED_AMOUNT_UNIT_BEFORE_REGEX.find(text)
-            ?: SIGNED_AMOUNT_PLAIN_REGEX.find(text)
             ?: return null
+        val sign = match.groupValues[1]
+        val digits = match.groupValues[2]
+        return ParsedAmount(
+            direction = if (sign == "+") Direction.CREDIT else Direction.DEBIT,
+            digits = digits
+        )
+    }
+
+    private fun findSignedAmountPlain(text: String): ParsedAmount? {
+        if (text.isEmpty()) return null
+        val match = SIGNED_AMOUNT_PLAIN_REGEX.find(text) ?: return null
         val sign = match.groupValues[1]
         val digits = match.groupValues[2]
         return ParsedAmount(
@@ -407,7 +460,7 @@ object BankNotificationParser {
         cleaned = LEADING_CODE_REGEX.replace(cleaned, "")
         cleaned = cleaned.replace('|', ' ')
             .replace(Regex("""\s+"""), " ")
-            .trim(' ', '.', '-', ':', ';', ',')
+            .trim(' ', '.', '-', ':', ';', ',', '"', '\'')
 
         if (cleaned.length < 2 || cleaned.none { it.isLetter() }) return null
         if (cleaned.length > MAX_NOTE_CHARS) {

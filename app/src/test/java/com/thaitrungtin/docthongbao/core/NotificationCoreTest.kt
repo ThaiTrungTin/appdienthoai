@@ -549,4 +549,36 @@ class NotificationCoreTest {
             NotificationFormatter.formatSpeech(credit, AppPriority.MUTED, ImportantReadMode.SENDER_MESSAGE, bankConfig = bankCfg, explicitlyMuted = true)
         )
     }
+
+    @Test
+    fun momoRealScreenshotDoesNotMisparsePhoneNumberAfterHyphenAsDebit() {
+        val momoReal = NotificationPayload(
+            packageName = "com.mservice.momotransfer",
+            rawAppName = "MoMo",
+            customAlias = null,
+            title = "Nhận tiền chuyển khoản từ THAI TRUNG TIN",
+            text = "Số tiền 2.000 đ, kèm lời nhắn: \"THAI TRUNG TIN chuyen tien den THAI TRUNG TIN - 0364605514\".",
+            category = null
+        )
+
+        assertEquals(
+            "Bạn đã nhận 2.000 đồng",
+            NotificationFormatter.formatSpeech(
+                momoReal,
+                AppPriority.IMPORTANT,
+                ImportantReadMode.SENDER_MESSAGE,
+                bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_ONLY)
+            )
+        )
+
+        assertEquals(
+            "MoMo: Bạn đã nhận 2.000 đồng",
+            NotificationFormatter.formatSpeech(
+                momoReal,
+                AppPriority.IMPORTANT,
+                ImportantReadMode.SENDER_MESSAGE,
+                bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_WITH_APP)
+            )
+        )
+    }
 }
