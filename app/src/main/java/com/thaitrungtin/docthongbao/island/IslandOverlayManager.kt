@@ -3,6 +3,7 @@ package com.thaitrungtin.docthongbao.island
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -36,6 +37,7 @@ import android.widget.TextView
 import android.widget.Toast
 import android.widget.ViewFlipper
 import com.thaitrungtin.docthongbao.R
+import com.thaitrungtin.docthongbao.core.DeliveryStage
 import com.thaitrungtin.docthongbao.core.DeliveryTrackerStore
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.HeadsetStatus
@@ -44,6 +46,7 @@ import com.thaitrungtin.docthongbao.core.IslandPillGeometry
 import com.thaitrungtin.docthongbao.core.MediaPlaybackSnapshot
 import com.thaitrungtin.docthongbao.core.MediaSessionBridge
 import com.thaitrungtin.docthongbao.core.MediaTimeFormatter
+import com.thaitrungtin.docthongbao.core.OrderKind
 import com.thaitrungtin.docthongbao.core.RamBoostHelper
 import com.thaitrungtin.docthongbao.core.TrackedOrder
 import com.thaitrungtin.docthongbao.core.UnreadAppGroup
@@ -112,11 +115,19 @@ object IslandOverlayManager {
     private var pillLayoutParams: WindowManager.LayoutParams? = null
     private var expandedView: View? = null
 
-    // Dual-Mode Calibration Overlay Views
+    // Pass-Through Lockscreen Widget + Delivery/Ride Overlay
+    private var lockscreenView: View? = null
+    private var lockscreenParams: WindowManager.LayoutParams? = null
+
+    // Dual-Mode Calibration Overlay Views (Pill + Lockscreen)
     private var isCalibrating = false
     private var calibFrameView: View? = null
     private var calibFrameParams: WindowManager.LayoutParams? = null
     private var calibControlView: View? = null
+    private var lockCalibPreviewView: View? = null
+    private var lockCalibPreviewParams: WindowManager.LayoutParams? = null
+    private var lockCalibControlView: View? = null
+    private var lockCalibControlParams: WindowManager.LayoutParams? = null
 
     private var cachedCutoutGeometry: IslandPillGeometry? = null
 
@@ -194,6 +205,27 @@ object IslandOverlayManager {
         }
     }
 
+    private val lockscreenTicker: Runnable = object : Runnable {
+        override fun run() {
+            val view = lockscreenView ?: return
+            val hostCtx = resolveHost()?.first
+            if (hostCtx == null || !isScreenInteractive || isLandscape || isExpanded || isCalibrating || !isKeyguardLocked(hostCtx)) {
+                removeLockscreenLocked()
+                return
+            }
+            val prefs = WidgetPrefs(hostCtx)
+            val deliveries = if (prefs.lockscreenShowDelivery) DeliveryTrackerStore.snapshot() else emptyList()
+            bindLockscreenOverlayView(
+                context = hostCtx,
+                root = view,
+                showWidget = prefs.lockscreenWidgetEnabled,
+                order = deliveries.firstOrNull(),
+                bgAlphaPercent = prefs.lockscreenBgAlpha
+            )
+            mainHandler.postDelayed(this, 500L)
+        }
+    }
+
     fun isAccessibilityConnected(): Boolean = accessibilityHost != null
 
     fun canDrawFallbackOverlay(context: Context): Boolean =
@@ -268,9 +300,29 @@ object IslandOverlayManager {
             isScreenInteractive = interactive
             if (!interactive) {
                 mainHandler.removeCallbacks(unreadSlideTicker)
+                removeLockscreenLocked()
                 if (isCalibrating) stopCalibrationLocked()
                 if (isExpanded) collapseLocked()
             }
+            syncOverlayState()
+        }
+    }
+
+    fun onScreenTurnedOn(context: Context) {
+        mainHandler.post {
+            if (fallbackHost == null) fallbackHost = context.applicationContext
+            isScreenInteractive = true
+            ensureListenersRegistered()
+            syncOverlayState()
+        }
+    }
+
+    fun onDeviceUnlocked(context: Context) {
+        mainHandler.post {
+            if (fallbackHost == null) fallbackHost = context.applicationContext
+            isScreenInteractive = true
+            removeLockscreenLocked()
+            ensureListenersRegistered()
             syncOverlayState()
         }
     }
@@ -299,7 +351,7 @@ object IslandOverlayManager {
 
     fun refreshContent() {
         mainHandler.post {
-            if (!isCalibrating && (pillView != null || expandedView != null)) {
+            if (!isCalibrating && (pillView != null || expandedView != null || lockscreenView != null)) {
                 syncOverlayState()
             }
         }
@@ -345,9 +397,227 @@ object IslandOverlayManager {
                 removeExpandedLocked()
             }
             mainHandler.removeCallbacks(unreadSlideTicker)
+            removeLockscreenLocked()
             removePillLocked()
             isCalibrating = true
             attachCalibratorLocked(hostCtx, isAcc, forMusic, onSaved)
+        }
+    }
+
+    /**
+     * Interactive live calibrator for Lockscreen Widget + Delivery Card vertical position (Y%) & glass opacity.
+     */
+    fun startLockscreenCalibrationMode(
+        context: Context,
+        onSaved: (() -> Unit)? = null
+    ) {
+        mainHandler.post {
+            if (fallbackHost == null) fallbackHost = context.applicationContext
+            val hostPair = resolveHost()
+            if (hostPair == null) {
+                Toast.makeText(
+                    context,
+                    "Hãy bật quyền Trợ năng (hoặc Hiển thị trên app khác) trước khi căn Màn hình khóa",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@post
+            }
+            val (hostCtx, isAcc) = hostPair
+            if (isCalibrating) stopCalibrationLocked()
+            if (isExpanded) {
+                isExpanded = false
+                mainHandler.removeCallbacks(expandedTicker)
+                removeExpandedLocked()
+            }
+            mainHandler.removeCallbacks(unreadSlideTicker)
+            removeLockscreenLocked()
+            removePillLocked()
+            isCalibrating = true
+            attachLockscreenCalibratorLocked(hostCtx, isAcc, onSaved)
+        }
+    }
+
+    private fun attachLockscreenCalibratorLocked(
+        hostCtx: Context,
+        isAcc: Boolean,
+        onSaved: (() -> Unit)?
+    ) {
+        val wm = hostCtx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val prefs = WidgetPrefs(hostCtx)
+        val screenH = hostCtx.resources.displayMetrics.heightPixels.coerceAtLeast(1000)
+        val screenW = hostCtx.resources.displayMetrics.widthPixels.coerceAtLeast(320)
+
+        var curYPercent = prefs.lockscreenYPercent
+        var curAlpha = prefs.lockscreenBgAlpha
+        var showDemoGrab = DeliveryTrackerStore.snapshot().isNotEmpty()
+
+        val windowType = if (isAcc) {
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        }
+
+        val themedCtx = ContextThemeWrapper(hostCtx, R.style.Theme_DocThongBao)
+        val previewView = LayoutInflater.from(themedCtx).inflate(R.layout.view_lockscreen_overlay, null)
+        val previewLp = WindowManager.LayoutParams(
+            screenW,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = (screenH * curYPercent / 100f).roundToInt()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+
+        val controlView = LayoutInflater.from(themedCtx).inflate(R.layout.view_lockscreen_calibrator, null)
+        val controlW = (screenW - dp(hostCtx, 24)).coerceAtLeast(dp(hostCtx, 260))
+        val controlLp = WindowManager.LayoutParams(
+            controlW,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dp(hostCtx, 26)
+        }
+
+        val tvY = controlView.findViewById<TextView>(R.id.tvLockCalibY)
+        val sbY = controlView.findViewById<SeekBar>(R.id.sbLockCalibY)
+        val tvAlpha = controlView.findViewById<TextView>(R.id.tvLockCalibAlpha)
+        val sbAlpha = controlView.findViewById<SeekBar>(R.id.sbLockCalibAlpha)
+        val btnDemo = controlView.findViewById<TextView>(R.id.btnLockCalibToggleDemo)
+
+        val cyanTint = ColorStateList.valueOf(Color.parseColor("#38BDF8"))
+        listOf(sbY, sbAlpha).forEach { sb ->
+            sb.progressTintList = cyanTint
+            sb.thumbTintList = cyanTint
+        }
+
+        sbY.max = 68 // maps 0..68 -> 4%..72%
+        sbAlpha.max = 95
+        sbY.progress = (curYPercent - 4).coerceIn(0, 68)
+        sbAlpha.progress = curAlpha.coerceIn(0, 95)
+
+        val sampleGrab = TrackedOrder(
+            key = "preview_grab",
+            packageName = "com.grabtaxi.passenger",
+            appName = "Grab",
+            accentColor = 0xFF22C55E.toInt(),
+            title = "Tài xế Nguyễn Chí Khải đang đến",
+            detail = "Honda AirBlade 125 · Đón tại 22/24 Đường Số 8",
+            stage = DeliveryStage.PREPARING,
+            progressPercent = 48,
+            compactBadge = "4p",
+            licensePlate = "50N1-817.34",
+            isOngoing = false,
+            updatedAtMs = System.currentTimeMillis(),
+            isDemo = true,
+            orderKind = OrderKind.RIDE,
+            driverName = "Nguyễn Chí Khải",
+            statusLabel = "Tài xế đang đến"
+        )
+
+        fun applyPreview() {
+            tvY.text = "$curYPercent%"
+            tvAlpha.text = "$curAlpha%"
+            btnDemo.text = if (showDemoGrab) "Ẩn thẻ Grab" else "Thử thẻ Grab"
+
+            val activeOrder = if (showDemoGrab) {
+                DeliveryTrackerStore.snapshot().firstOrNull() ?: sampleGrab
+            } else {
+                null
+            }
+            bindLockscreenOverlayView(
+                context = hostCtx,
+                root = previewView,
+                showWidget = true,
+                order = activeOrder,
+                bgAlphaPercent = curAlpha
+            )
+
+            previewLp.y = (screenH * curYPercent / 100f).roundToInt()
+            runCatching { wm.updateViewLayout(previewView, previewLp) }
+
+            val targetGravity = if (curYPercent >= 42) {
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            } else {
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            }
+            val targetCtrlY = if (curYPercent >= 42) {
+                resolveStatusBarHeightPx(hostCtx) + dp(hostCtx, 14)
+            } else {
+                dp(hostCtx, 26)
+            }
+            if (controlLp.gravity != targetGravity || controlLp.y != targetCtrlY) {
+                controlLp.gravity = targetGravity
+                controlLp.y = targetCtrlY
+                runCatching { wm.updateViewLayout(controlView, controlLp) }
+            }
+        }
+
+        sbY.setOnSeekBarChangeListener(simpleSeekListener { p ->
+            curYPercent = (4 + p).coerceIn(4, 72)
+            applyPreview()
+        })
+        sbAlpha.setOnSeekBarChangeListener(simpleSeekListener { p ->
+            curAlpha = p.coerceIn(0, 95)
+            applyPreview()
+        })
+
+        btnDemo.setOnClickListener {
+            showDemoGrab = !showDemoGrab
+            applyPreview()
+        }
+
+        controlView.findViewById<View>(R.id.btnLockCalibCancel).setOnClickListener {
+            stopCalibrationLocked()
+            syncOverlayState()
+        }
+
+        controlView.findViewById<View>(R.id.btnLockCalibSave).setOnClickListener {
+            prefs.saveLockscreenConfig(curYPercent, curAlpha)
+            prefs.lockscreenWidgetEnabled = true
+            stopCalibrationLocked()
+            Toast.makeText(
+                hostCtx,
+                "Đã lưu Màn hình khóa (Y=$curYPercent% · Kính=$curAlpha%) — khóa máy và bật sáng để xem!",
+                Toast.LENGTH_LONG
+            ).show()
+            syncOverlayState()
+            onSaved?.invoke()
+        }
+
+        val addedPreview = runCatching { wm.addView(previewView, previewLp); true }.getOrDefault(false)
+        val addedCtrl = if (addedPreview) {
+            runCatching { wm.addView(controlView, controlLp); true }.getOrDefault(false)
+        } else {
+            false
+        }
+
+        if (addedPreview && addedCtrl) {
+            activeWindowManager = wm
+            activeHostIsAccessibility = isAcc
+            lockCalibPreviewView = previewView
+            lockCalibPreviewParams = previewLp
+            lockCalibControlView = controlView
+            lockCalibControlParams = controlLp
+            applyPreview()
+        } else {
+            if (addedPreview) runCatching { wm.removeViewImmediate(previewView) }
+            isCalibrating = false
+            syncOverlayState()
         }
     }
 
@@ -562,9 +832,15 @@ object IslandOverlayManager {
         isCalibrating = false
         calibControlView?.let { v -> runCatching { activeWindowManager?.removeViewImmediate(v) } }
         calibFrameView?.let { v -> runCatching { activeWindowManager?.removeViewImmediate(v) } }
+        lockCalibControlView?.let { v -> runCatching { activeWindowManager?.removeViewImmediate(v) } }
+        lockCalibPreviewView?.let { v -> runCatching { activeWindowManager?.removeViewImmediate(v) } }
         calibControlView = null
         calibFrameView = null
         calibFrameParams = null
+        lockCalibControlView = null
+        lockCalibControlParams = null
+        lockCalibPreviewView = null
+        lockCalibPreviewParams = null
     }
 
     private fun autoMeasureNativeOrCutout(context: Context): AutoMeasureResult {
@@ -678,61 +954,287 @@ object IslandOverlayManager {
         val (hostCtx, isAcc) = hostPair
         val prefs = WidgetPrefs(hostCtx)
 
-        if (!prefs.islandEnabled || !isScreenInteractive || isLandscape) {
+        if (!isScreenInteractive || isLandscape) {
             detachAllViewsLocked()
             return
         }
 
-        val mediaSnap = MediaSessionBridge.readSnapshot(hostCtx)
-        val isMusicActive = mediaSnap != null
-        val hs = DeviceStatusReader.readHeadsetStatus(hostCtx)
-        val unreadGroups = UnreadNotifStore.groupedApps()
-        val deliveries = if (prefs.islandShowDelivery) DeliveryTrackerStore.snapshot() else emptyList()
-
-        // If headset just connected while on TempWidget (with no unread alerts), smoothly switch to Headset tab!
-        if (hs.connected && !lastHeadsetConnected && unreadGroups.isEmpty() && deliveries.isEmpty()) {
-            cycleState.selectPage("headset")
-        }
-        lastHeadsetConnected = hs.connected
-
-        val pTabs = buildPillTabs(prefs, deliveries, unreadGroups, hs, mediaSnap)
-        val eTabs = buildExpandedTabs(prefs, deliveries, unreadGroups, mediaSnap)
-        pillTabs = pTabs
-        expandedTabs = eTabs
-
-        cycleState.syncMusicTransition(
-            isMusicActive = isMusicActive,
-            yieldNativeMusic = prefs.islandYieldNativeMusic,
-            hasActiveDelivery = deliveries.isNotEmpty()
-        )
-
-        val hasLiveActivity = deliveries.isNotEmpty() || unreadGroups.isNotEmpty() || hs.connected || isMusicActive
-        if (!hasLiveActivity && !prefs.islandAlwaysShowIdle) {
-            detachAllViewsLocked()
-            return
-        }
-
-        cycleState.ensureValidSelection(pTabs.map { it.id })
-        if (eTabs.none { it.id == selectedExpandedTabId }) {
-            selectedExpandedTabId = eTabs.first().id
-        }
-
-        if (activeHostIsAccessibility != isAcc && (pillView != null || expandedView != null)) {
+        if (activeHostIsAccessibility != isAcc && (pillView != null || expandedView != null || lockscreenView != null)) {
             detachAllViewsLocked()
         }
 
-        if (isExpanded) {
-            mainHandler.removeCallbacks(unreadSlideTicker)
-            if (expandedView == null) {
-                attachExpandedLocked(hostCtx, isAcc)
-            }
-            renderExpandedContent()
+        val deliveries = if (prefs.islandShowDelivery || prefs.lockscreenShowDelivery) {
+            DeliveryTrackerStore.snapshot()
         } else {
-            if (pillView == null) {
-                attachPillLocked(hostCtx, isAcc)
+            emptyList()
+        }
+
+        // Part 1: Dynamic Island Pill & Expanded Card (when enabled)
+        if (!prefs.islandEnabled) {
+            mainHandler.removeCallbacks(expandedTicker)
+            mainHandler.removeCallbacks(unreadSlideTicker)
+            isExpanded = false
+            removeExpandedLocked()
+            removePillLocked()
+        } else {
+            val islandDeliveries = if (prefs.islandShowDelivery) deliveries else emptyList()
+            val mediaSnap = MediaSessionBridge.readSnapshot(hostCtx)
+            val isMusicActive = mediaSnap != null
+            val hs = DeviceStatusReader.readHeadsetStatus(hostCtx)
+            val unreadGroups = UnreadNotifStore.groupedApps()
+
+            // If headset just connected while on TempWidget (with no unread alerts), smoothly switch to Headset tab!
+            if (hs.connected && !lastHeadsetConnected && unreadGroups.isEmpty() && islandDeliveries.isEmpty()) {
+                cycleState.selectPage("headset")
             }
-            renderPillContent(hostCtx, prefs, isMusicActive)
-            scheduleUnreadSlideTickerIfNeeded()
+            lastHeadsetConnected = hs.connected
+
+            val pTabs = buildPillTabs(prefs, islandDeliveries, unreadGroups, hs, mediaSnap)
+            val eTabs = buildExpandedTabs(prefs, islandDeliveries, unreadGroups, mediaSnap)
+            pillTabs = pTabs
+            expandedTabs = eTabs
+
+            cycleState.syncMusicTransition(
+                isMusicActive = isMusicActive,
+                yieldNativeMusic = prefs.islandYieldNativeMusic,
+                hasActiveDelivery = islandDeliveries.isNotEmpty()
+            )
+
+            val hasLiveActivity = islandDeliveries.isNotEmpty() || unreadGroups.isNotEmpty() || hs.connected || isMusicActive
+            if (!hasLiveActivity && !prefs.islandAlwaysShowIdle) {
+                mainHandler.removeCallbacks(expandedTicker)
+                mainHandler.removeCallbacks(unreadSlideTicker)
+                isExpanded = false
+                removeExpandedLocked()
+                removePillLocked()
+            } else {
+                cycleState.ensureValidSelection(pTabs.map { it.id })
+                if (eTabs.none { it.id == selectedExpandedTabId }) {
+                    selectedExpandedTabId = eTabs.first().id
+                }
+
+                if (isExpanded) {
+                    mainHandler.removeCallbacks(unreadSlideTicker)
+                    if (expandedView == null) {
+                        attachExpandedLocked(hostCtx, isAcc)
+                    }
+                    renderExpandedContent()
+                } else {
+                    if (pillView == null) {
+                        attachPillLocked(hostCtx, isAcc)
+                    }
+                    renderPillContent(hostCtx, prefs, isMusicActive)
+                    scheduleUnreadSlideTickerIfNeeded()
+                }
+            }
+        }
+
+        // Part 2: Pass-Through Lockscreen Widget + Live Ride/Delivery Card (auto-hides instantly on unlock!)
+        val lockDeliveries = if (prefs.lockscreenShowDelivery) deliveries else emptyList()
+        syncLockscreenOverlayLocked(hostCtx, isAcc, prefs, lockDeliveries)
+    }
+
+    private fun syncLockscreenOverlayLocked(
+        hostCtx: Context,
+        isAcc: Boolean,
+        prefs: WidgetPrefs,
+        deliveries: List<TrackedOrder>
+    ) {
+        val locked = isKeyguardLocked(hostCtx)
+        val shouldShow = locked &&
+            !isExpanded &&
+            !isCalibrating &&
+            (prefs.lockscreenWidgetEnabled || deliveries.isNotEmpty())
+
+        if (!shouldShow) {
+            removeLockscreenLocked()
+            return
+        }
+
+        val wm = hostCtx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val screenW = hostCtx.resources.displayMetrics.widthPixels.coerceAtLeast(320)
+        val screenH = hostCtx.resources.displayMetrics.heightPixels.coerceAtLeast(1000)
+        val targetY = (screenH * prefs.lockscreenYPercent / 100f).roundToInt()
+
+        var view = lockscreenView
+        if (view == null) {
+            val windowType = if (isAcc) {
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+            } else {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            }
+            val themedCtx = ContextThemeWrapper(hostCtx, R.style.Theme_DocThongBao)
+            val created = LayoutInflater.from(themedCtx).inflate(R.layout.view_lockscreen_overlay, null)
+            val lp = WindowManager.LayoutParams(
+                screenW,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                windowType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                y = targetY
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+            val added = runCatching {
+                wm.addView(created, lp)
+                true
+            }.getOrDefault(false)
+            if (!added) return
+            activeWindowManager = wm
+            activeHostIsAccessibility = isAcc
+            lockscreenView = created
+            lockscreenParams = lp
+            view = created
+        } else {
+            val lp = lockscreenParams
+            if (lp != null && lp.y != targetY) {
+                lp.y = targetY
+                runCatching { wm.updateViewLayout(view, lp) }
+            }
+        }
+
+        bindLockscreenOverlayView(
+            context = hostCtx,
+            root = view,
+            showWidget = prefs.lockscreenWidgetEnabled,
+            order = deliveries.firstOrNull(),
+            bgAlphaPercent = prefs.lockscreenBgAlpha
+        )
+        mainHandler.removeCallbacks(lockscreenTicker)
+        mainHandler.postDelayed(lockscreenTicker, 500L)
+    }
+
+    private fun bindLockscreenOverlayView(
+        context: Context,
+        root: View,
+        showWidget: Boolean,
+        order: TrackedOrder?,
+        bgAlphaPercent: Int
+    ) {
+        val prefs = WidgetPrefs(context)
+        val now = Calendar.getInstance()
+        val theme = HomeInfoWidgetProvider.resolveLockscreenTheme(context, prefs.themeStyle, now)
+
+        val glassDrawable = createLockscreenGlassDrawable(context, theme.isDark, bgAlphaPercent)
+
+        // 1. Live Delivery / Ride Card (Grab, Xanh SM, Be, ShopeeFood, Shopee...)
+        val deliveryCard = root.findViewById<View>(R.id.lockDeliveryCard)
+        if (order != null) {
+            deliveryCard.visibility = View.VISIBLE
+            deliveryCard.background = createLockscreenGlassDrawable(context, theme.isDark, bgAlphaPercent.coerceAtLeast(52))
+
+            val ivIcon = root.findViewById<ImageView>(R.id.ivLockDeliveryIcon)
+            val appBmp = loadRoundedAppIcon(context, order.packageName, 72)
+            if (appBmp != null) {
+                ivIcon.clearColorFilter()
+                ivIcon.setImageBitmap(appBmp)
+            } else {
+                ivIcon.setImageResource(R.drawable.ic_island_delivery)
+                ivIcon.setColorFilter(order.accentColor)
+            }
+
+            root.findViewById<TextView>(R.id.tvLockDeliveryApp).apply {
+                text = order.appName
+                setTextColor(order.accentColor)
+            }
+
+            val tvPlate = root.findViewById<TextView>(R.id.tvLockDeliveryPlate)
+            if (!order.licensePlate.isNullOrBlank()) {
+                tvPlate.visibility = View.VISIBLE
+                tvPlate.text = order.licensePlate
+                tvPlate.setTextColor(theme.primaryColor)
+                tvPlate.background = createPlatePillDrawable(context, order.accentColor, theme.isDark)
+            } else {
+                tvPlate.visibility = View.GONE
+            }
+
+            root.findViewById<TextView>(R.id.tvLockDeliveryBadge).apply {
+                text = order.compactBadge
+                setTextColor(order.accentColor)
+                background = createPlatePillDrawable(context, order.accentColor, theme.isDark)
+            }
+
+            root.findViewById<TextView>(R.id.tvLockDeliveryTitle).apply {
+                text = order.title
+                setTextColor(theme.primaryColor)
+            }
+
+            root.findViewById<TextView>(R.id.tvLockDeliveryDetail).apply {
+                text = order.detail
+                setTextColor(theme.secondaryColor)
+            }
+
+            root.findViewById<ImageView>(R.id.ivLockDeliveryProgress).setImageBitmap(
+                WidgetGraphicRenderer.renderProgressBarBitmap(
+                    percent = order.progressPercent,
+                    fillColor = order.accentColor,
+                    trackColor = theme.trackColor,
+                    widthPx = 420,
+                    heightPx = 12
+                )
+            )
+
+            val stepLabels = order.orderKind.stepLabelsVi()
+            val stepIds = listOf(R.id.tvLockStep0, R.id.tvLockStep1, R.id.tvLockStep2, R.id.tvLockStep3)
+            stepIds.forEachIndexed { idx, id ->
+                root.findViewById<TextView>(id)?.apply {
+                    text = stepLabels.getOrElse(idx) { "" }
+                    val reached = idx <= order.stage.stepIndex
+                    setTextColor(if (reached) order.accentColor else theme.secondaryColor)
+                    setTypeface(null, if (idx == order.stage.stepIndex) Typeface.BOLD else Typeface.NORMAL)
+                }
+            }
+        } else {
+            deliveryCard.visibility = View.GONE
+        }
+
+        // 2. Pure Live Home Info Widget
+        val widgetCard = root.findViewById<View>(R.id.lockWidgetCard)
+        if (showWidget) {
+            widgetCard.visibility = View.VISIBLE
+            widgetCard.background = glassDrawable
+            val widgetView = root.findViewById<View>(R.id.lockWidgetInclude)
+            if (widgetView != null) {
+                HomeInfoWidgetProvider.bindViewPreview(context, widgetView, overrideTheme = theme)
+                widgetView.background = null
+            }
+        } else {
+            widgetCard.visibility = View.GONE
+        }
+    }
+
+    private fun createLockscreenGlassDrawable(context: Context, isDark: Boolean, alphaPercent: Int): GradientDrawable {
+        val alpha = ((alphaPercent.coerceIn(0, 95) * 255) / 100).coerceIn(0, 242)
+        val fill = if (isDark) Color.argb(alpha, 11, 18, 32) else Color.argb(alpha, 248, 250, 252)
+        val strokeAlpha = if (alphaPercent <= 10) 45 else 68
+        val stroke = if (isDark) Color.argb(strokeAlpha, 255, 255, 255) else Color.argb(strokeAlpha, 15, 23, 42)
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(context, 22).toFloat()
+            setColor(fill)
+            setStroke(dp(context, 1), stroke)
+        }
+    }
+
+    private fun createPlatePillDrawable(context: Context, accentColor: Int, isDark: Boolean): GradientDrawable {
+        val bgAlpha = if (isDark) 42 else 30
+        val strokeAlpha = if (isDark) 130 else 110
+        val r = Color.red(accentColor)
+        val g = Color.green(accentColor)
+        val b = Color.blue(accentColor)
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(context, 8).toFloat()
+            setColor(Color.argb(bgAlpha, r, g, b))
+            setStroke(dp(context, 1), Color.argb(strokeAlpha, r, g, b))
         }
     }
 
@@ -1149,6 +1651,7 @@ object IslandOverlayManager {
         val hostPair = resolveHost() ?: return
         isExpanded = true
         mainHandler.removeCallbacks(unreadSlideTicker)
+        removeLockscreenLocked()
         removePillLocked()
         attachExpandedLocked(hostPair.first, hostPair.second)
         renderExpandedContent()
@@ -1624,9 +2127,17 @@ object IslandOverlayManager {
             text = order.appName
             setTextColor(order.accentColor)
         }
+        val tvPlate = root.findViewById<TextView>(R.id.tvDeliveryPlate)
+        if (!order.licensePlate.isNullOrBlank()) {
+            tvPlate.visibility = View.VISIBLE
+            tvPlate.text = order.licensePlate
+            tvPlate.setTextColor(theme.primaryColor)
+            tvPlate.background = createPlatePillDrawable(context, order.accentColor, theme.isDark)
+        } else {
+            tvPlate.visibility = View.GONE
+        }
         root.findViewById<TextView>(R.id.tvDeliveryBadge).apply {
-            val platePart = order.licensePlate?.let { " · $it" }.orEmpty()
-            text = "· ${order.compactBadge}$platePart"
+            text = "· ${order.compactBadge}"
             setTextColor(theme.secondaryColor)
         }
         root.findViewById<TextView>(R.id.tvDeliveryTitle).apply {
@@ -1648,6 +2159,7 @@ object IslandOverlayManager {
             )
         )
 
+        val stepLabels = order.orderKind.stepLabelsVi()
         val stepViews = listOf(
             root.findViewById<TextView>(R.id.tvStep0),
             root.findViewById<TextView>(R.id.tvStep1),
@@ -1655,6 +2167,7 @@ object IslandOverlayManager {
             root.findViewById<TextView>(R.id.tvStep3)
         )
         stepViews.forEachIndexed { idx, tv ->
+            tv.text = stepLabels.getOrElse(idx) { tv.text }
             val reached = idx <= order.stage.stepIndex
             tv.setTextColor(if (reached) order.accentColor else theme.secondaryColor)
             tv.setTypeface(null, if (idx == order.stage.stepIndex) Typeface.BOLD else Typeface.NORMAL)
@@ -1890,9 +2403,18 @@ object IslandOverlayManager {
         expandedView = null
     }
 
+    private fun removeLockscreenLocked() {
+        mainHandler.removeCallbacks(lockscreenTicker)
+        val view = lockscreenView ?: return
+        runCatching { activeWindowManager?.removeViewImmediate(view) }
+        lockscreenView = null
+        lockscreenParams = null
+    }
+
     private fun detachAllViewsLocked() {
         mainHandler.removeCallbacks(expandedTicker)
         mainHandler.removeCallbacks(unreadSlideTicker)
+        removeLockscreenLocked()
         stopCalibrationLocked()
         isExpanded = false
         removeExpandedLocked()
@@ -1934,6 +2456,11 @@ object IslandOverlayManager {
     private fun isDeviceInteractive(context: Context): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
         return pm.isInteractive
+    }
+
+    private fun isKeyguardLocked(context: Context): Boolean {
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager ?: return false
+        return km.isKeyguardLocked
     }
 
     private fun dp(context: Context, value: Int): Int =

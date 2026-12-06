@@ -1058,7 +1058,7 @@ class NotificationCoreTest {
         assertEquals("4p", sf.compactBadge)
         assertEquals("59X3-456.78", sf.licensePlate)
 
-        // 2. Grab ride arriving at pickup point
+        // 2. Grab ride driver arrived at pickup point (step 1 of Ride lifecycle: Tìm xe -> Đang đến -> Trên xe -> Đã đến)
         val grab = DeliveryOrderParser.parse(
             key = "k2",
             packageName = "com.grabtaxi.passenger",
@@ -1071,8 +1071,10 @@ class NotificationCoreTest {
         )
         assertNotNull(grab)
         assertEquals("Grab", grab!!.appName)
-        assertEquals(DeliveryStage.ARRIVING, grab.stage)
-        assertEquals(92, grab.progressPercent)
+        assertEquals(OrderKind.RIDE, grab.orderKind)
+        assertEquals(DeliveryStage.PREPARING, grab.stage)
+        assertEquals(64, grab.progressPercent)
+        assertEquals("Đã đón", grab.compactBadge)
         assertEquals("51G-889.12", grab.licensePlate)
 
         // 3. Shopee parcel shipping notification (non-ongoing)
@@ -1262,5 +1264,128 @@ class NotificationCoreTest {
         assertTrue(json.contains("Zalo 3"))
         assertTrue(json.contains("\"progress\":75"))
         assertEquals("12345678", HyperIslandPayloadBuilder.formatShortChip("1234567890"))
+    }
+
+    @Test
+    fun grabBackgroundNoiseFilteredAndRideLifecycleMergesPlateAndDriver() {
+        DeliveryTrackerStore.clearAll()
+
+        // 1. Real Grab background safety GPS service notification MUST be completely rejected!
+        assertNull(
+            DeliveryOrderParser.parse(
+                key = "grab_bg_1",
+                packageName = "com.grabtaxi.passenger",
+                rawTitle = "Ứng dụng đang chạy ở chế độ nền",
+                rawBody = "Theo dõi vị trí được kích hoạt trong suốt chuyến đi vì sự an toàn của bạn.",
+                isOngoing = true,
+                progress = 0,
+                progressMax = 0,
+                updatedAtMs = 10_000L
+            )
+        )
+        assertNull(
+            DeliveryOrderParser.parse(
+                key = "grab_bg_2",
+                packageName = "com.grabtaxi.passenger",
+                rawTitle = "App is running in the background",
+                rawBody = "Location tracking is active during your trip for your safety.",
+                isOngoing = true,
+                progress = 0,
+                progressMax = 0,
+                updatedAtMs = 10_500L
+            )
+        )
+
+        // 2. Real Grab ride notification with driver name, plate & ETA -> RIDE lifecycle!
+        val accepted1 = DeliveryTrackerStore.onNotificationPosted(
+            key = "grab_ride_1",
+            packageName = "com.grabtaxi.passenger",
+            rawTitle = "Tài xế đang đến",
+            rawBody = "Nguyễn Chí Khải (50N1-817.34) · Honda AirBlade 125 sẽ đến trong 4 phút",
+            isOngoing = false,
+            progress = 0,
+            progressMax = 0,
+            contentIntent = null,
+            nowMs = 20_000L
+        )
+        assertTrue(accepted1)
+        val firstSnap = DeliveryTrackerStore.snapshot(nowMs = 21_000L)
+        assertEquals(1, firstSnap.size)
+        val ride1 = firstSnap.first()
+        assertEquals(OrderKind.RIDE, ride1.orderKind)
+        assertEquals(listOf("Tìm xe", "Đang đến", "Trên xe", "Đã đến"), ride1.orderKind.stepLabelsVi())
+        assertEquals("50N1-817.34", ride1.licensePlate)
+        assertEquals("Nguyễn Chí Khải", ride1.driverName)
+        assertEquals("4p", ride1.compactBadge)
+
+        // 3. Follow-up shorter Grab ETA update WITHOUT plate MUST preserve 50N1-817.34 & driver!
+        val accepted2 = DeliveryTrackerStore.onNotificationPosted(
+            key = "grab_ride_2",
+            packageName = "com.grabtaxi.passenger",
+            rawTitle = "Tài xế còn cách bạn 1 phút",
+            rawBody = "Vui lòng ra điểm đón 22/24 Đường Số 8",
+            isOngoing = false,
+            progress = 0,
+            progressMax = 0,
+            contentIntent = null,
+            nowMs = 25_000L
+        )
+        assertTrue(accepted2)
+        val secondSnap = DeliveryTrackerStore.snapshot(nowMs = 26_000L)
+        assertEquals(1, secondSnap.size)
+        val ride2 = secondSnap.first()
+        assertEquals(OrderKind.RIDE, ride2.orderKind)
+        assertEquals("50N1-817.34", ride2.licensePlate)
+        assertEquals("Nguyễn Chí Khải", ride2.driverName)
+        assertEquals("1p", ride2.compactBadge)
+
+        // 4. Subsequent background GPS notification MUST NOT overwrite or break the active ride!
+        val ignoredBg = DeliveryTrackerStore.onNotificationPosted(
+            key = "grab_bg_3",
+            packageName = "com.grabtaxi.passenger",
+            rawTitle = "Ứng dụng đang chạy ở chế độ nền",
+            rawBody = "Theo dõi vị trí được kích hoạt trong suốt chuyến đi vì sự an toàn của bạn.",
+            isOngoing = true,
+            progress = 0,
+            progressMax = 0,
+            contentIntent = null,
+            nowMs = 27_000L
+        )
+        assertFalse(ignoredBg)
+        assertEquals("50N1-817.34", DeliveryTrackerStore.snapshot(nowMs = 28_000L).first().licensePlate)
+
+        // 5. Trip in progress -> ON_THE_WAY (Trên xe)
+        val onTrip = DeliveryOrderParser.parse(
+            key = "grab_ride_3",
+            packageName = "com.grabtaxi.passenger",
+            rawTitle = "Chuyến đi đã bắt đầu",
+            rawBody = "Đang đưa bạn đến điểm đến · Còn 12 phút",
+            isOngoing = true,
+            progress = 0,
+            progressMax = 0,
+            updatedAtMs = 30_000L
+        )
+        assertNotNull(onTrip)
+        assertEquals(OrderKind.RIDE, onTrip!!.orderKind)
+        assertEquals(DeliveryStage.ON_THE_WAY, onTrip.stage)
+        assertEquals("12p", onTrip.compactBadge)
+
+        // 6. GrabFood still classifies as DELIVERY (not RIDE!)
+        val grabFood = DeliveryOrderParser.parse(
+            key = "grab_food_1",
+            packageName = "com.grabtaxi.passenger",
+            rawTitle = "GrabFood · Quán đang làm món",
+            rawBody = "Đơn hàng của bạn đang chuẩn bị · Dự kiến 15 phút",
+            isOngoing = false,
+            progress = 0,
+            progressMax = 0,
+            updatedAtMs = 35_000L
+        )
+        assertNotNull(grabFood)
+        assertEquals(OrderKind.DELIVERY, grabFood!!.orderKind)
+        assertEquals(listOf("Xác nhận", "Chuẩn bị", "Đang giao", "Tới nơi"), grabFood.orderKind.stepLabelsVi())
+        assertEquals(DeliveryStage.PREPARING, grabFood.stage)
+
+        DeliveryTrackerStore.clearAll()
     }
 }

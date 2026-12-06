@@ -11,9 +11,14 @@
     <string name="keep_alive_notif_text">Giữ kết nối nền ổn định · Có thể ẩn trong cài đặt thông báo</string>
     <string name="hyperisland_channel_name">Xiaomi HyperIsland · Live Updates</string>
     <string name="hyperisland_channel_desc">Đẩy thẻ Thông báo chưa đọc, Tai nghe, Nhiệt độ và nút mở Widget lên Xiaomi HyperIsland gốc (không rung, không chuông)</string>
-    <string name="section_hyperisland_native">Xiaomi HyperIsland gốc (HyperOS 3 / Android 16)</string>
-    <string name="hyperisland_native_title">Đẩy trực tiếp lên Xiaomi HyperIsland gốc</string>
-    <string name="hyperisland_native_desc">Chạy chung 1 đảo 120Hz với Đảo nhạc gốc của máy · Bật quyền cho Đọc Thông Báo trong Cài đặt → Xiaomi HyperIsland</string>
+    <string name="section_hyperisland_native">Xiaomi HyperIsland gốc (Tùy chọn phụ)</string>
+    <string name="hyperisland_native_title">Đẩy lên Xiaomi HyperIsland gốc (thay Đảo tự vẽ)</string>
+    <string name="hyperisland_native_desc">Tùy chọn phụ dùng hệ thống Android 16 / HyperOS 3 · Tự động tắt Đảo tự vẽ khi bật để không bị trùng</string>
+    <string name="section_lockscreen_widget">Widget &amp; Đơn hàng trên Màn hình khóa</string>
+    <string name="lockscreen_widget_title">Hiện Widget khi bật sáng Màn hình khóa</string>
+    <string name="lockscreen_widget_desc">Tự hiện ngay khi sáng màn hình, xuyên chạm 100% (không cản vân tay/vuốt mở khóa) và tự tắt ngay khi mở khóa</string>
+    <string name="lockscreen_delivery_title">Hiện Grab · Xanh SM · Be · Shopee trên Màn hình khóa</string>
+    <string name="lockscreen_delivery_desc">Tự lọc bỏ thông báo chạy nền rác · Hiện biển số xe, tài xế, phút tới &amp; thanh tiến trình trực tiếp ngoài màn hình khóa</string>
 
     <string name="tab_home">Chính</string>
     <string name="tab_apps">Ứng dụng</string>
@@ -52,13 +57,13 @@
     <string name="island_master_desc">Vuốt ngang nhiều lần qua Thông báo · Tai nghe · Nhiệt độ/Widget · Ẩn · Chạm để xem tin nhắn hoặc mở Widget</string>
     <string name="island_perm_acc_label">Quyền Trợ năng (ôm khít lỗ camera — khuyên dùng)</string>
     <string name="island_perm_overlay_label">Quyền Hiển thị trên app khác (dự phòng)</string>
-    <string name="island_opt_delivery">Theo dõi Đơn hàng &amp; Đặt xe</string>
-    <string name="island_opt_delivery_desc">Tự hiện tiến trình Shopee, ShopeeFood, Grab, Be, Xanh SM, GHN, GHTK…</string>
+    <string name="island_opt_delivery">Theo dõi Đặt xe &amp; Giao hàng</string>
+    <string name="island_opt_delivery_desc">Grab, Xanh SM, Be, ShopeeFood, Shopee, GHN, GHTK… (tự lọc bỏ thông báo chạy nền, tách riêng Đặt xe &amp; Giao đồ)</string>
     <string name="island_opt_music">Nhường Đảo nhạc gốc của máy (HyperOS)</string>
     <string name="island_opt_music_desc">Khi phát nhạc chỉ dùng Đảo gốc của máy · Vuốt 1 lần qua camera để lật sang Widget/Đơn hàng (tự che kín mép), vuốt lại trả về Nhạc gốc</string>
     <string name="island_opt_idle">Giữ viên thuốc chờ mọi lúc</string>
     <string name="island_opt_idle_desc">Tự hiện Thông báo chưa đọc (icon trượt + số đếm) → Tai nghe (% pin) → Nhiệt độ pin (đổi màu theo nhiệt)</string>
-    <string name="island_btn_demo">Thử đơn ShopeeFood mẫu lên tai thỏ</string>
+    <string name="island_btn_demo">Thử chuyến Grab mẫu (50N1-817.34 · 4p)</string>
     <string name="widget_battery_note">Dữ liệu Pin, Tai nghe, RAM và Bộ nhớ cập nhật realtime khi màn hình sáng và tự dừng ngay khi tắt màn hình để không hao pin.</string>
 
     <string name="master_switch_title">Bật đọc thông báo</string>

@@ -108,17 +108,30 @@
                                     android:id="@+id/tvDeliveryAppName"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="ShopeeFood"
-                                    android:textColor="#FF5722"
+                                    android:text="Grab"
+                                    android:textColor="#22C55E"
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvDeliveryPlate"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:paddingHorizontal="6dp"
+                                    android:paddingVertical="1.5dp"
+                                    android:text="50N1-817.34"
+                                    android:textColor="#F8FAFC"
+                                    android:textSize="11sp"
+                                    android:textStyle="bold"
+                                    android:visibility="gone" />
 
                                 <TextView
                                     android:id="@+id/tvDeliveryBadge"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginStart="8dp"
-                                    android:text="· Còn 4p"
+                                    android:layout_marginStart="6dp"
+                                    android:text="· 4p"
                                     android:textColor="#CBD5E1"
                                     android:textSize="12sp"
                                     android:textStyle="bold" />

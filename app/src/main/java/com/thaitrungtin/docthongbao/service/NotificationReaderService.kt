@@ -136,8 +136,13 @@ class NotificationReaderService : NotificationListenerService() {
                 return
             }
 
-            if (action == Intent.ACTION_SCREEN_ON || action == Intent.ACTION_USER_PRESENT) {
-                IslandOverlayManager.setScreenInteractive(true)
+            if (action == Intent.ACTION_SCREEN_ON) {
+                IslandOverlayManager.onScreenTurnedOn(context)
+                HyperIslandBridge.syncNow(context)
+            }
+
+            if (action == Intent.ACTION_USER_PRESENT) {
+                IslandOverlayManager.onDeviceUnlocked(context)
                 HyperIslandBridge.syncNow(context)
             }
 
@@ -370,7 +375,10 @@ class NotificationReaderService : NotificationListenerService() {
         if (!ok) return null
         val title = extractTitle(n).orEmpty()
         if (NotificationFilter.isNoisyStatusTitle(title)) return null
-        val body = extractBody(n).orEmpty()
+        val rawBody = extractBody(n).orEmpty()
+        val body = if (rawBody.all { !it.isLetterOrDigit() }) "" else rawBody
+        // Skip empty FCM promo ping stubs (e.g. "Món Hời FCM" with "|" body)
+        if (title.contains("FCM", ignoreCase = true) && body.isEmpty()) return null
         val msgStyleCount = runCatching {
             NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)?.messages?.size ?: 0
         }.getOrDefault(0)

@@ -85,8 +85,32 @@ class WidgetPrefs(context: Context) {
 
     // Dynamic Island ("Đảo thông minh") settings
     var hyperIslandNativeEnabled: Boolean
-        get() = prefs.getBoolean(KEY_HYPER_ISLAND_NATIVE, true)
+        get() = prefs.getBoolean(KEY_HYPER_ISLAND_NATIVE, false)
         set(value) = prefs.edit().putBoolean(KEY_HYPER_ISLAND_NATIVE, value).apply()
+
+    // Lockscreen pass-through Widget & Live Delivery/Ride overlay settings
+    var lockscreenWidgetEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LOCKSCREEN_WIDGET_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_LOCKSCREEN_WIDGET_ENABLED, value).apply()
+
+    var lockscreenShowDelivery: Boolean
+        get() = prefs.getBoolean(KEY_LOCKSCREEN_SHOW_DELIVERY, true)
+        set(value) = prefs.edit().putBoolean(KEY_LOCKSCREEN_SHOW_DELIVERY, value).apply()
+
+    var lockscreenYPercent: Int
+        get() = prefs.getInt(KEY_LOCKSCREEN_Y_PERCENT, 9).coerceIn(4, 72)
+        set(value) = prefs.edit().putInt(KEY_LOCKSCREEN_Y_PERCENT, value.coerceIn(4, 72)).apply()
+
+    var lockscreenBgAlpha: Int
+        get() = prefs.getInt(KEY_LOCKSCREEN_BG_ALPHA, 74).coerceIn(0, 95)
+        set(value) = prefs.edit().putInt(KEY_LOCKSCREEN_BG_ALPHA, value.coerceIn(0, 95)).apply()
+
+    fun saveLockscreenConfig(yPercent: Int, bgAlpha: Int) {
+        prefs.edit()
+            .putInt(KEY_LOCKSCREEN_Y_PERCENT, yPercent.coerceIn(4, 72))
+            .putInt(KEY_LOCKSCREEN_BG_ALPHA, bgAlpha.coerceIn(0, 95))
+            .apply()
+    }
 
     var islandEnabled: Boolean
         get() = prefs.getBoolean(KEY_ISLAND_ENABLED, true)
@@ -302,6 +326,10 @@ class WidgetPrefs(context: Context) {
         private const val PREFIX_BT_DETAIL = "bt_detail_"
         private const val KEY_ISLAND_ENABLED = "island_enabled"
         private const val KEY_HYPER_ISLAND_NATIVE = "hyper_island_native_enabled"
+        private const val KEY_LOCKSCREEN_WIDGET_ENABLED = "lockscreen_widget_enabled"
+        private const val KEY_LOCKSCREEN_SHOW_DELIVERY = "lockscreen_show_delivery"
+        private const val KEY_LOCKSCREEN_Y_PERCENT = "lockscreen_y_percent"
+        private const val KEY_LOCKSCREEN_BG_ALPHA = "lockscreen_bg_alpha"
         private const val KEY_ISLAND_SHOW_DELIVERY = "island_show_delivery"
         private const val KEY_ISLAND_SHOW_MUSIC = "island_show_music"
         private const val KEY_ISLAND_YIELD_NATIVE_MUSIC = "island_yield_native_music"

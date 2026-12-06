@@ -155,7 +155,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvWidgetCalPerm: TextView
     private lateinit var btnGrantWidgetCal: TextView
 
-    // Native Xiaomi HyperIsland views
+    // Lockscreen pass-through Widget & Delivery views
+    private lateinit var swLockscreenWidget: SwitchCompat
+    private lateinit var swLockscreenDelivery: SwitchCompat
+    private lateinit var tvLockscreenStatus: TextView
+    private lateinit var btnCalibrateLockscreen: TextView
+    private var syncingIslandModeSwitches = false
+
+    // Native Xiaomi HyperIsland views (optional secondary mode)
     private lateinit var swHyperIslandNative: SwitchCompat
     private lateinit var tvHyperIslandStatus: TextView
     private lateinit var btnOpenHyperIslandSettings: TextView
@@ -1356,6 +1363,11 @@ class MainActivity : AppCompatActivity() {
         tvWidgetCalPerm = findViewById(R.id.tvWidgetCalPerm)
         btnGrantWidgetCal = findViewById(R.id.btnGrantWidgetCal)
 
+        swLockscreenWidget = findViewById(R.id.swLockscreenWidget)
+        swLockscreenDelivery = findViewById(R.id.swLockscreenDelivery)
+        tvLockscreenStatus = findViewById(R.id.tvLockscreenStatus)
+        btnCalibrateLockscreen = findViewById(R.id.btnCalibrateLockscreen)
+
         swHyperIslandNative = findViewById(R.id.swHyperIslandNative)
         tvHyperIslandStatus = findViewById(R.id.tvHyperIslandStatus)
         btnOpenHyperIslandSettings = findViewById(R.id.btnOpenHyperIslandSettings)
@@ -1427,11 +1439,43 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        // Native Xiaomi HyperIsland bindings
+        // Lockscreen pass-through Widget + Ride/Delivery bindings
+        swLockscreenWidget.isChecked = widgetPrefs.lockscreenWidgetEnabled
+        swLockscreenWidget.setOnCheckedChangeListener { _, checked ->
+            widgetPrefs.lockscreenWidgetEnabled = checked
+            IslandOverlayManager.onSettingsChanged(this)
+            refreshWidgetTabUi()
+        }
+
+        swLockscreenDelivery.isChecked = widgetPrefs.lockscreenShowDelivery
+        swLockscreenDelivery.setOnCheckedChangeListener { _, checked ->
+            widgetPrefs.lockscreenShowDelivery = checked
+            IslandOverlayManager.onSettingsChanged(this)
+            refreshWidgetTabUi()
+        }
+
+        btnCalibrateLockscreen.setOnClickListener {
+            IslandOverlayManager.startLockscreenCalibrationMode(this) {
+                runOnUiThread {
+                    if (!isDestroyed) refreshWidgetTabUi()
+                }
+            }
+        }
+
+        // Native Xiaomi HyperIsland bindings (mutually exclusive with Overlay Island)
         swHyperIslandNative.isChecked = widgetPrefs.hyperIslandNativeEnabled
         swHyperIslandNative.setOnCheckedChangeListener { _, checked ->
+            if (syncingIslandModeSwitches) return@setOnCheckedChangeListener
             widgetPrefs.hyperIslandNativeEnabled = checked
             if (checked) {
+                if (widgetPrefs.islandEnabled) {
+                    syncingIslandModeSwitches = true
+                    widgetPrefs.islandEnabled = false
+                    swIslandEnabled.isChecked = false
+                    setSectionInteractive(islandOptionsContainer, false)
+                    syncingIslandModeSwitches = false
+                    IslandOverlayManager.onSettingsChanged(this)
+                }
                 HyperIslandBridge.syncNow(this)
             } else {
                 HyperIslandBridge.cancel(this)
@@ -1450,7 +1494,6 @@ class MainActivity : AppCompatActivity() {
 
         btnTestHyperIsland.setOnClickListener {
             if (!widgetPrefs.hyperIslandNativeEnabled) {
-                widgetPrefs.hyperIslandNativeEnabled = true
                 swHyperIslandNative.isChecked = true
             }
             HyperIslandBridge.syncNow(this, forceDemoIfIdle = true)
@@ -1470,12 +1513,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Dynamic Island bindings
+        // Dynamic Island bindings (Primary - mutually exclusive with Native HyperIsland)
         swIslandEnabled.isChecked = widgetPrefs.islandEnabled
         setSectionInteractive(islandOptionsContainer, widgetPrefs.islandEnabled)
         swIslandEnabled.setOnCheckedChangeListener { _, checked ->
+            if (syncingIslandModeSwitches) return@setOnCheckedChangeListener
             widgetPrefs.islandEnabled = checked
             setSectionInteractive(islandOptionsContainer, checked)
+            if (checked && widgetPrefs.hyperIslandNativeEnabled) {
+                syncingIslandModeSwitches = true
+                widgetPrefs.hyperIslandNativeEnabled = false
+                swHyperIslandNative.isChecked = false
+                syncingIslandModeSwitches = false
+                HyperIslandBridge.cancel(this)
+            }
             IslandOverlayManager.onSettingsChanged(this)
         }
 
@@ -1541,13 +1592,12 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             if (!widgetPrefs.islandEnabled) {
-                widgetPrefs.islandEnabled = true
                 swIslandEnabled.isChecked = true
             }
             IslandOverlayManager.expandToDeliveryDemo(this)
             Toast.makeText(
                 this,
-                "Đã đẩy đơn ShopeeFood mẫu lên tai thỏ — thử vuốt ngang hoặc chạm vào viên thuốc!",
+                "Đã đẩy chuyến Grab mẫu (50N1-817.34 · 4p) lên Đảo & Màn hình khóa — chạm viên thuốc hoặc khóa máy mở sáng để xem!",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -1698,6 +1748,10 @@ class MainActivity : AppCompatActivity() {
         }
         tvWidgetCalPerm.setTextColor(if (hasCal) okColor else warnColor)
         btnGrantWidgetCal.visibility = if (hasCal) View.GONE else View.VISIBLE
+
+        // Lockscreen Widget & Delivery summary
+        tvLockscreenStatus.text = "Vị trí ${widgetPrefs.lockscreenYPercent}% · Nền kính ${widgetPrefs.lockscreenBgAlpha}% · Xuyên chạm 100%"
+        tvLockscreenStatus.setTextColor(if (widgetPrefs.lockscreenWidgetEnabled || widgetPrefs.lockscreenShowDelivery) okColor else secondaryColor)
 
         // Native Xiaomi HyperIsland status
         val canPromoted = HyperIslandBridge.canPostPromotedNotifications(this)

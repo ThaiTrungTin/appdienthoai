@@ -58,7 +58,7 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.Executors
 
-internal data class ResolvedWidgetTheme(
+data class ResolvedWidgetTheme(
     val isDark: Boolean,
     val rootBgRes: Int,
     val pillBgRes: Int,
@@ -369,10 +369,10 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        fun isWallpaperLight(context: Context): Boolean? {
+        fun isWallpaperLight(context: Context, which: Int = WallpaperManager.FLAG_SYSTEM): Boolean? {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
             val colors = runCatching {
-                WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+                WallpaperManager.getInstance(context).getWallpaperColors(which)
             }.getOrNull() ?: return null
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val hints = colors.colorHints
@@ -382,6 +382,42 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             val pLum = colors.primaryColor.luminance()
             val sLum = colors.secondaryColor?.luminance() ?: pLum
             return (pLum * 0.65f + sLum * 0.35f) >= 0.52f
+        }
+
+        internal fun resolveLockscreenTheme(
+            context: Context,
+            style: WidgetThemeStyle,
+            now: Calendar
+        ): ResolvedWidgetTheme {
+            if (style == WidgetThemeStyle.TRANSPARENT) {
+                // Inspect the Lockscreen wallpaper separately (FLAG_LOCK -> fallback FLAG_SYSTEM -> dark default)
+                val lockLight = isWallpaperLight(context, WallpaperManager.FLAG_LOCK)
+                    ?: isWallpaperLight(context, WallpaperManager.FLAG_SYSTEM)
+                    ?: false
+                val isDark = !lockLight
+                return if (isDark) {
+                    ResolvedWidgetTheme(
+                        isDark = true,
+                        rootBgRes = R.drawable.bg_widget_transparent_dark,
+                        pillBgRes = R.drawable.bg_widget_pill_trans_dark,
+                        primaryColor = Color.parseColor("#F8FAFC"),
+                        secondaryColor = Color.parseColor("#E2E8F0"),
+                        trackColor = WidgetColorPalette.trackColor(true),
+                        expandedCardBgRes = R.drawable.bg_island_glass_dark
+                    )
+                } else {
+                    ResolvedWidgetTheme(
+                        isDark = false,
+                        rootBgRes = R.drawable.bg_widget_transparent_light,
+                        pillBgRes = R.drawable.bg_widget_pill_trans_light,
+                        primaryColor = Color.parseColor("#0F172A"),
+                        secondaryColor = Color.parseColor("#334155"),
+                        trackColor = WidgetColorPalette.trackColor(false),
+                        expandedCardBgRes = R.drawable.bg_island_glass_light
+                    )
+                }
+            }
+            return resolveTheme(context, style, now)
         }
 
         internal fun resolveTheme(context: Context, style: WidgetThemeStyle, now: Calendar): ResolvedWidgetTheme {
@@ -988,12 +1024,16 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
         }
 
         /**
-         * Renders identical live widget visuals onto the in-app preview inside the Widget tab.
+         * Renders identical live widget visuals onto the in-app preview, Island card, or Lockscreen overlay.
          */
-        fun bindViewPreview(context: Context, root: View) {
+        fun bindViewPreview(
+            context: Context,
+            root: View,
+            overrideTheme: ResolvedWidgetTheme? = null
+        ) {
             val prefs = WidgetPrefs(context)
             val today = Calendar.getInstance()
-            val theme = resolveTheme(context, prefs.themeStyle, today)
+            val theme = overrideTheme ?: resolveTheme(context, prefs.themeStyle, today)
             val layoutStyle = prefs.layoutStyle
 
             val rootBgView = root.findViewById<View>(R.id.wRoot) ?: root

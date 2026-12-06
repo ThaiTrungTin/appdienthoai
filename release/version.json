@@ -1,6 +1,6 @@
 {
-  "versionCode": 31,
-  "versionName": "2.13.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.13.0.apk",
-  "notes": "- Khai báo quyền chuẩn Android 16 / HyperOS 3 mới (POST_PROMOTED_NOTIFICATIONS) để Đọc Thông Báo xuất hiện chính thức trong mục Cài đặt → Xiaomi HyperIsland → Thông báo ứng dụng giống HyperFlow.\n- Tích hợp cầu nối Xiaomi HyperIsland gốc (gửi đồng thời Android 16 Live Updates + HyperOS 3 Focus param_v2): đẩy trực tiếp Thông báo chưa đọc, Tai nghe % pin, Nhiệt độ pin và Đơn giao hàng lên đảo 120Hz gốc của máy chạy chung với Đảo nhạc HyperOS.\n- Bổ sung cửa sổ nổi Widget 1 chạm (FloatingWidgetPopupActivity) mở ngay từ thẻ Xiaomi HyperIsland gốc với đầy đủ Đồng hồ giây, Lịch lật sự kiện, Thời tiết, La bàn, Pin/Tai nghe và nút Tăng tốc RAM.\n- Thêm mục điều khiển Xiaomi HyperIsland gốc + nút Mở cài đặt & Gửi thẻ thử ngay trong tab Widget."
+  "versionCode": 32,
+  "versionName": "2.14.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.14.0.apk",
+  "notes": "- Widget & Đơn hàng trên Màn hình khóa (xuyên chạm 100%): tự hiện ngay khi bật sáng màn hình khóa, không cản vân tay hay thao tác vuốt mở khóa, tự tắt ngay tức khắc khi mở khóa và dừng hẳn khi tắt màn hình (0% hao pin chờ).\n- Căn chỉnh trực tiếp Màn hình khóa: tự kéo chỉnh vị trí cao/thấp (Y%) né đồng hồ lớn & vân tay + chỉnh độ đậm nền kính mờ (0%–95%) kèm nút xem thử thẻ Grab mẫu.\n- Nâng cấp theo dõi Grab, Xanh SM, Be, Gojek, ShopeeFood, Shopee: lọc sạch thông báo chạy nền rác ('Ứng dụng đang chạy ở chế độ nền / Theo dõi vị trí...'), tách riêng giao diện Đặt xe (Tìm xe · Đang đến · Trên xe · Đã đến) khác với Giao đồ ăn, tự trích và giữ nguyên biển số xe + tên tài xế + phút tới hiển thị cả trên Đảo lẫn Màn hình khóa.\n- Đưa Đảo Tự Vẽ lại làm mục chính, tự động tắt chéo với HyperIsland gốc để không bao giờ bị trùng hay đẩy chấm tròn nhạc ra góc, và lọc gọn thông báo FCM rỗng."
 }
