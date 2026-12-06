@@ -49,11 +49,14 @@ class VoiceSpeaker private constructor(context: Context) {
     private data class QueuedSpeech(
         val text: String,
         val options: SpeechOptions,
-        val flush: Boolean
+        val flush: Boolean,
+        val tag: String? = null
     )
 
     private val pendingInitQueue = ArrayDeque<QueuedSpeech>()
     private val activeUtterances = AtomicInteger(0)
+    private val utteranceTags = mutableMapOf<String, String>()
+    private var currentSpeakingUtteranceId: String? = null
     private val probeCallbacks = mutableListOf<(TtsVoiceState) -> Unit>()
 
     private val idleShutdownRunnable = Runnable {
@@ -74,7 +77,7 @@ class VoiceSpeaker private constructor(context: Context) {
         }
     }
 
-    fun speak(text: String, options: SpeechOptions, flush: Boolean = false) {
+    fun speak(text: String, options: SpeechOptions, flush: Boolean = false, tag: String? = null) {
         val clean = text.trim()
         if (clean.isEmpty()) return
 
@@ -83,19 +86,44 @@ class VoiceSpeaker private constructor(context: Context) {
 
             if (flush) {
                 pendingInitQueue.clear()
+                utteranceTags.clear()
+                currentSpeakingUtteranceId = null
                 tts?.stop()
                 activeUtterances.set(0)
             }
 
             if (isReady && tts != null) {
-                dispatchToTts(QueuedSpeech(clean, options, flush))
+                dispatchToTts(QueuedSpeech(clean, options, flush, tag))
             } else {
                 // Keep bounded queue so bursts never grow unbounded while TTS warms up.
                 if (pendingInitQueue.size >= MAX_QUEUE_SIZE) {
                     pendingInitQueue.removeFirst()
                 }
-                pendingInitQueue.addLast(QueuedSpeech(clean, options, flush))
+                pendingInitQueue.addLast(QueuedSpeech(clean, options, flush, tag))
                 ensureInitialized()
+            }
+        }
+    }
+
+    /**
+     * Stops speech cleanly if the user swipes away or opens the notification currently queued/speaking.
+     */
+    fun stopIfTagMatches(tag: String) {
+        if (tag.isEmpty()) return
+        mainHandler.post {
+            val iter = pendingInitQueue.iterator()
+            while (iter.hasNext()) {
+                if (iter.next().tag == tag) iter.remove()
+            }
+            val speakingId = currentSpeakingUtteranceId
+            val isSpeakingThis = speakingId != null && utteranceTags[speakingId] == tag
+            if (isSpeakingThis) {
+                utteranceTags.clear()
+                currentSpeakingUtteranceId = null
+                tts?.stop()
+                activeUtterances.set(0)
+                abandonAudioFocus()
+                scheduleIdleShutdown()
             }
         }
     }
@@ -103,6 +131,8 @@ class VoiceSpeaker private constructor(context: Context) {
     fun stop() {
         mainHandler.post {
             pendingInitQueue.clear()
+            utteranceTags.clear()
+            currentSpeakingUtteranceId = null
             tts?.stop()
             activeUtterances.set(0)
             abandonAudioFocus()
@@ -151,23 +181,25 @@ class VoiceSpeaker private constructor(context: Context) {
 
         currentVoiceState = configureVietnameseLocale(engine)
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) = Unit
+            override fun onStart(utteranceId: String?) {
+                mainHandler.post { currentSpeakingUtteranceId = utteranceId }
+            }
 
             override fun onDone(utteranceId: String?) {
-                onUtteranceFinished()
+                onUtteranceFinished(utteranceId)
             }
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                onUtteranceFinished()
+                onUtteranceFinished(utteranceId)
             }
 
             override fun onError(utteranceId: String?, errorCode: Int) {
-                onUtteranceFinished()
+                onUtteranceFinished(utteranceId)
             }
 
             override fun onStop(utteranceId: String?, interrupted: Boolean) {
-                onUtteranceFinished()
+                onUtteranceFinished(utteranceId)
             }
         })
 
@@ -234,16 +266,25 @@ class VoiceSpeaker private constructor(context: Context) {
         }
 
         val utteranceId = UUID.randomUUID().toString()
+        if (item.tag != null) {
+            utteranceTags[utteranceId] = item.tag
+        }
         val queueMode = if (item.flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
         activeUtterances.incrementAndGet()
         val result = engine.speak(item.text, queueMode, params, utteranceId)
         if (result != TextToSpeech.SUCCESS) {
-            onUtteranceFinished()
+            onUtteranceFinished(utteranceId)
         }
     }
 
-    private fun onUtteranceFinished() {
+    private fun onUtteranceFinished(utteranceId: String?) {
         mainHandler.post {
+            if (utteranceId != null) {
+                utteranceTags.remove(utteranceId)
+                if (currentSpeakingUtteranceId == utteranceId) {
+                    currentSpeakingUtteranceId = null
+                }
+            }
             val remaining = activeUtterances.decrementAndGet().coerceAtLeast(0)
             activeUtterances.set(remaining)
             if (remaining == 0 && pendingInitQueue.isEmpty()) {
@@ -292,6 +333,8 @@ class VoiceSpeaker private constructor(context: Context) {
     private fun shutdownInternal() {
         mainHandler.removeCallbacks(idleShutdownRunnable)
         abandonAudioFocus()
+        utteranceTags.clear()
+        currentSpeakingUtteranceId = null
         activeUtterances.set(0)
         isReady = false
         isInitializing = false

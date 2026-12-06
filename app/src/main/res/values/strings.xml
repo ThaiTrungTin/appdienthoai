@@ -44,6 +44,7 @@
 
     <string name="search_apps_hint">Tìm theo tên ứng dụng…</string>
     <string name="filter_all">Tất cả</string>
+    <string name="filter_enabled">Đang bật</string>
     <string name="filter_bank">Ngân hàng</string>
     <string name="filter_important">Q.Trọng</string>
     <string name="filter_muted">Đã tắt</string>
@@ -137,6 +138,8 @@
     <string name="quiet_end_label">Kết thúc</string>
 
     <string name="section_system">Hệ thống</string>
+    <string name="setting_add_qs_tile">Thêm nút Bật/Tắt nhanh lên thanh vuốt xuống</string>
+    <string name="setting_add_qs_tile_desc">Bật/tắt toàn bộ giọng đọc chỉ với 1 chạm trong Trung tâm điều khiển</string>
     <string name="setting_autostart">Cho phép tự khởi chạy (Oppo / Xiaomi / Vivo)</string>
     <string name="setting_autostart_desc">Bật 1 lần để tắt app hoặc khởi động lại máy vẫn tự đọc bình thường</string>
     <string name="setting_hide_keepalive_notif">Ẩn biểu tượng thông báo nền</string>

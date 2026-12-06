@@ -1,10 +1,14 @@
 package com.thaitrungtin.docthongbao.ui
 
+import android.app.StatusBarManager
 import android.app.TimePickerDialog
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Typeface
+import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
@@ -49,6 +53,7 @@ import com.thaitrungtin.docthongbao.data.ImportantReadMode
 import com.thaitrungtin.docthongbao.data.ScreenCondition
 import com.thaitrungtin.docthongbao.data.SpeechLogStore
 import com.thaitrungtin.docthongbao.service.NotificationReaderService
+import com.thaitrungtin.docthongbao.service.QuickToggleTileService
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -57,7 +62,7 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
 
     private enum class Tab { HOME, APPS, SETTINGS }
-    private enum class AppFilter { ALL, BANK, IMPORTANT, MUTED }
+    private enum class AppFilter { ALL, ENABLED, BANK, IMPORTANT, MUTED }
 
     private lateinit var settings: AppSettings
     private lateinit var speaker: VoiceSpeaker
@@ -104,6 +109,7 @@ class MainActivity : AppCompatActivity() {
 
     // Apps views
     private lateinit var chipAll: TextView
+    private lateinit var chipEnabled: TextView
     private lateinit var chipBank: TextView
     private lateinit var chipImportant: TextView
     private lateinit var chipMuted: TextView
@@ -153,6 +159,15 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread { refreshStatusAndSummary() }
     }
 
+    private val masterTileListener: (Boolean) -> Unit = { enabled ->
+        runOnUiThread {
+            if (swMaster.isChecked != enabled) {
+                swMaster.isChecked = enabled
+            }
+            refreshStatusAndSummary()
+        }
+    }
+
     private data class InstalledAppInfo(
         val packageName: String,
         val rawName: String,
@@ -174,6 +189,7 @@ class MainActivity : AppCompatActivity() {
 
         SpeechLogStore.addListener(logListener)
         NotificationReaderService.addConnectionListener(connectionListener)
+        QuickToggleTileService.addMasterStateListener(masterTileListener)
 
         switchTab(Tab.HOME)
         probeTtsStatus()
@@ -182,7 +198,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (swMaster.isChecked != settings.masterEnabled) {
+            swMaster.isChecked = settings.masterEnabled
+        }
         NotificationReaderService.syncServiceFromUi(this)
+        QuickToggleTileService.requestSync(this)
         refreshStatusAndSummary()
         renderRecentLogs()
         if (appsLoaded) {
@@ -200,6 +220,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         SpeechLogStore.removeListener(logListener)
         NotificationReaderService.removeConnectionListener(connectionListener)
+        QuickToggleTileService.removeMasterStateListener(masterTileListener)
         bgExecutor.shutdownNow()
         updateExecutor.shutdownNow()
         super.onDestroy()
@@ -273,9 +294,11 @@ class MainActivity : AppCompatActivity() {
         swMaster.setOnCheckedChangeListener { _, isChecked ->
             settings.masterEnabled = isChecked
             if (!isChecked) {
-                speaker.stop()
+                NotificationReaderService.cancelAllPendingAndStop(this)
+                speaker.shutdown()
             }
             NotificationReaderService.syncServiceFromUi(this)
+            QuickToggleTileService.requestSync(this)
             refreshStatusAndSummary()
         }
 
@@ -350,6 +373,7 @@ class MainActivity : AppCompatActivity() {
         val etSearch = findViewById<EditText>(R.id.etSearchApp)
         val cbSystem = findViewById<CheckBox>(R.id.cbSystemApps)
         chipAll = findViewById(R.id.chipAll)
+        chipEnabled = findViewById(R.id.chipEnabled)
         chipBank = findViewById(R.id.chipBank)
         chipImportant = findViewById(R.id.chipImportant)
         chipMuted = findViewById(R.id.chipMuted)
@@ -384,6 +408,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         chipAll.setOnClickListener { setAppFilter(AppFilter.ALL) }
+        chipEnabled.setOnClickListener { setAppFilter(AppFilter.ENABLED) }
         chipBank.setOnClickListener { setAppFilter(AppFilter.BANK) }
         chipImportant.setOnClickListener { setAppFilter(AppFilter.IMPORTANT) }
         chipMuted.setOnClickListener { setAppFilter(AppFilter.MUTED) }
@@ -587,6 +612,9 @@ class MainActivity : AppCompatActivity() {
         // System rows
         findViewById<View>(R.id.rowPermSettings).setOnClickListener {
             openNotificationListenerSettings()
+        }
+        findViewById<View>(R.id.rowAddQuickTile).setOnClickListener {
+            requestAddQuickSettingsTile()
         }
         findViewById<View>(R.id.rowAutoStart).setOnClickListener {
             OemSettingsHelper.openAutoStartSettings(this)
@@ -794,6 +822,7 @@ class MainActivity : AppCompatActivity() {
     private fun setAppFilter(filter: AppFilter) {
         appFilter = filter
         styleChip(chipAll, filter == AppFilter.ALL)
+        styleChip(chipEnabled, filter == AppFilter.ENABLED)
         styleChip(chipBank, filter == AppFilter.BANK)
         styleChip(chipImportant, filter == AppFilter.IMPORTANT)
         styleChip(chipMuted, filter == AppFilter.MUTED)
@@ -829,6 +858,7 @@ class MainActivity : AppCompatActivity() {
                 .filter { row ->
                     when (appFilter) {
                         AppFilter.ALL -> true
+                        AppFilter.ENABLED -> row.effectivePriority != AppPriority.MUTED
                         AppFilter.BANK -> row.isBankApp
                         AppFilter.IMPORTANT -> row.effectivePriority == AppPriority.IMPORTANT
                         AppFilter.MUTED -> row.effectivePriority == AppPriority.MUTED
@@ -1001,6 +1031,36 @@ class MainActivity : AppCompatActivity() {
             ),
             flush = true
         )
+    }
+
+    private fun requestAddQuickSettingsTile() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val sbm = getSystemService(StatusBarManager::class.java)
+            if (sbm != null) {
+                sbm.requestAddTileService(
+                    ComponentName(this, QuickToggleTileService::class.java),
+                    getString(R.string.app_name),
+                    Icon.createWithResource(this, R.drawable.ic_notif_small),
+                    mainExecutor
+                ) { resultCode ->
+                    val msg = when (resultCode) {
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ->
+                            "Đã thêm nút Đọc Thông Báo vào Trung tâm điều khiển"
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED ->
+                            "Nút Đọc Thông Báo đã có sẵn trong Trung tâm điều khiển"
+                        else ->
+                            "Bạn có thể kéo Trung tâm điều khiển xuống → bấm 'Sửa' → thêm 'Đọc Thông Báo'"
+                    }
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                }
+                return
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Thêm vào Trung tâm điều khiển")
+            .setMessage("Vuốt thanh Trung tâm điều khiển từ mép trên xuống → bấm nút 'Sửa' ở dưới cùng → tìm và bấm dấu '+' vào ô 'Đọc Thông Báo' để đưa lên bảng nút nhanh.")
+            .setPositiveButton("Đã hiểu", null)
+            .show()
     }
 
     private fun openNotificationListenerSettings() {

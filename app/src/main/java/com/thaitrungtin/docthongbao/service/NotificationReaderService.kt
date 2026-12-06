@@ -52,14 +52,21 @@ class NotificationReaderService : NotificationListenerService() {
     private val deduplicator = NotificationDeduplicator()
     private val pendingTasks: MutableSet<Runnable> =
         Collections.newSetFromMap(ConcurrentHashMap())
+    private val pendingTasksByKey = ConcurrentHashMap<String, Runnable>()
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         settings = AppSettings(this)
         speaker = VoiceSpeaker.getInstance(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!settings.masterEnabled) {
+            cancelPendingTasks()
+            stopKeepAliveForeground()
+            return START_NOT_STICKY
+        }
         syncKeepAliveState()
         return START_STICKY
     }
@@ -93,11 +100,22 @@ class NotificationReaderService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         setConnected(false)
         cancelPendingTasks()
         stopKeepAliveForeground()
         speaker.shutdown()
         super.onDestroy()
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        val key = sbn?.key ?: return
+        val pending = pendingTasksByKey.remove(key)
+        if (pending != null) {
+            pendingTasks.remove(pending)
+            mainHandler.removeCallbacks(pending)
+        }
+        speaker.stopIfTagMatches(key)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
@@ -221,10 +239,14 @@ class NotificationReaderService : NotificationListenerService() {
             return
         }
 
+        val sbnKey = sbn.key
         val delayMs = appOverrides.delayMsOverride ?: settings.delayAfterTingMs
         val task = object : Runnable {
             override fun run() {
                 pendingTasks.remove(this)
+                if (sbnKey != null) {
+                    pendingTasksByKey.remove(sbnKey, this)
+                }
                 if (!settings.masterEnabled) return
 
                 val lateBlock = checkRuntimeGuardReason(appOverrides)
@@ -264,11 +286,18 @@ class NotificationReaderService : NotificationListenerService() {
                         pitch = settings.speechPitch,
                         channelMode = settings.audioChannelMode
                     ),
-                    flush = false
+                    flush = false,
+                    tag = sbnKey
                 )
             }
         }
 
+        if (sbnKey != null) {
+            pendingTasksByKey.put(sbnKey, task)?.let { previous ->
+                pendingTasks.remove(previous)
+                mainHandler.removeCallbacks(previous)
+            }
+        }
         pendingTasks.add(task)
         if (delayMs <= 0L) {
             mainHandler.post(task)
@@ -460,6 +489,7 @@ class NotificationReaderService : NotificationListenerService() {
     private fun cancelPendingTasks() {
         val copy = pendingTasks.toList()
         pendingTasks.clear()
+        pendingTasksByKey.clear()
         for (task in copy) {
             mainHandler.removeCallbacks(task)
         }
@@ -470,8 +500,19 @@ class NotificationReaderService : NotificationListenerService() {
         private const val KEEP_ALIVE_NOTIF_ID = 1001
 
         @Volatile
+        private var activeInstance: NotificationReaderService? = null
+
+        @Volatile
         var isConnected: Boolean = false
             private set
+
+        fun cancelAllPendingAndStop(context: Context) {
+            activeInstance?.let { svc ->
+                svc.cancelPendingTasks()
+                svc.stopKeepAliveForeground()
+            }
+            VoiceSpeaker.getInstance(context).stop()
+        }
 
         private val connectionListeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
 
@@ -502,8 +543,8 @@ class NotificationReaderService : NotificationListenerService() {
         }
 
         /**
-         * Called from MainActivity (foreground) to apply keep-alive / master toggle immediately
-         * and prompt Android to rebind the listener if needed.
+         * Called from MainActivity or QuickToggleTileService to apply keep-alive / master toggle
+         * immediately and prompt Android to rebind the listener if needed.
          */
         fun syncServiceFromUi(context: Context) {
             val settings = AppSettings(context)
@@ -511,9 +552,18 @@ class NotificationReaderService : NotificationListenerService() {
             val intent = Intent(context, NotificationReaderService::class.java)
 
             if (settings.masterEnabled && settings.keepAliveForeground && hasAccess) {
-                runCatching { ContextCompat.startForegroundService(context, intent) }
+                val live = activeInstance
+                if (live != null) {
+                    live.syncKeepAliveState()
+                } else {
+                    runCatching { ContextCompat.startForegroundService(context, intent) }
+                }
             } else {
-                runCatching { context.startService(intent) }
+                activeInstance?.let { svc ->
+                    if (!settings.masterEnabled) svc.cancelPendingTasks()
+                    svc.stopKeepAliveForeground()
+                }
+                runCatching { context.stopService(intent) }
             }
 
             if (settings.masterEnabled && hasAccess && !isConnected) {

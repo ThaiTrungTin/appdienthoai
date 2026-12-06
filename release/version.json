@@ -1,6 +1,6 @@
 {
-  "versionCode": 13,
-  "versionName": "1.7.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.7.0.apk",
-  "notes": "- Tách rạch ròi 3 mức Tắt / Thường / Q.Trọng cho mọi app (kể cả ngân hàng): Thường chỉ đọc 'Thông báo từ ...' và khóa mờ Kiểu đọc chi tiết; Q.Trọng mới mở full đọc người gửi / biến động số dư\n- Giữ cố định vị trí theo tên A-Z khi gạt nút trong tab Ứng dụng (không nhảy hàng, không biến mất đột ngột; chỉ cập nhật lại danh sách khi chuyển tab hoặc chuyển bộ lọc)"
+  "versionCode": 14,
+  "versionName": "1.8.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.8.0.apk",
+  "notes": "- Thêm nút Bật/Tắt nhanh Đọc Thông Báo ngay trên thanh vuốt xuống (Trung tâm điều khiển / Quick Settings Tile): tắt là im sạch 100%, bật lên là chạy lại theo đúng cài đặt sẵn\n- Thêm nút lọc nhanh 'Đang bật' (gộp Thường + Q.Trọng) ở tab Ứng dụng\n- Tự động hủy/im tiếng ngay khi bạn vuốt xóa hoặc bấm mở thông báo đó"
 }
