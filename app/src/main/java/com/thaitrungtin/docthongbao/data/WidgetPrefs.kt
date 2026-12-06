@@ -82,6 +82,31 @@ class WidgetPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_HAS_LOC, false)
         set(value) = prefs.edit().putBoolean(KEY_HAS_LOC, value).apply()
 
+    // Dynamic Island ("Đảo thông minh") settings
+    var islandEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ISLAND_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_ISLAND_ENABLED, value).apply()
+
+    var islandShowDelivery: Boolean
+        get() = prefs.getBoolean(KEY_ISLAND_SHOW_DELIVERY, true)
+        set(value) = prefs.edit().putBoolean(KEY_ISLAND_SHOW_DELIVERY, value).apply()
+
+    var islandShowMusic: Boolean
+        get() = prefs.getBoolean(KEY_ISLAND_SHOW_MUSIC, true)
+        set(value) = prefs.edit().putBoolean(KEY_ISLAND_SHOW_MUSIC, value).apply()
+
+    var islandAlwaysShowIdle: Boolean
+        get() = prefs.getBoolean(KEY_ISLAND_ALWAYS_IDLE, true)
+        set(value) = prefs.edit().putBoolean(KEY_ISLAND_ALWAYS_IDLE, value).apply()
+
+    var islandYOffsetDp: Int
+        get() = prefs.getInt(KEY_ISLAND_Y_DP, 6).coerceIn(0, 44)
+        set(value) = prefs.edit().putInt(KEY_ISLAND_Y_DP, value.coerceIn(0, 44)).apply()
+
+    var islandWidthOffsetDp: Int
+        get() = prefs.getInt(KEY_ISLAND_W_DP, 0).coerceIn(-24, 44)
+        set(value) = prefs.edit().putInt(KEY_ISLAND_W_DP, value.coerceIn(-24, 44)).apply()
+
     fun saveWeather(snapshot: WeatherSnapshot) {
         val encodedDays = snapshot.days.take(4).joinToString(";") { d ->
             "${d.dateIso},${d.weatherCode},${d.minTemp},${d.maxTemp},${d.rainProb}"
@@ -218,6 +243,12 @@ class WidgetPrefs(context: Context) {
         private const val KEY_UPDATED_AT = "updated_at_ms"
         private const val PREFIX_BT_BAT = "bt_bat_"
         private const val PREFIX_BT_DETAIL = "bt_detail_"
+        private const val KEY_ISLAND_ENABLED = "island_enabled"
+        private const val KEY_ISLAND_SHOW_DELIVERY = "island_show_delivery"
+        private const val KEY_ISLAND_SHOW_MUSIC = "island_show_music"
+        private const val KEY_ISLAND_ALWAYS_IDLE = "island_always_idle"
+        private const val KEY_ISLAND_Y_DP = "island_y_dp"
+        private const val KEY_ISLAND_W_DP = "island_w_dp"
 
         private const val DEFAULT_LAT = 10.8231
         private const val DEFAULT_LON = 106.6297

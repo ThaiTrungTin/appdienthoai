@@ -39,6 +39,20 @@
     <string name="widget_perm_location_label">Quyền vị trí (tự định vị Quận/Huyện &amp; thời tiết)</string>
     <string name="widget_perm_bt_label">Quyền Thiết bị ở gần (tên &amp; pin 2 tai / hộp sạc)</string>
     <string name="widget_perm_cal_label">Quyền đọc Lịch (sinh nhật &amp; sự kiện cá nhân)</string>
+    <string name="section_widget_island">Đảo thông minh (Tai thỏ · Giao hàng · Widget)</string>
+    <string name="island_accessibility_label">Đọc Thông Báo — Đảo thông minh</string>
+    <string name="island_accessibility_desc">Chỉ dùng để vẽ viên thuốc Đảo thông minh ôm khít lỗ camera trên thanh trạng thái (theo dõi giao hàng, nhạc, lướt xem Widget). Không đọc nội dung màn hình hay mật khẩu.</string>
+    <string name="island_master_title">Bật Đảo thông minh quanh lỗ camera</string>
+    <string name="island_master_desc">Vuốt trái/phải đổi Đơn hàng · Nhạc · Widget · Chạm hoặc vuốt xuống để bung thẻ</string>
+    <string name="island_perm_acc_label">Quyền Trợ năng (ôm khít lỗ camera — khuyên dùng)</string>
+    <string name="island_perm_overlay_label">Quyền Hiển thị trên app khác (dự phòng)</string>
+    <string name="island_opt_delivery">Theo dõi Đơn hàng &amp; Đặt xe</string>
+    <string name="island_opt_delivery_desc">Tự hiện tiến trình Shopee, ShopeeFood, Grab, Be, Xanh SM, GHN, GHTK…</string>
+    <string name="island_opt_music">Hiển thị Nhạc trên Đảo</string>
+    <string name="island_opt_music_desc">Tắt nếu bạn muốn dùng viên thuốc nhạc gốc của HyperOS</string>
+    <string name="island_opt_idle">Giữ viên thuốc chờ mọi lúc</string>
+    <string name="island_opt_idle_desc">Luôn hiện chấm nhiệt độ/pin quanh camera để chạm xem Widget từ bất kỳ app nào</string>
+    <string name="island_btn_demo">Thử đơn ShopeeFood mẫu lên tai thỏ</string>
     <string name="widget_battery_note">Dữ liệu Pin, Tai nghe, RAM và Bộ nhớ cập nhật realtime khi màn hình sáng và tự dừng ngay khi tắt màn hình để không hao pin.</string>
 
     <string name="master_switch_title">Bật đọc thông báo</string>

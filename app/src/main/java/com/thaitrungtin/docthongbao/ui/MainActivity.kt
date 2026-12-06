@@ -66,6 +66,7 @@ import com.thaitrungtin.docthongbao.data.SpeechLogStore
 import com.thaitrungtin.docthongbao.data.WidgetLayoutStyle
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
 import com.thaitrungtin.docthongbao.data.WidgetThemeStyle
+import com.thaitrungtin.docthongbao.island.IslandOverlayManager
 import com.thaitrungtin.docthongbao.service.NotificationReaderService
 import com.thaitrungtin.docthongbao.service.QuickToggleTileService
 import com.thaitrungtin.docthongbao.widget.HomeInfoWidgetProvider
@@ -151,6 +152,24 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGrantWidgetBt: TextView
     private lateinit var tvWidgetCalPerm: TextView
     private lateinit var btnGrantWidgetCal: TextView
+
+    // Dynamic Island views inside Widget tab
+    private lateinit var swIslandEnabled: SwitchCompat
+    private lateinit var tvIslandAccPerm: TextView
+    private lateinit var btnGrantIslandAcc: TextView
+    private lateinit var divIslandOverlayPerm: View
+    private lateinit var rowIslandOverlayPerm: View
+    private lateinit var tvIslandOverlayPerm: TextView
+    private lateinit var btnGrantIslandOverlay: TextView
+    private lateinit var islandOptionsContainer: View
+    private lateinit var swIslandDelivery: SwitchCompat
+    private lateinit var swIslandMusic: SwitchCompat
+    private lateinit var swIslandAlwaysIdle: SwitchCompat
+    private lateinit var tvIslandYVal: TextView
+    private lateinit var sbIslandY: SeekBar
+    private lateinit var tvIslandWVal: TextView
+    private lateinit var sbIslandW: SeekBar
+    private lateinit var btnTestIslandDelivery: TextView
 
     // Home views
     private lateinit var swMaster: SwitchCompat
@@ -282,6 +301,7 @@ class MainActivity : AppCompatActivity() {
         if (HomeInfoWidgetProvider.hasActiveWidgets(this)) {
             HomeInfoWidgetProvider.updateNow(this)
         }
+        IslandOverlayManager.onSettingsChanged(this)
 
         // If the user just returned from granting "Install unknown apps", continue downloading/installing.
         val pending = pendingUpdateInfo
@@ -1325,6 +1345,23 @@ class MainActivity : AppCompatActivity() {
         tvWidgetCalPerm = findViewById(R.id.tvWidgetCalPerm)
         btnGrantWidgetCal = findViewById(R.id.btnGrantWidgetCal)
 
+        swIslandEnabled = findViewById(R.id.swIslandEnabled)
+        tvIslandAccPerm = findViewById(R.id.tvIslandAccPerm)
+        btnGrantIslandAcc = findViewById(R.id.btnGrantIslandAcc)
+        divIslandOverlayPerm = findViewById(R.id.divIslandOverlayPerm)
+        rowIslandOverlayPerm = findViewById(R.id.rowIslandOverlayPerm)
+        tvIslandOverlayPerm = findViewById(R.id.tvIslandOverlayPerm)
+        btnGrantIslandOverlay = findViewById(R.id.btnGrantIslandOverlay)
+        islandOptionsContainer = findViewById(R.id.islandOptionsContainer)
+        swIslandDelivery = findViewById(R.id.swIslandDelivery)
+        swIslandMusic = findViewById(R.id.swIslandMusic)
+        swIslandAlwaysIdle = findViewById(R.id.swIslandAlwaysIdle)
+        tvIslandYVal = findViewById(R.id.tvIslandYVal)
+        sbIslandY = findViewById(R.id.sbIslandY)
+        tvIslandWVal = findViewById(R.id.tvIslandWVal)
+        sbIslandW = findViewById(R.id.sbIslandW)
+        btnTestIslandDelivery = findViewById(R.id.btnTestIslandDelivery)
+
         btnPinWidget.setOnClickListener { requestPinHomeWidget() }
         btnRefreshWidget.setOnClickListener { refreshWidgetWeatherFromUi() }
 
@@ -1371,6 +1408,97 @@ class MainActivity : AppCompatActivity() {
                 REQ_CAL_PERM
             )
         }
+
+        // Dynamic Island bindings
+        swIslandEnabled.isChecked = widgetPrefs.islandEnabled
+        setSectionInteractive(islandOptionsContainer, widgetPrefs.islandEnabled)
+        swIslandEnabled.setOnCheckedChangeListener { _, checked ->
+            widgetPrefs.islandEnabled = checked
+            setSectionInteractive(islandOptionsContainer, checked)
+            IslandOverlayManager.onSettingsChanged(this)
+        }
+
+        btnGrantIslandAcc.setOnClickListener {
+            Toast.makeText(
+                this,
+                "Chọn 'Ứng dụng đã tải xuống' → bật 'Đọc Thông Báo — Đảo thông minh'",
+                Toast.LENGTH_LONG
+            ).show()
+            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
+
+        btnGrantIslandOverlay.setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            runCatching { startActivity(intent) }
+                .onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)) } }
+        }
+
+        swIslandDelivery.isChecked = widgetPrefs.islandShowDelivery
+        swIslandDelivery.setOnCheckedChangeListener { _, checked ->
+            widgetPrefs.islandShowDelivery = checked
+            IslandOverlayManager.onSettingsChanged(this)
+        }
+
+        swIslandMusic.isChecked = widgetPrefs.islandShowMusic
+        swIslandMusic.setOnCheckedChangeListener { _, checked ->
+            widgetPrefs.islandShowMusic = checked
+            IslandOverlayManager.onSettingsChanged(this)
+        }
+
+        swIslandAlwaysIdle.isChecked = widgetPrefs.islandAlwaysShowIdle
+        swIslandAlwaysIdle.setOnCheckedChangeListener { _, checked ->
+            widgetPrefs.islandAlwaysShowIdle = checked
+            IslandOverlayManager.onSettingsChanged(this)
+        }
+
+        sbIslandY.progress = widgetPrefs.islandYOffsetDp
+        tvIslandYVal.text = "${widgetPrefs.islandYOffsetDp} dp"
+        sbIslandY.setOnSeekBarChangeListener(simpleSeekListener { p ->
+            widgetPrefs.islandYOffsetDp = p
+            tvIslandYVal.text = "$p dp"
+            IslandOverlayManager.onSettingsChanged(this)
+        })
+
+        sbIslandW.progress = (widgetPrefs.islandWidthOffsetDp + 24).coerceIn(0, 68)
+        updateIslandWidthLabel(widgetPrefs.islandWidthOffsetDp)
+        sbIslandW.setOnSeekBarChangeListener(simpleSeekListener { p ->
+            val offset = p - 24
+            widgetPrefs.islandWidthOffsetDp = offset
+            updateIslandWidthLabel(offset)
+            IslandOverlayManager.onSettingsChanged(this)
+        })
+
+        btnTestIslandDelivery.setOnClickListener {
+            if (!IslandOverlayManager.hasAnyOverlayPermission(this)) {
+                Toast.makeText(
+                    this,
+                    "Hãy cấp quyền Trợ năng (hoặc Hiển thị trên app khác) trước để thấy Đảo thông minh",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@setOnClickListener
+            }
+            if (!widgetPrefs.islandEnabled) {
+                widgetPrefs.islandEnabled = true
+                swIslandEnabled.isChecked = true
+            }
+            IslandOverlayManager.expandToDeliveryDemo(this)
+            Toast.makeText(
+                this,
+                "Đã đẩy đơn ShopeeFood mẫu lên tai thỏ — thử vuốt ngang hoặc chạm vào viên thuốc!",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun updateIslandWidthLabel(offsetDp: Int) {
+        tvIslandWVal.text = when {
+            offsetDp == 0 -> "Mặc định"
+            offsetDp > 0 -> "+$offsetDp dp"
+            else -> "$offsetDp dp"
+        }
     }
 
     private fun startWidgetTabTicker() {
@@ -1389,6 +1517,7 @@ class MainActivity : AppCompatActivity() {
         updateWidgetThemeToggle()
         HomeInfoWidgetProvider.bindViewPreview(this, widgetPreviewInclude)
         HomeInfoWidgetProvider.updateNow(this)
+        IslandOverlayManager.refreshContent()
     }
 
     private fun applyWidgetLayout(style: WidgetLayoutStyle) {
@@ -1396,6 +1525,7 @@ class MainActivity : AppCompatActivity() {
         updateWidgetLayoutToggle()
         HomeInfoWidgetProvider.bindViewPreview(this, widgetPreviewInclude)
         HomeInfoWidgetProvider.updateNow(this)
+        IslandOverlayManager.refreshContent()
     }
 
     private fun updateWidgetThemeToggle() {
@@ -1502,6 +1632,29 @@ class MainActivity : AppCompatActivity() {
         }
         tvWidgetCalPerm.setTextColor(if (hasCal) okColor else warnColor)
         btnGrantWidgetCal.visibility = if (hasCal) View.GONE else View.VISIBLE
+
+        // Dynamic Island live permission state
+        val hasAcc = IslandOverlayManager.isAccessibilityConnected()
+        val hasOverlay = IslandOverlayManager.canDrawFallbackOverlay(this)
+        tvIslandAccPerm.text = if (hasAcc) {
+            "Đang hoạt động (ôm khít lỗ camera)"
+        } else {
+            "Chưa bật (bật để vẽ đè khít lên lỗ camera)"
+        }
+        tvIslandAccPerm.setTextColor(if (hasAcc) okColor else warnColor)
+        btnGrantIslandAcc.visibility = if (hasAcc) View.GONE else View.VISIBLE
+
+        // Only show fallback overlay row when Accessibility isn't enabled yet
+        val showFallbackRow = !hasAcc
+        divIslandOverlayPerm.visibility = if (showFallbackRow) View.VISIBLE else View.GONE
+        rowIslandOverlayPerm.visibility = if (showFallbackRow) View.VISIBLE else View.GONE
+        tvIslandOverlayPerm.text = if (hasOverlay) {
+            "Đã cấp (đang dùng chế độ dự phòng)"
+        } else {
+            "Chưa cấp (tùy chọn nếu không bật Trợ năng)"
+        }
+        tvIslandOverlayPerm.setTextColor(if (hasOverlay) okColor else secondaryColor)
+        btnGrantIslandOverlay.visibility = if (hasOverlay) View.GONE else View.VISIBLE
     }
 
     private fun refreshWidgetWeatherFromUi() {

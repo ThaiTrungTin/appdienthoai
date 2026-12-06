@@ -1,6 +1,6 @@
 {
-  "versionCode": 24,
-  "versionName": "2.7.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.7.0.apk",
-  "notes": "- Thêm 2 icon mẫu Chip RAM và Ổ đĩa Bộ nhớ ngay trước chữ RAM & Bộ nhớ trên các thanh ngang (chế độ Kết hợp và Thanh ngang), giữ nguyên chế độ 4 Vòng tròn.\n- Hiệu ứng lật dọc liên tục mỗi 4 giây cho khu vực Lịch (Thứ/Ngày Dương & Âm lịch ↔ Lễ Tết Việt Nam, Ngày Mùng 1 & Rằm hàng tháng, cùng Sinh nhật & Sự kiện từ Lịch máy; tự đếm ngược sự kiện/lễ gần nhất vào ngày thường).\n- Bổ sung nút cấp quyền Đọc Lịch 1 chạm ngay trong tab Widget để đồng bộ sinh nhật & lịch cá nhân.\n- Đồng nhất nút Tai nghe ngoài Widget và nút Tai nghe trong thẻ Nhạc nổi: ưu tiên gọi thẳng bảng chọn Đầu ra âm thanh hệ thống chuẩn Android 14/15 (MediaRouter2) giúp chuyển thẳng giữa Tai nghe và Loa điện thoại; tự hiện thẻ dự phòng nếu ROM chặn."
+  "versionCode": 25,
+  "versionName": "2.8.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.8.0.apk",
+  "notes": "- Ra mắt Đảo thông minh (Dynamic Island) ôm quanh lỗ camera đục lỗ: hỗ trợ vuốt ngang qua lại giữa các thẻ Đơn hàng/Đặt xe, Nhạc đang phát và nguyên giao diện Widget ngay trên mọi ứng dụng.\n- Tự động bắt tiến trình đặt xe & giao hàng từ Shopee, ShopeeFood, Grab, Be, Xanh SM, Gojek, GHN, GHTK, Viettel Post, J&T, Lazada, TikTok Shop, Ahamove… (lọc sạch tin rác/voucher, hiện 4 chặng tiến độ, thời gian dự kiến, khoảng cách, biển số xe và 1 chạm mở thẳng bản đồ app).\n- Chạm hoặc vuốt xuống từ viên thuốc để bung thẻ nổi có thể lướt ngang: xem đơn hàng, điều khiển nhạc + đổi loa/tai nghe, hoặc thao tác trực tiếp trên toàn bộ Widget (Đồng hồ, Lịch lật sự kiện, Thời tiết, La bàn, Pin/Tai nghe, dọn Bộ nhớ, Tăng tốc RAM ngay tại chỗ).\n- Bổ sung mục cài đặt Đảo thông minh ngay trong tab Widget: hỗ trợ quyền Trợ năng (vẽ ôm khít lỗ camera) + dự phòng Overlay, bật/tắt riêng từng mục (Đơn hàng, Nhạc, Chấm chờ Widget), thanh căn vị trí cao/thấp & độ rộng realtime, cùng nút Thử đơn ShopeeFood mẫu."
 }

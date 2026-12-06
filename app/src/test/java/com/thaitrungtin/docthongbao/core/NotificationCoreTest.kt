@@ -1037,4 +1037,114 @@ class NotificationCoreTest {
         assertEquals("Ngày mai · Lịch", closerBday.header)
         assertEquals("Sinh nhật Mẹ", closerBday.title)
     }
+
+    @Test
+    fun deliveryOrderParserTracksVietnameseRideAndDeliveryAndBlocksPromos() {
+        // 1. ShopeeFood ongoing delivery with ETA, distance & license plate
+        val sf = DeliveryOrderParser.parse(
+            key = "k1",
+            packageName = "com.deliverynow",
+            rawTitle = "Tài xế Nguyễn Văn Nam đang giao",
+            rawBody = "Còn 4 phút · 350m · Biển số 59X3-456.78 · Trà sữa Phúc Long",
+            isOngoing = true,
+            progress = 72,
+            progressMax = 100,
+            updatedAtMs = 1_000L
+        )
+        assertNotNull(sf)
+        assertEquals("ShopeeFood", sf!!.appName)
+        assertEquals(DeliveryStage.ON_THE_WAY, sf.stage)
+        assertEquals(72, sf.progressPercent)
+        assertEquals("4p", sf.compactBadge)
+        assertEquals("59X3-456.78", sf.licensePlate)
+
+        // 2. Grab ride arriving at pickup point
+        val grab = DeliveryOrderParser.parse(
+            key = "k2",
+            packageName = "com.grabtaxi.passenger",
+            rawTitle = "Tài xế đã đến điểm đón",
+            rawBody = "51G-889.12 · Honda Wave",
+            isOngoing = true,
+            progress = 0,
+            progressMax = 0,
+            updatedAtMs = 2_000L
+        )
+        assertNotNull(grab)
+        assertEquals("Grab", grab!!.appName)
+        assertEquals(DeliveryStage.ARRIVING, grab.stage)
+        assertEquals(92, grab.progressPercent)
+        assertEquals("51G-889.12", grab.licensePlate)
+
+        // 3. Shopee parcel shipping notification (non-ongoing)
+        val shopee = DeliveryOrderParser.parse(
+            key = "k3",
+            packageName = "com.shopee.vn",
+            rawTitle = "Đơn hàng đang trên đường giao đến bạn",
+            rawBody = "Shipper đang giao đơn hàng #261207 · Vui lòng chú ý điện thoại",
+            isOngoing = false,
+            progress = 0,
+            progressMax = 0,
+            updatedAtMs = 3_000L
+        )
+        assertNotNull(shopee)
+        assertEquals("Shopee", shopee!!.appName)
+        assertEquals(DeliveryStage.ON_THE_WAY, shopee.stage)
+        assertEquals("Đang giao", shopee.compactBadge)
+
+        // 4. Shopee promo / voucher spam MUST be rejected!
+        assertNull(
+            DeliveryOrderParser.parse(
+                key = "k4",
+                packageName = "com.shopee.vn",
+                rawTitle = "Săn sale 12.12 - Mã giảm giá 50%",
+                rawBody = "Voucher freeship đơn hàng 0đ khung giờ vàng hôm nay",
+                isOngoing = false,
+                progress = 0,
+                progressMax = 0,
+                updatedAtMs = 4_000L
+            )
+        )
+
+        // 5. Xanh SM ride preparing / picking up with distance in km
+        val xanhSm = DeliveryOrderParser.parse(
+            key = "k5",
+            packageName = "com.gsm.customer",
+            rawTitle = "Tài xế Xanh SM đang đến đón bạn",
+            rawBody = "Cách bạn 1.2 km · 51K-123.45",
+            isOngoing = true,
+            progress = 0,
+            progressMax = 0,
+            updatedAtMs = 5_000L
+        )
+        assertNotNull(xanhSm)
+        assertEquals("Xanh SM", xanhSm!!.appName)
+        assertEquals("1.2km", xanhSm.compactBadge)
+        assertEquals("51K-123.45", xanhSm.licensePlate)
+
+        // 6. TikTok normal chat notification rejected, TikTok Shop order accepted
+        assertNull(
+            DeliveryOrderParser.parse(
+                key = "k6",
+                packageName = "com.ss.android.ugc.trill",
+                rawTitle = "Minh đã thích video của bạn",
+                rawBody = "Chạm để xem ngay",
+                isOngoing = false,
+                progress = 0,
+                progressMax = 0,
+                updatedAtMs = 6_000L
+            )
+        )
+        assertNotNull(
+            DeliveryOrderParser.parse(
+                key = "k7",
+                packageName = "com.ss.android.ugc.trill",
+                rawTitle = "Đơn hàng của bạn đang giao",
+                rawBody = "Đơn hàng đang được shipper vận chuyển đến bạn",
+                isOngoing = false,
+                progress = 0,
+                progressMax = 0,
+                updatedAtMs = 7_000L
+            )
+        )
+    }
 }

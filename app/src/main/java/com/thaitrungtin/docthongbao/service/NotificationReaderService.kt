@@ -31,6 +31,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.thaitrungtin.docthongbao.R
+import com.thaitrungtin.docthongbao.core.DeliveryTrackerStore
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.FilterInput
 import com.thaitrungtin.docthongbao.core.GlobalGuardConfig
@@ -49,6 +50,7 @@ import com.thaitrungtin.docthongbao.data.AppSettings
 import com.thaitrungtin.docthongbao.data.SpeechLogEntry
 import com.thaitrungtin.docthongbao.data.SpeechLogStore
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
+import com.thaitrungtin.docthongbao.island.IslandOverlayManager
 import com.thaitrungtin.docthongbao.ui.MainActivity
 import com.thaitrungtin.docthongbao.widget.HomeInfoWidgetProvider
 import java.util.Calendar
@@ -126,7 +128,12 @@ class NotificationReaderService : NotificationListenerService() {
 
             if (action == Intent.ACTION_SCREEN_OFF) {
                 stopRealtimeWidgetTicker()
+                IslandOverlayManager.setScreenInteractive(false)
                 return
+            }
+
+            if (action == Intent.ACTION_SCREEN_ON || action == Intent.ACTION_USER_PRESENT) {
+                IslandOverlayManager.setScreenInteractive(true)
             }
 
             if (action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
@@ -135,7 +142,39 @@ class NotificationReaderService : NotificationListenerService() {
                 }
             }
 
-            if (!HomeInfoWidgetProvider.hasActiveWidgets(context)) return
+            if (action == Intent.ACTION_BATTERY_CHANGED) {
+                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+                val pct = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else return
+                val tempTenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 300)
+                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == BatteryManager.BATTERY_STATUS_FULL
+
+                val changed = pct != lastWidgetBatPercent ||
+                    charging != lastWidgetBatCharging ||
+                    abs(tempTenths - lastWidgetBatTempTenths) >= 2
+                if (changed) {
+                    lastWidgetBatPercent = pct
+                    lastWidgetBatTempTenths = tempTenths
+                    lastWidgetBatCharging = charging
+                    if (HomeInfoWidgetProvider.hasActiveWidgets(context)) {
+                        HomeInfoWidgetProvider.updateNow(context)
+                    }
+                    IslandOverlayManager.refreshContent()
+                }
+                return
+            }
+
+            if (!HomeInfoWidgetProvider.hasActiveWidgets(context)) {
+                if (action == BluetoothDevice.ACTION_ACL_CONNECTED ||
+                    action == BluetoothDevice.ACTION_ACL_DISCONNECTED ||
+                    action == AudioManager.ACTION_HEADSET_PLUG
+                ) {
+                    IslandOverlayManager.refreshContent()
+                }
+                return
+            }
 
             when (action) {
                 Intent.ACTION_SCREEN_ON,
@@ -147,25 +186,6 @@ class NotificationReaderService : NotificationListenerService() {
                     }
                     startRealtimeWidgetTickerIfInteractive()
                 }
-                Intent.ACTION_BATTERY_CHANGED -> {
-                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-                    val pct = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else return
-                    val tempTenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 300)
-                    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-                    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                        status == BatteryManager.BATTERY_STATUS_FULL
-
-                    val changed = pct != lastWidgetBatPercent ||
-                        charging != lastWidgetBatCharging ||
-                        abs(tempTenths - lastWidgetBatTempTenths) >= 2
-                    if (changed) {
-                        lastWidgetBatPercent = pct
-                        lastWidgetBatTempTenths = tempTenths
-                        lastWidgetBatCharging = charging
-                        HomeInfoWidgetProvider.updateNow(context)
-                    }
-                }
                 BluetoothDevice.ACTION_ACL_CONNECTED,
                 BluetoothDevice.ACTION_ACL_DISCONNECTED,
                 HomeInfoWidgetProvider.ACTION_BT_METADATA_CHANGED,
@@ -174,12 +194,14 @@ class NotificationReaderService : NotificationListenerService() {
                 BluetoothAdapter.ACTION_STATE_CHANGED,
                 AudioManager.ACTION_HEADSET_PLUG -> {
                     HomeInfoWidgetProvider.updateNow(context)
+                    IslandOverlayManager.refreshContent()
                     mainHandler.removeCallbacks(delayedWidgetRefresh)
                     mainHandler.postDelayed(delayedWidgetRefresh, 1800L)
                 }
                 Intent.ACTION_DATE_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED -> {
                     HomeInfoWidgetProvider.updateNow(context)
+                    IslandOverlayManager.refreshContent()
                 }
             }
         }
@@ -199,6 +221,7 @@ class NotificationReaderService : NotificationListenerService() {
         registerWidgetSyncReceiver()
         MediaSessionBridge.addListener(mediaWidgetListener)
         MediaSessionBridge.startObserving(this)
+        IslandOverlayManager.attachFallbackHost(this)
         startRealtimeWidgetTickerIfInteractive()
     }
 
@@ -217,6 +240,8 @@ class NotificationReaderService : NotificationListenerService() {
         setConnected(true)
         syncKeepAliveState()
         MediaSessionBridge.startObserving(this)
+        seedActiveDeliveryNotifications()
+        IslandOverlayManager.refreshContent()
         if (HomeInfoWidgetProvider.hasActiveWidgets(this)) {
             HomeInfoWidgetProvider.updateNow(this)
         }
@@ -252,6 +277,7 @@ class NotificationReaderService : NotificationListenerService() {
         stopRealtimeWidgetTicker()
         MediaSessionBridge.removeListener(mediaWidgetListener)
         MediaSessionBridge.stopObserving(this)
+        IslandOverlayManager.detachFallbackHost(this)
         unregisterWidgetSyncReceiver()
         stopKeepAliveForeground()
         speaker.shutdown()
@@ -295,6 +321,7 @@ class NotificationReaderService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         val key = sbn?.key ?: return
+        DeliveryTrackerStore.onNotificationRemoved(key)
         val pending = pendingTasksByKey.remove(key)
         if (pending != null) {
             pendingTasks.remove(pending)
@@ -303,8 +330,38 @@ class NotificationReaderService : NotificationListenerService() {
         speaker.stopIfTagMatches(key)
     }
 
+    private fun seedActiveDeliveryNotifications() {
+        runCatching {
+            activeNotifications?.forEach { sbn ->
+                feedDeliveryTracker(sbn)
+            }
+        }
+    }
+
+    private fun feedDeliveryTracker(sbn: StatusBarNotification) {
+        val pkg = sbn.packageName ?: return
+        val notification = sbn.notification ?: return
+        val extras = notification.extras
+        val isOngoing = sbn.isOngoing || (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
+        val progress = extras?.getInt(Notification.EXTRA_PROGRESS, 0) ?: 0
+        val progressMax = extras?.getInt(Notification.EXTRA_PROGRESS_MAX, 0) ?: 0
+        DeliveryTrackerStore.onNotificationPosted(
+            key = sbn.key,
+            packageName = pkg,
+            rawTitle = extractTitle(notification),
+            rawBody = extractBody(notification),
+            isOngoing = isOngoing,
+            progress = progress,
+            progressMax = progressMax,
+            contentIntent = notification.contentIntent,
+            nowMs = System.currentTimeMillis()
+        )
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
         if (sbn == null) return
+        // Always feed Delivery / Ride live tracker for Dynamic Island (even if TTS is muted/paused)
+        feedDeliveryTracker(sbn)
         if (!settings.masterEnabled) return
 
         val pkg = sbn.packageName ?: return

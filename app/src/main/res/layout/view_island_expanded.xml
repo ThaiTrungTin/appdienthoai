@@ -1,0 +1,456 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/islandExpandedScrim"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#52000000"
+    android:clickable="true"
+    android:focusable="true">
+
+    <com.thaitrungtin.docthongbao.island.IslandSwipeLayout
+        android:id="@+id/islandExpandedCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:layout_marginHorizontal="10dp"
+        android:layout_marginTop="40dp"
+        android:background="@drawable/bg_widget_dark"
+        android:clickable="true"
+        android:elevation="16dp"
+        android:focusable="true"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="8dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Header: Swipeable Page Tabs + Collapse Button -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <HorizontalScrollView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/islandTabBar"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <ImageView
+                    android:id="@+id/btnIslandCollapse"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginStart="6dp"
+                    android:clickable="true"
+                    android:contentDescription="Thu gọn"
+                    android:focusable="true"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_island_close" />
+            </LinearLayout>
+
+            <!-- Active Page Content Host -->
+            <FrameLayout
+                android:id="@+id/islandPageHost"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp">
+
+                <!-- PAGE A: Delivery / Ride-Hailing Live Tracker -->
+                <LinearLayout
+                    android:id="@+id/islandPageDelivery"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="2dp"
+                    android:paddingVertical="4dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/ivDeliveryAppIcon"
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:contentDescription="@null"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_island_delivery" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <LinearLayout
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:id="@+id/tvDeliveryAppName"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="ShopeeFood"
+                                    android:textColor="#FF5722"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvDeliveryBadge"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="8dp"
+                                    android:text="· Còn 4p"
+                                    android:textColor="#CBD5E1"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/tvDeliveryTitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="Tài xế đang giao hàng"
+                                android:textColor="#F3F4F6"
+                                android:textSize="14.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/btnDeliveryDismiss"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp"
+                            android:text="Ẩn"
+                            android:textColor="#9CA3AF"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvDeliveryDetail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="Chi tiết đơn hàng..."
+                        android:textColor="#CBD5E1"
+                        android:textSize="12.5sp" />
+
+                    <!-- 4-Step Visual Progress Track -->
+                    <ImageView
+                        android:id="@+id/ivDeliveryProgressBar"
+                        android:layout_width="match_parent"
+                        android:layout_height="6dp"
+                        android:layout_marginTop="10dp"
+                        android:contentDescription="@null"
+                        android:scaleType="fitXY" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvStep0"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="start"
+                            android:text="Xác nhận"
+                            android:textColor="#9CA3AF"
+                            android:textSize="10.5sp" />
+
+                        <TextView
+                            android:id="@+id/tvStep1"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="Chuẩn bị"
+                            android:textColor="#9CA3AF"
+                            android:textSize="10.5sp" />
+
+                        <TextView
+                            android:id="@+id/tvStep2"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="Đang giao"
+                            android:textColor="#9CA3AF"
+                            android:textSize="10.5sp" />
+
+                        <TextView
+                            android:id="@+id/tvStep3"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="end"
+                            android:text="Tới nơi"
+                            android:textColor="#9CA3AF"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvDeliveryTime"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Vừa cập nhật"
+                            android:textColor="#9CA3AF"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:id="@+id/btnDeliveryOpenApp"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_widget_pill_dark"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:paddingHorizontal="14dp"
+                            android:paddingVertical="7dp"
+                            android:text="Mở bản đồ / App"
+                            android:textColor="#F3F4F6"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- PAGE B: Live Media Player Controls -->
+                <LinearLayout
+                    android:id="@+id/islandPageMusic"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="2dp"
+                    android:paddingVertical="2dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:id="@+id/islandMediaHeaderTap"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <ImageView
+                                android:id="@+id/ivIslandMediaArt"
+                                android:layout_width="46dp"
+                                android:layout_height="46dp"
+                                android:contentDescription="@null"
+                                android:scaleType="fitCenter" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="10dp"
+                                android:layout_marginEnd="8dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:id="@+id/tvIslandMediaTitle"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:text="Đang phát nhạc"
+                                    android:textColor="#F3F4F6"
+                                    android:textSize="14.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvIslandMediaArtist"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:text=""
+                                    android:textColor="#9CA3AF"
+                                    android:textSize="12sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <FrameLayout
+                            android:id="@+id/btnIslandMediaOutput"
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
+                            android:background="@drawable/bg_widget_pill_dark"
+                            android:clickable="true"
+                            android:focusable="true">
+
+                            <ImageView
+                                android:id="@+id/ivIslandMediaOutput"
+                                android:layout_width="19dp"
+                                android:layout_height="19dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Đầu ra âm thanh"
+                                android:src="@drawable/ic_w_headset" />
+                        </FrameLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/btnIslandMediaPrev"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:clickable="true"
+                            android:contentDescription="Bài trước"
+                            android:focusable="true"
+                            android:padding="9dp"
+                            android:src="@drawable/ic_media_prev" />
+
+                        <ImageView
+                            android:id="@+id/btnIslandMediaRew10"
+                            android:layout_width="42dp"
+                            android:layout_height="42dp"
+                            android:layout_marginHorizontal="6dp"
+                            android:clickable="true"
+                            android:contentDescription="Tua lùi 10 giây"
+                            android:focusable="true"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_media_rew10" />
+
+                        <ImageView
+                            android:id="@+id/btnIslandMediaPlayPause"
+                            android:layout_width="46dp"
+                            android:layout_height="46dp"
+                            android:layout_marginHorizontal="6dp"
+                            android:clickable="true"
+                            android:contentDescription="Phát hoặc tạm dừng"
+                            android:focusable="true"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_media_pause" />
+
+                        <ImageView
+                            android:id="@+id/btnIslandMediaFwd10"
+                            android:layout_width="42dp"
+                            android:layout_height="42dp"
+                            android:layout_marginHorizontal="6dp"
+                            android:clickable="true"
+                            android:contentDescription="Tua tới 10 giây"
+                            android:focusable="true"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_media_fwd10" />
+
+                        <ImageView
+                            android:id="@+id/btnIslandMediaNext"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:clickable="true"
+                            android:contentDescription="Bài tiếp theo"
+                            android:focusable="true"
+                            android:padding="9dp"
+                            android:src="@drawable/ic_media_next" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvIslandMediaPos"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minWidth="36dp"
+                            android:text="0:00"
+                            android:textColor="#9CA3AF"
+                            android:textSize="11sp" />
+
+                        <SeekBar
+                            android:id="@+id/sbIslandMediaProgress"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:max="1000"
+                            android:paddingHorizontal="8dp" />
+
+                        <TextView
+                            android:id="@+id/tvIslandMediaDur"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:minWidth="36dp"
+                            android:text="0:00"
+                            android:textColor="#9CA3AF"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- PAGE C: Full Live Home Info Widget Embedded Directly Inside the Island! -->
+                <FrameLayout
+                    android:id="@+id/islandPageWidget"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone">
+
+                    <include
+                        android:id="@+id/islandWidgetInclude"
+                        layout="@layout/widget_home_info" />
+                </FrameLayout>
+            </FrameLayout>
+
+            <!-- Subtle drag-up handle -->
+            <View
+                android:id="@+id/islandDragHandle"
+                android:layout_width="34dp"
+                android:layout_height="3.5dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_island_tab_active" />
+        </LinearLayout>
+    </com.thaitrungtin.docthongbao.island.IslandSwipeLayout>
+</FrameLayout>
