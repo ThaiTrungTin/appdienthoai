@@ -4,3 +4,4 @@
 -keep class com.thaitrungtin.docthongbao.service.BootRebindReceiver { *; }
 -keep class com.thaitrungtin.docthongbao.ui.MainActivity { *; }
 -keep class com.thaitrungtin.docthongbao.ui.AppConfigActivity { *; }
+-keep class com.thaitrungtin.docthongbao.widget.HomeInfoWidgetProvider { *; }

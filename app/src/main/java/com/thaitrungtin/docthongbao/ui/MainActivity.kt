@@ -1,10 +1,13 @@
 package com.thaitrungtin.docthongbao.ui
 
+import android.Manifest
 import android.app.StatusBarManager
 import android.app.TimePickerDialog
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.net.Uri
@@ -27,6 +30,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,6 +41,7 @@ import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.AppUpdater
 import com.thaitrungtin.docthongbao.core.BankNotificationParser
 import com.thaitrungtin.docthongbao.core.BankSpeechConfig
+import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.NotificationFormatter
 import com.thaitrungtin.docthongbao.core.NotificationPayload
 import com.thaitrungtin.docthongbao.core.OemSettingsHelper
@@ -45,6 +50,8 @@ import com.thaitrungtin.docthongbao.core.TtsVoiceState
 import com.thaitrungtin.docthongbao.core.UpdateCheckResult
 import com.thaitrungtin.docthongbao.core.UpdateInfo
 import com.thaitrungtin.docthongbao.core.VoiceSpeaker
+import com.thaitrungtin.docthongbao.core.WeatherClient
+import com.thaitrungtin.docthongbao.core.WeatherParser
 import com.thaitrungtin.docthongbao.data.AppPriority
 import com.thaitrungtin.docthongbao.data.AppSettings
 import com.thaitrungtin.docthongbao.data.AudioChannelMode
@@ -52,8 +59,11 @@ import com.thaitrungtin.docthongbao.data.BankReadStyle
 import com.thaitrungtin.docthongbao.data.ImportantReadMode
 import com.thaitrungtin.docthongbao.data.ScreenCondition
 import com.thaitrungtin.docthongbao.data.SpeechLogStore
+import com.thaitrungtin.docthongbao.data.WidgetPrefs
+import com.thaitrungtin.docthongbao.data.WidgetThemeStyle
 import com.thaitrungtin.docthongbao.service.NotificationReaderService
 import com.thaitrungtin.docthongbao.service.QuickToggleTileService
+import com.thaitrungtin.docthongbao.widget.HomeInfoWidgetProvider
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,10 +71,11 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
-    private enum class Tab { HOME, APPS, SETTINGS }
+    private enum class Tab { HOME, APPS, WIDGET, SETTINGS }
     private enum class AppFilter { ALL, ENABLED, BANK, IMPORTANT, MUTED }
 
     private lateinit var settings: AppSettings
+    private lateinit var widgetPrefs: WidgetPrefs
     private lateinit var speaker: VoiceSpeaker
 
     private val bgExecutor = Executors.newSingleThreadExecutor()
@@ -72,6 +83,7 @@ class MainActivity : AppCompatActivity() {
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
     private var isCheckingUpdate = false
+    private var isRefreshingWidget = false
     private var pendingUpdateInfo: UpdateInfo? = null
 
     private var activeTab = Tab.HOME
@@ -89,13 +101,32 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvHeaderBadge: TextView
     private lateinit var tvTabHome: TextView
     private lateinit var tvTabApps: TextView
+    private lateinit var tvTabWidget: TextView
     private lateinit var tvTabSettings: TextView
     private lateinit var indTabHome: View
     private lateinit var indTabApps: View
+    private lateinit var indTabWidget: View
     private lateinit var indTabSettings: View
     private lateinit var panelHome: View
     private lateinit var panelApps: View
+    private lateinit var panelWidget: View
     private lateinit var panelSettings: View
+
+    // Widget views
+    private lateinit var widgetPreviewInclude: View
+    private lateinit var tvWidgetActiveCount: TextView
+    private lateinit var btnPinWidget: TextView
+    private lateinit var btnRefreshWidget: TextView
+    private lateinit var optWidgetLight: TextView
+    private lateinit var optWidgetDark: TextView
+    private lateinit var optWidgetTranslucent: TextView
+    private lateinit var optWidgetAuto: TextView
+    private lateinit var tvWidgetHeadsetStatus: TextView
+    private lateinit var tvWidgetWeatherStatus: TextView
+    private lateinit var tvWidgetLocPerm: TextView
+    private lateinit var btnGrantWidgetLoc: TextView
+    private lateinit var tvWidgetBtPerm: TextView
+    private lateinit var btnGrantWidgetBt: TextView
 
     // Home views
     private lateinit var swMaster: SwitchCompat
@@ -179,21 +210,32 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         settings = AppSettings(this)
+        widgetPrefs = WidgetPrefs(this)
         speaker = VoiceSpeaker.getInstance(this)
 
         applyEdgeToEdgeInsets()
         bindTabs()
         bindHomeTab()
         bindAppsTab()
+        bindWidgetTab()
         bindSettingsTab()
 
         SpeechLogStore.addListener(logListener)
         NotificationReaderService.addConnectionListener(connectionListener)
         QuickToggleTileService.addMasterStateListener(masterTileListener)
 
-        switchTab(Tab.HOME)
+        val initialTab = if (intent?.getStringExtra(EXTRA_OPEN_TAB) == "widget") Tab.WIDGET else Tab.HOME
+        switchTab(initialTab)
         probeTtsStatus()
         loadInstalledAppsAsync()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getStringExtra(EXTRA_OPEN_TAB) == "widget") {
+            switchTab(Tab.WIDGET)
+        }
     }
 
     override fun onResume() {
@@ -207,6 +249,12 @@ class MainActivity : AppCompatActivity() {
         renderRecentLogs()
         if (appsLoaded) {
             refreshFilteredApps()
+        }
+        if (activeTab == Tab.WIDGET) {
+            refreshWidgetTabUi()
+        }
+        if (HomeInfoWidgetProvider.hasActiveWidgets(this)) {
+            HomeInfoWidgetProvider.updateNow(this)
         }
 
         // If the user just returned from granting "Install unknown apps", continue downloading/installing.
@@ -239,16 +287,20 @@ class MainActivity : AppCompatActivity() {
         tvHeaderBadge = findViewById(R.id.tvHeaderBadge)
         tvTabHome = findViewById(R.id.tvTabHome)
         tvTabApps = findViewById(R.id.tvTabApps)
+        tvTabWidget = findViewById(R.id.tvTabWidget)
         tvTabSettings = findViewById(R.id.tvTabSettings)
         indTabHome = findViewById(R.id.indTabHome)
         indTabApps = findViewById(R.id.indTabApps)
+        indTabWidget = findViewById(R.id.indTabWidget)
         indTabSettings = findViewById(R.id.indTabSettings)
         panelHome = findViewById(R.id.panelHome)
         panelApps = findViewById(R.id.panelApps)
+        panelWidget = findViewById(R.id.panelWidget)
         panelSettings = findViewById(R.id.panelSettings)
 
         findViewById<View>(R.id.tabHome).setOnClickListener { switchTab(Tab.HOME) }
         findViewById<View>(R.id.tabApps).setOnClickListener { switchTab(Tab.APPS) }
+        findViewById<View>(R.id.tabWidget).setOnClickListener { switchTab(Tab.WIDGET) }
         findViewById<View>(R.id.tabSettings).setOnClickListener { switchTab(Tab.SETTINGS) }
     }
 
@@ -256,17 +308,33 @@ class MainActivity : AppCompatActivity() {
         activeTab = tab
         panelHome.visibility = if (tab == Tab.HOME) View.VISIBLE else View.GONE
         panelApps.visibility = if (tab == Tab.APPS) View.VISIBLE else View.GONE
+        panelWidget.visibility = if (tab == Tab.WIDGET) View.VISIBLE else View.GONE
         panelSettings.visibility = if (tab == Tab.SETTINGS) View.VISIBLE else View.GONE
 
         styleTab(tvTabHome, indTabHome, tab == Tab.HOME)
         styleTab(tvTabApps, indTabApps, tab == Tab.APPS)
+        styleTab(tvTabWidget, indTabWidget, tab == Tab.WIDGET)
         styleTab(tvTabSettings, indTabSettings, tab == Tab.SETTINGS)
 
-        if (tab == Tab.HOME) {
-            refreshStatusAndSummary()
-            renderRecentLogs()
-        } else if (tab == Tab.APPS) {
-            refreshFilteredApps()
+        when (tab) {
+            Tab.HOME -> {
+                refreshStatusAndSummary()
+                renderRecentLogs()
+            }
+            Tab.APPS -> {
+                refreshFilteredApps()
+            }
+            Tab.WIDGET -> {
+                refreshWidgetTabUi()
+                if (widgetPrefs.loadWeather() == null && !isRefreshingWidget) {
+                    HomeInfoWidgetProvider.refreshWeatherInBackground(this, forceNetwork = false) {
+                        runOnUiThread {
+                            if (!isDestroyed) refreshWidgetTabUi()
+                        }
+                    }
+                }
+            }
+            Tab.SETTINGS -> Unit
         }
     }
 
@@ -1184,5 +1252,227 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         }
+    }
+
+    // =========================================================================
+    // Widget Tab
+    // =========================================================================
+
+    private fun bindWidgetTab() {
+        widgetPreviewInclude = findViewById(R.id.widgetPreviewInclude)
+        tvWidgetActiveCount = findViewById(R.id.tvWidgetActiveCount)
+        btnPinWidget = findViewById(R.id.btnPinWidget)
+        btnRefreshWidget = findViewById(R.id.btnRefreshWidget)
+        optWidgetLight = findViewById(R.id.optWidgetLight)
+        optWidgetDark = findViewById(R.id.optWidgetDark)
+        optWidgetTranslucent = findViewById(R.id.optWidgetTranslucent)
+        optWidgetAuto = findViewById(R.id.optWidgetAuto)
+        tvWidgetHeadsetStatus = findViewById(R.id.tvWidgetHeadsetStatus)
+        tvWidgetWeatherStatus = findViewById(R.id.tvWidgetWeatherStatus)
+        tvWidgetLocPerm = findViewById(R.id.tvWidgetLocPerm)
+        btnGrantWidgetLoc = findViewById(R.id.btnGrantWidgetLoc)
+        tvWidgetBtPerm = findViewById(R.id.tvWidgetBtPerm)
+        btnGrantWidgetBt = findViewById(R.id.btnGrantWidgetBt)
+
+        btnPinWidget.setOnClickListener { requestPinHomeWidget() }
+        btnRefreshWidget.setOnClickListener { refreshWidgetWeatherFromUi() }
+
+        optWidgetLight.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.LIGHT) }
+        optWidgetDark.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.DARK) }
+        optWidgetTranslucent.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.TRANSLUCENT) }
+        optWidgetAuto.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.AUTO) }
+
+        btnGrantWidgetLoc.setOnClickListener {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                ),
+                REQ_LOC_PERM
+            )
+        }
+
+        btnGrantWidgetBt.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
+                    REQ_BT_PERM
+                )
+            } else {
+                refreshWidgetTabUi()
+            }
+        }
+    }
+
+    private fun applyWidgetTheme(style: WidgetThemeStyle) {
+        widgetPrefs.themeStyle = style
+        updateWidgetThemeToggle()
+        HomeInfoWidgetProvider.bindViewPreview(this, widgetPreviewInclude)
+        HomeInfoWidgetProvider.updateNow(this)
+    }
+
+    private fun updateWidgetThemeToggle() {
+        val style = widgetPrefs.themeStyle
+        styleToggleOption(optWidgetLight, style == WidgetThemeStyle.LIGHT)
+        styleToggleOption(optWidgetDark, style == WidgetThemeStyle.DARK)
+        styleToggleOption(optWidgetTranslucent, style == WidgetThemeStyle.TRANSLUCENT)
+        styleToggleOption(optWidgetAuto, style == WidgetThemeStyle.AUTO)
+    }
+
+    private fun refreshWidgetTabUi() {
+        updateWidgetThemeToggle()
+        HomeInfoWidgetProvider.bindViewPreview(this, widgetPreviewInclude)
+
+        val mgr = AppWidgetManager.getInstance(this)
+        val ids = mgr.getAppWidgetIds(ComponentName(this, HomeInfoWidgetProvider::class.java))
+        tvWidgetActiveCount.text = if (ids.isEmpty()) {
+            "Chưa đặt ra màn hình chính"
+        } else {
+            "Đang bật (${ids.size} widget)"
+        }
+
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val warnColor = ContextCompat.getColor(this, R.color.status_warn)
+        val secondaryColor = ContextCompat.getColor(this, R.color.text_secondary)
+
+        val hs = DeviceStatusReader.readHeadsetStatus(this)
+        if (hs.connected) {
+            val batSuffix = hs.batteryPercent?.let { " · Pin $it%" }.orEmpty()
+            tvWidgetHeadsetStatus.text = "Đang kết nối: ${hs.name}$batSuffix"
+            tvWidgetHeadsetStatus.setTextColor(okColor)
+        } else {
+            tvWidgetHeadsetStatus.text = "Chưa kết nối · Tự hiện tên & pin ngay khi đeo tai nghe"
+            tvWidgetHeadsetStatus.setTextColor(secondaryColor)
+        }
+
+        val weather = widgetPrefs.loadWeather()
+        if (weather != null) {
+            val timeStr = timeFormat.format(Date(weather.updatedAtMs))
+            val desc = WeatherParser.descriptionVi(weather.currentCode)
+            tvWidgetWeatherStatus.text = "${weather.locationName} · ${weather.currentTemp}° ($desc) · Lúc $timeStr"
+        } else {
+            tvWidgetWeatherStatus.text = "Chưa có dữ liệu thời tiết · Bấm Làm mới để tải"
+        }
+
+        val hasLoc = WeatherClient.hasLocationPermission(this)
+        tvWidgetLocPerm.text = if (hasLoc) "Đã cấp quyền (tự định vị)" else "Chưa cấp quyền"
+        tvWidgetLocPerm.setTextColor(if (hasLoc) okColor else warnColor)
+        btnGrantWidgetLoc.visibility = if (hasLoc) View.GONE else View.VISIBLE
+
+        val hasBt = DeviceStatusReader.hasBluetoothPermission(this)
+        tvWidgetBtPerm.text = if (hasBt) "Đã cấp quyền (hỗ trợ mọi tai nghe)" else "Chưa cấp quyền"
+        tvWidgetBtPerm.setTextColor(if (hasBt) okColor else warnColor)
+        btnGrantWidgetBt.visibility = if (hasBt) View.GONE else View.VISIBLE
+    }
+
+    private fun refreshWidgetWeatherFromUi() {
+        if (isRefreshingWidget) return
+        isRefreshingWidget = true
+        btnRefreshWidget.text = "Đang tải…"
+        HomeInfoWidgetProvider.refreshWeatherInBackground(this, forceNetwork = true) {
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                isRefreshingWidget = false
+                btnRefreshWidget.text = getString(R.string.btn_refresh_widget)
+                refreshWidgetTabUi()
+                Toast.makeText(this, "Đã làm mới thời tiết & widget", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun requestPinHomeWidget() {
+        val mgr = AppWidgetManager.getInstance(this)
+        val provider = ComponentName(this, HomeInfoWidgetProvider::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mgr.isRequestPinAppWidgetSupported) {
+            val requested = runCatching {
+                mgr.requestPinAppWidget(provider, null, null)
+            }.getOrDefault(false)
+            if (requested) {
+                Toast.makeText(
+                    this,
+                    "Xác nhận trên cửa sổ bật lên để thêm Widget ra màn hình chính",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Thêm Widget ra màn hình chính")
+            .setMessage(
+                "1. Ra màn hình chính, nhấn giữ vào khoảng trống\n" +
+                    "2. Chọn mục Widget (Tiện ích)\n" +
+                    "3. Tìm \"Đọc Thông Báo\" và kéo Widget Đồng hồ · Lịch Âm · Pin · Thời tiết ra màn hình."
+            )
+            .setPositiveButton("Đã hiểu", null)
+            .show()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        when (requestCode) {
+            REQ_LOC_PERM -> {
+                val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+                refreshWidgetTabUi()
+                if (granted) {
+                    refreshWidgetWeatherFromUi()
+                } else if (!ActivityCompat.shouldShowRequestPermissionRationale(
+                        this,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                ) {
+                    showOpenAppPermSettingsDialog(
+                        "Quyền Vị trí",
+                        "Hãy mở Cài đặt ứng dụng → Quyền → Vị trí → chọn 'Chỉ cho phép khi dùng ứng dụng' hoặc 'Luôn cho phép' để widget tự định vị thời tiết."
+                    )
+                }
+            }
+            REQ_BT_PERM -> {
+                val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+                refreshWidgetTabUi()
+                HomeInfoWidgetProvider.updateNow(this)
+                if (granted) {
+                    Toast.makeText(this, "Đã bật hiển thị tên & pin tai nghe Bluetooth", Toast.LENGTH_SHORT).show()
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(
+                        this,
+                        Manifest.permission.BLUETOOTH_CONNECT
+                    )
+                ) {
+                    showOpenAppPermSettingsDialog(
+                        "Quyền Thiết bị ở gần",
+                        "Hãy mở Cài đặt ứng dụng → Quyền → Thiết bị ở gần → Cho phép để widget hiển thị tên và % pin mọi tai nghe Bluetooth."
+                    )
+                }
+            }
+        }
+    }
+
+    private fun showOpenAppPermSettingsDialog(title: String, message: String) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("Mở Cài đặt") { _, _ ->
+                runCatching {
+                    val i = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", packageName, null)
+                    )
+                    startActivity(i)
+                }
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
+    companion object {
+        const val EXTRA_OPEN_TAB = "extra_open_tab"
+        private const val REQ_LOC_PERM = 4001
+        private const val REQ_BT_PERM = 4002
     }
 }

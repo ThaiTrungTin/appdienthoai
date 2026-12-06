@@ -1,6 +1,6 @@
 {
-  "versionCode": 16,
-  "versionName": "1.8.2",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.8.2.apk",
-  "notes": "- Đổi điều kiện màn hình sang kiểm tra trạng thái KHÓA / MỞ KHÓA thực tế (KeyguardManager): chọn 'Khi khóa MH' vẫn đọc chuẩn ngay cả khi cuộc gọi nhỡ hay thông báo tự bật sáng màn hình khóa"
+  "versionCode": 17,
+  "versionName": "2.0.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.0.0.apk",
+  "notes": "- Nâng cấp lớn v2.0.0: Thêm Widget màn hình chính toàn diện (Đồng hồ số xếp dọc, Pin + nhiệt độ máy, Lịch tuần Dương & Âm lịch Việt Nam, Dự báo thời tiết tự định vị 4 ngày).\n- Hỗ trợ hiển thị tự động tên & % pin của mọi tai nghe Bluetooth / tai nghe dây ngay trên Widget (tự ẩn khi ngắt kết nối, không quét ngầm tốn pin).\n- Thêm tab Widget riêng trong ứng dụng: xem trước trực tiếp, đổi màu nền (Sáng / Tối / Mờ nhẹ / Theo máy), cấp quyền 1 chạm và ghim Widget ra màn hình chính."
 }

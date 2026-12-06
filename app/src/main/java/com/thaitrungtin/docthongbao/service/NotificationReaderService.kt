@@ -5,13 +5,20 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -39,11 +46,14 @@ import com.thaitrungtin.docthongbao.data.AppPriority
 import com.thaitrungtin.docthongbao.data.AppSettings
 import com.thaitrungtin.docthongbao.data.SpeechLogEntry
 import com.thaitrungtin.docthongbao.data.SpeechLogStore
+import com.thaitrungtin.docthongbao.data.WidgetPrefs
 import com.thaitrungtin.docthongbao.ui.MainActivity
+import com.thaitrungtin.docthongbao.widget.HomeInfoWidgetProvider
 import java.util.Calendar
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
 
 class NotificationReaderService : NotificationListenerService() {
 
@@ -55,11 +65,83 @@ class NotificationReaderService : NotificationListenerService() {
         Collections.newSetFromMap(ConcurrentHashMap())
     private val pendingTasksByKey = ConcurrentHashMap<String, Runnable>()
 
+    private var widgetReceiverRegistered = false
+    private var lastWidgetBatPercent = -1
+    private var lastWidgetBatTempTenths = Int.MIN_VALUE
+    private var lastWidgetBatCharging = false
+    private val delayedWidgetRefresh = Runnable {
+        if (HomeInfoWidgetProvider.hasActiveWidgets(this)) {
+            HomeInfoWidgetProvider.updateNow(this)
+        }
+    }
+
+    private val widgetSyncReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val action = intent.action ?: return
+
+            if (action == HomeInfoWidgetProvider.ACTION_BT_BATTERY_LEVEL_CHANGED) {
+                val device: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                }
+                val level = intent.getIntExtra(HomeInfoWidgetProvider.EXTRA_BT_BATTERY_LEVEL, -1)
+                if (device != null && level in 0..100) {
+                    WidgetPrefs(context).saveHeadsetBattery(device.address, level)
+                }
+                if (HomeInfoWidgetProvider.hasActiveWidgets(context)) {
+                    HomeInfoWidgetProvider.updateNow(context)
+                }
+                return
+            }
+
+            if (!HomeInfoWidgetProvider.hasActiveWidgets(context)) return
+
+            when (action) {
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+                    val pct = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else return
+                    val tempTenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 300)
+                    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                        status == BatteryManager.BATTERY_STATUS_FULL
+
+                    val changed = pct != lastWidgetBatPercent ||
+                        charging != lastWidgetBatCharging ||
+                        abs(tempTenths - lastWidgetBatTempTenths) >= 5
+                    if (changed) {
+                        lastWidgetBatPercent = pct
+                        lastWidgetBatTempTenths = tempTenths
+                        lastWidgetBatCharging = charging
+                        HomeInfoWidgetProvider.updateNow(context)
+                    }
+                }
+                BluetoothDevice.ACTION_ACL_CONNECTED,
+                BluetoothDevice.ACTION_ACL_DISCONNECTED,
+                BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED,
+                BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
+                BluetoothAdapter.ACTION_STATE_CHANGED,
+                AudioManager.ACTION_HEADSET_PLUG -> {
+                    HomeInfoWidgetProvider.updateNow(context)
+                    mainHandler.removeCallbacks(delayedWidgetRefresh)
+                    mainHandler.postDelayed(delayedWidgetRefresh, 1800L)
+                }
+                Intent.ACTION_DATE_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED -> {
+                    HomeInfoWidgetProvider.updateNow(context)
+                }
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         activeInstance = this
         settings = AppSettings(this)
         speaker = VoiceSpeaker.getInstance(this)
+        registerWidgetSyncReceiver()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -104,9 +186,42 @@ class NotificationReaderService : NotificationListenerService() {
         if (activeInstance === this) activeInstance = null
         setConnected(false)
         cancelPendingTasks()
+        mainHandler.removeCallbacks(delayedWidgetRefresh)
+        unregisterWidgetSyncReceiver()
         stopKeepAliveForeground()
         speaker.shutdown()
         super.onDestroy()
+    }
+
+    private fun registerWidgetSyncReceiver() {
+        if (widgetReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(AudioManager.ACTION_HEADSET_PLUG)
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(HomeInfoWidgetProvider.ACTION_BT_BATTERY_LEVEL_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                widgetSyncReceiver,
+                filter,
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            widgetReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterWidgetSyncReceiver() {
+        if (!widgetReceiverRegistered) return
+        runCatching { unregisterReceiver(widgetSyncReceiver) }
+        widgetReceiverRegistered = false
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {

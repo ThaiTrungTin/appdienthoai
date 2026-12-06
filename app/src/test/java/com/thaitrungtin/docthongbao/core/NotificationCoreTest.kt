@@ -687,4 +687,72 @@ class NotificationCoreTest {
             NotificationFormatter.formatSpeech(messEnglishMissedVideo, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE)
         )
     }
+
+    @Test
+    fun vietnameseLunarCalendarMatchesKnownDatesAndTet() {
+        // Dates verified directly against Vietnam GMT+7 calendar & user's reference widget
+        val dec5 = VietnameseLunarCalendar.solarToLunar(5, 12, 2026)
+        assertEquals(27, dec5.day)
+        assertEquals(10, dec5.month)
+        assertEquals(2026, dec5.year)
+        assertFalse(dec5.isLeapMonth)
+        assertEquals("27/10", dec5.formatShort())
+        assertEquals("27", dec5.formatGridCell())
+
+        val dec6 = VietnameseLunarCalendar.solarToLunar(6, 12, 2026)
+        assertEquals(28, dec6.day)
+        assertEquals(10, dec6.month)
+        assertEquals("28/10", dec6.formatShort())
+
+        // Tết Ất Tỵ 2025: 29/01/2025 -> 1/1/2025
+        val tet2025 = VietnameseLunarCalendar.solarToLunar(29, 1, 2025)
+        assertEquals(1, tet2025.day)
+        assertEquals(1, tet2025.month)
+        assertEquals(2025, tet2025.year)
+        assertEquals("1/1", tet2025.formatGridCell())
+
+        // Tết Bính Ngọ 2026: 17/02/2026 -> 1/1/2026
+        val tet2026 = VietnameseLunarCalendar.solarToLunar(17, 2, 2026)
+        assertEquals(1, tet2026.day)
+        assertEquals(1, tet2026.month)
+        assertEquals(2026, tet2026.year)
+        assertFalse(tet2026.isLeapMonth)
+    }
+
+    @Test
+    fun weatherParserParsesOpenMeteoResponseAndVietnameseLabels() {
+        val sampleJson = """
+            {
+              "latitude": 10.84,
+              "longitude": 106.72,
+              "current": {
+                "time": "2026-12-06T23:15",
+                "temperature_2m": 28.7,
+                "weather_code": 51
+              },
+              "daily": {
+                "time": ["2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09"],
+                "weather_code": [51, 3, 61, 95],
+                "temperature_2m_max": [33.2, 32.0, 31.1, 31.8],
+                "temperature_2m_min": [25.8, 26.1, 24.9, 25.6],
+                "precipitation_probability_max": [57, 71, 98, 88]
+              }
+            }
+        """.trimIndent()
+
+        val snapshot = WeatherParser.parseOpenMeteoJson(sampleJson, "Hiệp Bình, TP. HCM", 1_700_000_000_000L)
+        assertNotNull(snapshot)
+        assertEquals("Hiệp Bình, TP. HCM", snapshot!!.locationName)
+        assertEquals(29, snapshot.currentTemp)
+        assertEquals(51, snapshot.currentCode)
+        assertEquals("Mưa phùn", WeatherParser.descriptionVi(snapshot.currentCode))
+        assertEquals(WeatherIconType.DRIZZLE, WeatherParser.iconType(snapshot.currentCode))
+        assertEquals(4, snapshot.days.size)
+        assertEquals(26, snapshot.days[0].minTemp)
+        assertEquals(33, snapshot.days[0].maxTemp)
+        assertEquals(57, snapshot.days[0].rainProb)
+        assertEquals(WeatherIconType.STORM, WeatherParser.iconType(snapshot.days[3].weatherCode))
+
+        assertNull(WeatherParser.parseOpenMeteoJson("""{"invalid":true}""", "Test", 0L))
+    }
 }
