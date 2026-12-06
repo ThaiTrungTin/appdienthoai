@@ -139,6 +139,7 @@ object IslandOverlayManager {
     private var isExpanded = false
     private var isScreenInteractive = true
     private var isLandscape = false
+    private var isOnHomeLauncher = false
     private var isDraggingMediaSeek = false
     private var isDraggingNotifCard = false
 
@@ -344,6 +345,16 @@ object IslandOverlayManager {
             removeLockscreenLocked()
             ensureListenersRegistered()
             syncOverlayState()
+        }
+    }
+
+    fun setOnHomeLauncher(onHome: Boolean) {
+        mainHandler.post {
+            if (isOnHomeLauncher == onHome) return@post
+            isOnHomeLauncher = onHome
+            if (!isCalibrating && (pillView != null || expandedView != null)) {
+                syncOverlayState()
+            }
         }
     }
 
@@ -1010,7 +1021,7 @@ object IslandOverlayManager {
             lastHeadsetConnected = hs.connected
 
             val pTabs = buildPillTabs(prefs, islandDeliveries, unreadGroups, hs, mediaSnap)
-            val eTabs = buildExpandedTabs(prefs, islandDeliveries, unreadGroups, mediaSnap)
+            val eTabs = buildExpandedTabs(hostCtx, prefs, islandDeliveries, unreadGroups, mediaSnap)
             pillTabs = pTabs
             expandedTabs = eTabs
 
@@ -1572,13 +1583,24 @@ object IslandOverlayManager {
         return tabs
     }
 
+    private fun shouldSuppressWidgetFromPill(context: Context, prefs: WidgetPrefs): Boolean {
+        if (isKeyguardLocked(context)) {
+            return prefs.lockscreenWidgetEnabled
+        }
+        if (isOnHomeLauncher && HomeInfoWidgetProvider.hasActiveWidgets(context)) {
+            return true
+        }
+        return false
+    }
+
     private fun buildExpandedTabs(
+        context: Context,
         prefs: WidgetPrefs,
         deliveries: List<TrackedOrder>,
         unreadGroups: List<UnreadAppGroup>,
         mediaSnap: MediaPlaybackSnapshot?
     ): List<ExpandedTab> {
-        val tabs = ArrayList<ExpandedTab>(3)
+        val tabs = ArrayList<ExpandedTab>(4)
         for (o in deliveries) {
             tabs.add(ExpandedTab.Delivery(o))
         }
@@ -1587,6 +1609,9 @@ object IslandOverlayManager {
         }
         if (!prefs.islandYieldNativeMusic && mediaSnap != null) {
             tabs.add(ExpandedTab.Music(mediaSnap))
+        }
+        if (!shouldSuppressWidgetFromPill(context, prefs)) {
+            tabs.add(ExpandedTab.Widget)
         }
         return tabs
     }
@@ -1944,12 +1969,18 @@ object IslandOverlayManager {
     // Expanded Floating Card Window (Delivery <-> Unread Message Viewer <-> Music <-> Widget)
     // =========================================================================
 
-    private fun canExpandCurrentPillTab(): Boolean = when (currentPillTab()) {
-        is PillTab.Delivery, is PillTab.Unread, is PillTab.Music -> true
-        is PillTab.Headset, is PillTab.TempWidget -> false
+    private fun canExpandCurrentPillTab(): Boolean {
+        val hostCtx = resolveHost()?.first ?: return false
+        val prefs = WidgetPrefs(hostCtx)
+        return when (currentPillTab()) {
+            is PillTab.Delivery, is PillTab.Unread, is PillTab.Music -> true
+            is PillTab.Headset, is PillTab.TempWidget -> !shouldSuppressWidgetFromPill(hostCtx, prefs)
+        }
     }
 
     private fun expandForCurrentPillTabLocked() {
+        val hostCtx = resolveHost()?.first ?: return
+        val prefs = WidgetPrefs(hostCtx)
         when (val pill = currentPillTab()) {
             is PillTab.Delivery -> {
                 selectedExpandedTabId = pill.id
@@ -1965,8 +1996,13 @@ object IslandOverlayManager {
                 selectedExpandedTabId = "music"
                 expandLocked()
             }
-            // Tapping TempWidget or Headset on the pill does NOT pop up Widget anymore!
-            is PillTab.Headset, is PillTab.TempWidget -> return
+            is PillTab.Headset, is PillTab.TempWidget -> {
+                // Suppress Widget popup on Lockscreen (Lockscreen Widget already shown) & Home Screen (Home Widget pinned);
+                // Allow opening full interactive Widget immediately when inside Facebook, YouTube, TikTok, or any other app!
+                if (shouldSuppressWidgetFromPill(hostCtx, prefs)) return
+                selectedExpandedTabId = ExpandedTab.Widget.id
+                expandLocked()
+            }
         }
     }
 
@@ -2149,7 +2185,8 @@ object IslandOverlayManager {
 
         val headerRow = root.findViewById<View>(R.id.islandHeaderRow)
         val pageHost = root.findViewById<View>(R.id.islandPageHost)
-        val showHeaderTabs = expandedTabs.size > 1 && !isKeyguardLocked(hostCtx)
+        val suppressHeader = shouldSuppressWidgetFromPill(hostCtx, prefs)
+        val showHeaderTabs = expandedTabs.size > 1 && !suppressHeader
         headerRow?.visibility = if (showHeaderTabs) View.VISIBLE else View.GONE
         (pageHost?.layoutParams as? LinearLayout.LayoutParams)?.let { hlp ->
             val topM = if (showHeaderTabs) dp(hostCtx, 8) else 0

@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.ContextCompat
@@ -15,10 +16,13 @@ import com.thaitrungtin.docthongbao.island.IslandOverlayManager
  * window context so the Smart Dynamic Island capsule wraps seamlessly over the punch-hole camera
  * and the pass-through Lockscreen Widget / Ride-Delivery card displays cleanly on the lockscreen.
  * Never reads screen content or user input (canRetrieveWindowContent=false).
+ * Uses TYPE_WINDOW_STATE_CHANGED package name solely to tell Home Launcher apart from open apps
+ * so the Island does not pop up a duplicate Widget on top of the Home Screen Widget.
  */
 class IslandAccessibilityService : AccessibilityService() {
 
     private var screenReceiverRegistered = false
+    private var homeLauncherPackages: Set<String> = DEFAULT_HOME_LAUNCHERS
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -32,12 +36,25 @@ class IslandAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        homeLauncherPackages = resolveHomeLauncherPackages()
         registerScreenReceiver()
         IslandOverlayManager.attachAccessibilityHost(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Intentionally empty — this service never inspects screen text or user inputs.
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val pkg = event.packageName?.toString()?.trim().orEmpty()
+        if (pkg.isEmpty() || pkg == "android" || pkg == "com.android.systemui") return
+        val lower = pkg.lowercase()
+        if (lower.contains("inputmethod") || lower.contains("keyboard") || lower.contains("gboard") || lower.contains("laban")) {
+            return
+        }
+        val cls = event.className?.toString().orEmpty()
+        // Ignore our own overlay windows (pill, expanded card, lockscreen widget) so they never alter Home state
+        if (pkg == packageName && !cls.startsWith("com.thaitrungtin.docthongbao.ui.")) {
+            return
+        }
+        IslandOverlayManager.setOnHomeLauncher(pkg in homeLauncherPackages)
     }
 
     override fun onInterrupt() = Unit
@@ -51,6 +68,19 @@ class IslandAccessibilityService : AccessibilityService() {
         unregisterScreenReceiver()
         IslandOverlayManager.detachAccessibilityHost(this)
         super.onDestroy()
+    }
+
+    private fun resolveHomeLauncherPackages(): Set<String> {
+        val result = HashSet<String>(DEFAULT_HOME_LAUNCHERS)
+        runCatching {
+            val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val resolved = packageManager.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            for (info in resolved) {
+                val p = info.activityInfo?.packageName
+                if (!p.isNullOrBlank()) result.add(p)
+            }
+        }
+        return result
     }
 
     private fun registerScreenReceiver() {
@@ -75,5 +105,20 @@ class IslandAccessibilityService : AccessibilityService() {
         if (!screenReceiverRegistered) return
         runCatching { unregisterReceiver(screenReceiver) }
         screenReceiverRegistered = false
+    }
+
+    companion object {
+        private val DEFAULT_HOME_LAUNCHERS = setOf(
+            "com.miui.home",
+            "com.mi.android.globallauncher",
+            "com.android.launcher",
+            "com.android.launcher3",
+            "com.google.android.apps.nexuslauncher",
+            "com.sec.android.app.launcher",
+            "com.oppo.launcher",
+            "com.oplus.launcher",
+            "com.bbk.launcher2",
+            "com.huawei.android.launcher"
+        )
     }
 }

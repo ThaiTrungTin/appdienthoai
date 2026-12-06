@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="280dp"
+    android:height="130dp"
+    android:viewportWidth="280"
+    android:viewportHeight="130">
+    <!-- Frosted dark glass card -->
+    <path
+        android:fillColor="#E60F172A"
+        android:pathData="M20,2 L260,2 A18,18 0 0,1 278,20 L278,110 A18,18 0 0,1 260,128 L20,128 A18,18 0 0,1 2,110 L2,20 A18,18 0 0,1 20,2 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#40FFFFFF" />
+    <!-- Clock bar silhouette (top-left) -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M18,20 h62 a5,5 0 0,1 0,14 h-62 a5,5 0 0,1 0,-14 z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M18,40 h46 a3,3 0 0,1 0,6 h-46 a3,3 0 0,1 0,-6 z" />
+    <!-- Weather sun/cloud badge (top-mid) -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M158,28 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M176,20 h26 a4,4 0 0,1 0,12 h-26 a4,4 0 0,1 0,-12 z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M150,42 h54 a3,3 0 0,1 0,5 h-54 a3,3 0 0,1 0,-5 z" />
+    <!-- Compass / Music square (top-right) -->
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M224,14 h40 a10,10 0 0,1 10,10 v24 a10,10 0 0,1 -10,10 h-40 a10,10 0 0,1 -10,-10 v-24 a10,10 0 0,1 10,-10 z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M244,36 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0"
+        android:strokeWidth="2"
+        android:strokeColor="#38BDF8" />
+    <!-- Bottom left rings card (Battery + Headset) -->
+    <path
+        android:fillColor="#24FFFFFF"
+        android:pathData="M22,68 h106 a12,12 0 0,1 12,12 v26 a12,12 0 0,1 -12,12 h-106 a12,12 0 0,1 -12,-12 v-26 a12,12 0 0,1 12,-12 z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M48,93 m-14,0 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0"
+        android:strokeWidth="4"
+        android:strokeColor="#4ADE80" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M102,93 m-14,0 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0"
+        android:strokeWidth="4"
+        android:strokeColor="#38BDF8" />
+    <!-- Bottom right bars (Storage + RAM) -->
+    <path
+        android:fillColor="#24FFFFFF"
+        android:pathData="M156,68 h104 a10,10 0 0,1 10,10 v4 a10,10 0 0,1 -10,10 h-104 a10,10 0 0,1 -10,-10 v-4 a10,10 0 0,1 10,-10 z" />
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M156,82 h56 a2,2 0 0,1 0,4 h-56 a2,2 0 0,1 0,-4 z" />
+    <path
+        android:fillColor="#24FFFFFF"
+        android:pathData="M156,96 h104 a10,10 0 0,1 10,10 v2 a10,10 0 0,1 -10,10 h-104 a10,10 0 0,1 -10,-10 v-2 a10,10 0 0,1 10,-10 z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M156,110 h74 a2,2 0 0,1 0,4 h-74 a2,2 0 0,1 0,-4 z" />
+</vector>

@@ -64,15 +64,13 @@
                 android:layout_marginTop="4dp"
                 android:orientation="vertical">
 
-                <!-- Vertical rolling flip between Today Solar/Lunar & Holiday / Birthday / Event -->
+                <!-- Rolling flip between Today Solar/Lunar & Holiday / Birthday / Event (100% RemoteViews-safe on MIUI/Android 12+) -->
                 <ViewFlipper
                     android:id="@+id/wDateFlipper"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:autoStart="true"
-                    android:flipInterval="4000"
-                    android:inAnimation="@anim/date_flip_in"
-                    android:outAnimation="@anim/date_flip_out">
+                    android:flipInterval="4000">
 
                     <!-- Face 1: Solar & Vietnamese Lunar Date -->
                     <LinearLayout

@@ -1,6 +1,6 @@
 {
-  "versionCode": 33,
-  "versionName": "2.15.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.15.0.apk",
-  "notes": "- Khung điều khiển Nhạc ngay trên Màn hình khóa: khi đang phát nhạc, chạm đúng vào ô ảnh bìa nhạc (góc trên phải của Widget Màn hình khóa) sẽ tự ẩn Widget đi để hiện khung điều khiển Nhạc kính mờ (Phát/Tạm dừng, Bài trước/sau, Tua ±10s, Thanh tua SeekBar). Bấm nút 'Widget' hoặc vuốt lên để quay lại Widget, mở khóa tự tắt sạch! Phần còn lại của Widget vẫn xuyên chạm 100%.\n- Gọn sạch thanh Viên thuốc (Đảo thông minh): chạm lên Nhiệt độ / Tai nghe sẽ không bung trùng Widget nữa; chỉ khi lướt tới Thông báo chưa đọc rồi bấm mới mở đúng thẻ Tin nhắn của app đó.\n- Ẩn 2 nút chuyển 'Thông báo | Widget' phía trên thẻ tin nhắn để giao diện bung ra siêu gọn gàng (đặc biệt trên Màn hình khóa), đồng thời lọc bỏ thông báo trống không nội dung (như khung trống của Grab)."
+  "versionCode": 34,
+  "versionName": "2.16.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.16.0.apk",
+  "notes": "- Sửa chuẩn logic mở Widget từ Đảo thông minh: chỉ ẩn Widget & 2 nút chuyển phía trên khi bạn đang ở Màn hình khóa hoặc Màn hình chính (nơi Widget đã hiện sẵn); còn khi đang ở TRONG APP khác (Facebook, YouTube, TikTok, Chrome, Game…), bấm vào Nhiệt độ / Tai nghe trên viên thuốc sẽ mở ngay bảng Widget đầy đủ!\n- Sửa triệt để 3 lỗi tương thích khiến Poco X3 Pro (MIUI 13/14 · POCO Launcher) không hiện hoặc không thêm được Widget ra màn hình chính: gỡ thuộc tính @anim trên ViewFlipper trong RemoteViews (vẫn tự lật lịch Dương/Âm/Sự kiện mỗi 4 giây mượt mà), chuẩn hóa kích thước lưới 4×2 (240×110dp) kèm ảnh xem trước vector + previewLayout, và tách riêng intent-filter APPWIDGET_UPDATE chuẩn Android."
 }
