@@ -84,6 +84,10 @@ class WidgetPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_HAS_LOC, value).apply()
 
     // Dynamic Island ("Đảo thông minh") settings
+    var hyperIslandNativeEnabled: Boolean
+        get() = prefs.getBoolean(KEY_HYPER_ISLAND_NATIVE, true)
+        set(value) = prefs.edit().putBoolean(KEY_HYPER_ISLAND_NATIVE, value).apply()
+
     var islandEnabled: Boolean
         get() = prefs.getBoolean(KEY_ISLAND_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_ISLAND_ENABLED, value).apply()
@@ -297,6 +301,7 @@ class WidgetPrefs(context: Context) {
         private const val PREFIX_BT_BAT = "bt_bat_"
         private const val PREFIX_BT_DETAIL = "bt_detail_"
         private const val KEY_ISLAND_ENABLED = "island_enabled"
+        private const val KEY_HYPER_ISLAND_NATIVE = "hyper_island_native_enabled"
         private const val KEY_ISLAND_SHOW_DELIVERY = "island_show_delivery"
         private const val KEY_ISLAND_SHOW_MUSIC = "island_show_music"
         private const val KEY_ISLAND_YIELD_NATIVE_MUSIC = "island_yield_native_music"

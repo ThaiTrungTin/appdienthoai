@@ -1242,4 +1242,25 @@ class NotificationCoreTest {
         assertFalse(state.isHidden)
         assertFalse(state.autoYieldedForMusic)
     }
+
+    @Test
+    fun hyperIslandPayloadBuilderProducesValidParamV2Json() {
+        val json = HyperIslandPayloadBuilder.buildParamV2Json(
+            HyperIslandPayloadInput(
+                leftLabel = "Zalo",
+                chipText = "Zalo 3",
+                title = "Zalo (3) · Minh",
+                content = "Chiều nay đi uống cà phê nhé",
+                progressPercent = 75
+            )
+        )
+        assertTrue(json.contains("\"param_v2\""))
+        assertTrue(json.contains("\"param_island\""))
+        assertTrue(json.contains("\"bigIslandArea\""))
+        assertTrue(json.contains("\"smallIslandArea\""))
+        assertTrue(json.contains("miui.focus.pic_icon"))
+        assertTrue(json.contains("Zalo 3"))
+        assertTrue(json.contains("\"progress\":75"))
+        assertEquals("12345678", HyperIslandPayloadBuilder.formatShortChip("1234567890"))
+    }
 }

@@ -9,6 +9,11 @@
     <string name="keep_alive_channel_desc">Giữ dịch vụ đọc thông báo không bị hệ thống tắt khi dọn RAM</string>
     <string name="keep_alive_notif_title">Đọc Thông Báo đang sẵn sàng</string>
     <string name="keep_alive_notif_text">Giữ kết nối nền ổn định · Có thể ẩn trong cài đặt thông báo</string>
+    <string name="hyperisland_channel_name">Xiaomi HyperIsland · Live Updates</string>
+    <string name="hyperisland_channel_desc">Đẩy thẻ Thông báo chưa đọc, Tai nghe, Nhiệt độ và nút mở Widget lên Xiaomi HyperIsland gốc (không rung, không chuông)</string>
+    <string name="section_hyperisland_native">Xiaomi HyperIsland gốc (HyperOS 3 / Android 16)</string>
+    <string name="hyperisland_native_title">Đẩy trực tiếp lên Xiaomi HyperIsland gốc</string>
+    <string name="hyperisland_native_desc">Chạy chung 1 đảo 120Hz với Đảo nhạc gốc của máy · Bật quyền cho Đọc Thông Báo trong Cài đặt → Xiaomi HyperIsland</string>
 
     <string name="tab_home">Chính</string>
     <string name="tab_apps">Ứng dụng</string>

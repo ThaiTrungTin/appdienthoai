@@ -45,6 +45,7 @@ import com.thaitrungtin.docthongbao.core.BankNotificationParser
 import com.thaitrungtin.docthongbao.core.BankSpeechConfig
 import com.thaitrungtin.docthongbao.core.DeviceCalendarReader
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
+import com.thaitrungtin.docthongbao.core.HyperIslandBridge
 import com.thaitrungtin.docthongbao.core.NotificationFormatter
 import com.thaitrungtin.docthongbao.core.NotificationPayload
 import com.thaitrungtin.docthongbao.core.OemSettingsHelper
@@ -153,6 +154,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGrantWidgetBt: TextView
     private lateinit var tvWidgetCalPerm: TextView
     private lateinit var btnGrantWidgetCal: TextView
+
+    // Native Xiaomi HyperIsland views
+    private lateinit var swHyperIslandNative: SwitchCompat
+    private lateinit var tvHyperIslandStatus: TextView
+    private lateinit var btnOpenHyperIslandSettings: TextView
+    private lateinit var btnTestHyperIsland: TextView
+    private lateinit var btnPreviewFloatingWidget: TextView
 
     // Dynamic Island views inside Widget tab
     private lateinit var swIslandEnabled: SwitchCompat
@@ -303,6 +311,7 @@ class MainActivity : AppCompatActivity() {
             HomeInfoWidgetProvider.updateNow(this)
         }
         IslandOverlayManager.onSettingsChanged(this)
+        HyperIslandBridge.syncNow(this)
 
         // If the user just returned from granting "Install unknown apps", continue downloading/installing.
         val pending = pendingUpdateInfo
@@ -1347,6 +1356,12 @@ class MainActivity : AppCompatActivity() {
         tvWidgetCalPerm = findViewById(R.id.tvWidgetCalPerm)
         btnGrantWidgetCal = findViewById(R.id.btnGrantWidgetCal)
 
+        swHyperIslandNative = findViewById(R.id.swHyperIslandNative)
+        tvHyperIslandStatus = findViewById(R.id.tvHyperIslandStatus)
+        btnOpenHyperIslandSettings = findViewById(R.id.btnOpenHyperIslandSettings)
+        btnTestHyperIsland = findViewById(R.id.btnTestHyperIsland)
+        btnPreviewFloatingWidget = findViewById(R.id.btnPreviewFloatingWidget)
+
         swIslandEnabled = findViewById(R.id.swIslandEnabled)
         tvIslandAccPerm = findViewById(R.id.tvIslandAccPerm)
         btnGrantIslandAcc = findViewById(R.id.btnGrantIslandAcc)
@@ -1410,6 +1425,49 @@ class MainActivity : AppCompatActivity() {
                 arrayOf(Manifest.permission.READ_CALENDAR),
                 REQ_CAL_PERM
             )
+        }
+
+        // Native Xiaomi HyperIsland bindings
+        swHyperIslandNative.isChecked = widgetPrefs.hyperIslandNativeEnabled
+        swHyperIslandNative.setOnCheckedChangeListener { _, checked ->
+            widgetPrefs.hyperIslandNativeEnabled = checked
+            if (checked) {
+                HyperIslandBridge.syncNow(this)
+            } else {
+                HyperIslandBridge.cancel(this)
+            }
+            refreshWidgetTabUi()
+        }
+
+        btnOpenHyperIslandSettings.setOnClickListener {
+            Toast.makeText(
+                this,
+                "Bật quyền thông báo nổi bật / Xiaomi HyperIsland cho Đọc Thông Báo",
+                Toast.LENGTH_LONG
+            ).show()
+            HyperIslandBridge.openHyperIslandSettings(this)
+        }
+
+        btnTestHyperIsland.setOnClickListener {
+            if (!widgetPrefs.hyperIslandNativeEnabled) {
+                widgetPrefs.hyperIslandNativeEnabled = true
+                swHyperIslandNative.isChecked = true
+            }
+            HyperIslandBridge.syncNow(this, forceDemoIfIdle = true)
+            Toast.makeText(
+                this,
+                "Đã đẩy thẻ lên Xiaomi HyperIsland gốc (kiểm tra vùng tai thỏ & thanh thông báo)!",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
+        btnPreviewFloatingWidget.setOnClickListener {
+            runCatching {
+                startActivity(
+                    Intent(this, FloatingWidgetPopupActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                )
+            }
         }
 
         // Dynamic Island bindings
@@ -1640,6 +1698,22 @@ class MainActivity : AppCompatActivity() {
         }
         tvWidgetCalPerm.setTextColor(if (hasCal) okColor else warnColor)
         btnGrantWidgetCal.visibility = if (hasCal) View.GONE else View.VISIBLE
+
+        // Native Xiaomi HyperIsland status
+        val canPromoted = HyperIslandBridge.canPostPromotedNotifications(this)
+        val canFocus = HyperIslandBridge.canShowXiaomiFocus(this)
+        when {
+            canPromoted || canFocus -> {
+                tvHyperIslandStatus.text = "Đã cấp quyền · Sẵn sàng chạy trên HyperIsland gốc"
+                tvHyperIslandStatus.setTextColor(okColor)
+                btnOpenHyperIslandSettings.text = "Cài đặt"
+            }
+            else -> {
+                tvHyperIslandStatus.text = "Mở Cài đặt → Xiaomi HyperIsland để bật Đọc Thông Báo"
+                tvHyperIslandStatus.setTextColor(warnColor)
+                btnOpenHyperIslandSettings.text = "Mở cài đặt"
+            }
+        }
 
         // Dynamic Island live permission state
         val hasAcc = IslandOverlayManager.isAccessibilityConnected()

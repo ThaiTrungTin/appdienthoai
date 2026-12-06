@@ -34,12 +34,14 @@ import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.DeviceCalendarReader
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.HeadsetStatus
+import com.thaitrungtin.docthongbao.core.HyperIslandBridge
 import com.thaitrungtin.docthongbao.core.MediaPlaybackSnapshot
 import com.thaitrungtin.docthongbao.core.MediaSessionBridge
 import com.thaitrungtin.docthongbao.core.PhoneBatteryStatus
 import com.thaitrungtin.docthongbao.core.RamBoostHelper
 import com.thaitrungtin.docthongbao.core.SystemMemoryStatus
 import com.thaitrungtin.docthongbao.core.TimeOfDaySlot
+import com.thaitrungtin.docthongbao.core.UnreadNotifStore
 import com.thaitrungtin.docthongbao.core.VietnameseLunarCalendar
 import com.thaitrungtin.docthongbao.core.WeatherClient
 import com.thaitrungtin.docthongbao.core.WeatherIconType
@@ -49,6 +51,7 @@ import com.thaitrungtin.docthongbao.data.WeatherSnapshot
 import com.thaitrungtin.docthongbao.data.WidgetLayoutStyle
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
 import com.thaitrungtin.docthongbao.data.WidgetThemeStyle
+import com.thaitrungtin.docthongbao.service.NotificationReaderService
 import com.thaitrungtin.docthongbao.ui.AudioOutputPopupActivity
 import com.thaitrungtin.docthongbao.ui.MediaPopupActivity
 import java.util.Calendar
@@ -105,6 +108,14 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                     } finally {
                         pending.finish()
                     }
+                }
+            }
+            HyperIslandBridge.ACTION_DISMISS_UNREAD -> {
+                val pkg = intent.getStringExtra(HyperIslandBridge.EXTRA_DISMISS_PKG)
+                if (!pkg.isNullOrBlank()) {
+                    val keys = UnreadNotifStore.dismissApp(pkg)
+                    NotificationReaderService.cancelNotificationsByKeys(keys)
+                    HyperIslandBridge.syncNow(context.applicationContext)
                 }
             }
             ACTION_BOOST_RAM -> {

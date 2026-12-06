@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 16 / Xiaomi HyperOS 3 native HyperIsland & Live Updates permission -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
@@ -140,6 +142,14 @@
             android:taskAffinity=""
             android:theme="@style/Theme.DocThongBao.FloatingMedia" />
 
+        <activity
+            android:name=".ui.FloatingWidgetPopupActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.DocThongBao.FloatingMedia" />
+
         <service
             android:name=".service.NotificationReaderService"
             android:exported="true"
@@ -208,6 +218,7 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.thaitrungtin.docthongbao.widget.REFRESH_WEATHER" />
                 <action android:name="com.thaitrungtin.docthongbao.widget.BOOST_RAM" />
+                <action android:name="com.thaitrungtin.docthongbao.hyperisland.DISMISS_UNREAD" />
                 <action android:name="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" />
                 <action android:name="android.bluetooth.device.action.METADATA_CHANGED" />
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />

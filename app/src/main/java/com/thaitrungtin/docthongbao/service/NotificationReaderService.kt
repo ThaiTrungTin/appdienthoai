@@ -35,6 +35,7 @@ import com.thaitrungtin.docthongbao.core.DeliveryTrackerStore
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.FilterInput
 import com.thaitrungtin.docthongbao.core.GlobalGuardConfig
+import com.thaitrungtin.docthongbao.core.HyperIslandBridge
 import com.thaitrungtin.docthongbao.core.MediaSessionBridge
 import com.thaitrungtin.docthongbao.core.NotificationDeduplicator
 import com.thaitrungtin.docthongbao.core.NotificationFilter
@@ -137,6 +138,7 @@ class NotificationReaderService : NotificationListenerService() {
 
             if (action == Intent.ACTION_SCREEN_ON || action == Intent.ACTION_USER_PRESENT) {
                 IslandOverlayManager.setScreenInteractive(true)
+                HyperIslandBridge.syncNow(context)
             }
 
             if (action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
@@ -165,6 +167,7 @@ class NotificationReaderService : NotificationListenerService() {
                         HomeInfoWidgetProvider.updateNow(context)
                     }
                     IslandOverlayManager.refreshContent()
+                    HyperIslandBridge.syncNow(context)
                 }
                 return
             }
@@ -175,6 +178,7 @@ class NotificationReaderService : NotificationListenerService() {
                     action == AudioManager.ACTION_HEADSET_PLUG
                 ) {
                     IslandOverlayManager.refreshContent()
+                    HyperIslandBridge.syncNow(context)
                 }
                 return
             }
@@ -198,6 +202,7 @@ class NotificationReaderService : NotificationListenerService() {
                 AudioManager.ACTION_HEADSET_PLUG -> {
                     HomeInfoWidgetProvider.updateNow(context)
                     IslandOverlayManager.refreshContent()
+                    HyperIslandBridge.syncNow(context)
                     mainHandler.removeCallbacks(delayedWidgetRefresh)
                     mainHandler.postDelayed(delayedWidgetRefresh, 1800L)
                 }
@@ -245,6 +250,7 @@ class NotificationReaderService : NotificationListenerService() {
         MediaSessionBridge.startObserving(this)
         seedActiveNotificationsForIsland()
         IslandOverlayManager.refreshContent()
+        HyperIslandBridge.syncNow(this)
         if (HomeInfoWidgetProvider.hasActiveWidgets(this)) {
             HomeInfoWidgetProvider.updateNow(this)
         }
@@ -326,6 +332,9 @@ class NotificationReaderService : NotificationListenerService() {
         val key = sbn?.key ?: return
         DeliveryTrackerStore.onNotificationRemoved(key)
         UnreadNotifStore.onRemoved(key)
+        if (sbn.packageName != packageName) {
+            HyperIslandBridge.syncNow(this)
+        }
         val pending = pendingTasksByKey.remove(key)
         if (pending != null) {
             pendingTasks.remove(pending)
@@ -379,14 +388,14 @@ class NotificationReaderService : NotificationListenerService() {
         )
     }
 
-    private fun feedDeliveryTracker(sbn: StatusBarNotification) {
-        val pkg = sbn.packageName ?: return
-        val notification = sbn.notification ?: return
+    private fun feedDeliveryTracker(sbn: StatusBarNotification): Boolean {
+        val pkg = sbn.packageName ?: return false
+        val notification = sbn.notification ?: return false
         val extras = notification.extras
         val isOngoing = sbn.isOngoing || (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
         val progress = extras?.getInt(Notification.EXTRA_PROGRESS, 0) ?: 0
         val progressMax = extras?.getInt(Notification.EXTRA_PROGRESS_MAX, 0) ?: 0
-        DeliveryTrackerStore.onNotificationPosted(
+        return DeliveryTrackerStore.onNotificationPosted(
             key = sbn.key,
             packageName = pkg,
             rawTitle = extractTitle(notification),
@@ -402,12 +411,15 @@ class NotificationReaderService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
         if (sbn == null) return
         // Always feed Delivery / Ride live tracker & Unread App Icons for Dynamic Island (even if TTS is muted/paused)
-        feedDeliveryTracker(sbn)
+        val deliveryChanged = feedDeliveryTracker(sbn)
         val unreadEntry = toUnreadEntryIfEligible(sbn)
         if (unreadEntry != null) {
             UnreadNotifStore.onPosted(unreadEntry)
         } else {
             UnreadNotifStore.onRemoved(sbn.key)
+        }
+        if (sbn.packageName != packageName && (deliveryChanged || unreadEntry != null)) {
+            HyperIslandBridge.syncNow(this)
         }
         if (!settings.masterEnabled) return
 
