@@ -15,6 +15,7 @@ import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.TextView
@@ -296,6 +297,22 @@ class MainActivity : AppCompatActivity() {
             speakPreview(sample)
         }
 
+        findViewById<View>(R.id.btnTestBank).setOnClickListener {
+            val sample = NotificationFormatter.formatSpeech(
+                payload = NotificationPayload(
+                    packageName = "com.mbmobile",
+                    rawAppName = "MB Bank",
+                    customAlias = null,
+                    title = "Thông báo biến động số dư",
+                    text = "TK 0987654321|GD: +250,000VND 06/12/26 19:05 |SD: 15,000,000VND|ND: NGUYEN VAN A chuyen khoan",
+                    category = null
+                ),
+                priority = AppPriority.IMPORTANT,
+                importantReadMode = ImportantReadMode.BANK_SMART
+            ) ?: return@setOnClickListener
+            speakPreview(sample)
+        }
+
         findViewById<View>(R.id.btnStopVoice).setOnClickListener {
             speaker.stop()
         }
@@ -398,11 +415,13 @@ class MainActivity : AppCompatActivity() {
             ImportantReadMode.SENDER_MESSAGE -> rgImportantMode.check(R.id.rbModeSender)
             ImportantReadMode.TITLE_ONLY -> rgImportantMode.check(R.id.rbModeTitle)
             ImportantReadMode.TITLE_AND_BODY -> rgImportantMode.check(R.id.rbModeBody)
+            ImportantReadMode.BANK_SMART -> rgImportantMode.check(R.id.rbModeBank)
         }
         rgImportantMode.setOnCheckedChangeListener { _, checkedId ->
             settings.importantReadMode = when (checkedId) {
                 R.id.rbModeTitle -> ImportantReadMode.TITLE_ONLY
                 R.id.rbModeBody -> ImportantReadMode.TITLE_AND_BODY
+                R.id.rbModeBank -> ImportantReadMode.BANK_SMART
                 else -> ImportantReadMode.SENDER_MESSAGE
             }
         }
@@ -713,12 +732,14 @@ class MainActivity : AppCompatActivity() {
                 val effective = explicit ?: settings.defaultUnlistedPriority
                 val alias = settings.getCustomAlias(info.packageName)
                 val spoken = NotificationFormatter.resolveSpokenAppName(info.rawName, alias)
+                val readOverride = settings.getAppReadModeOverride(info.packageName)
                 AppRowItem(
                     packageName = info.packageName,
                     rawName = info.rawName,
                     spokenName = spoken,
                     customAlias = alias,
                     effectivePriority = effective,
+                    readModeOverride = readOverride,
                     hasExplicitRule = explicit != null,
                     isSystem = info.isSystem
                 )
@@ -757,29 +778,95 @@ class MainActivity : AppCompatActivity() {
         val dp = resources.displayMetrics.density
         val padH = (20 * dp).toInt()
         val padV = (10 * dp).toInt()
-        val container = android.widget.FrameLayout(this).apply {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(padH, padV, padH, padV)
         }
+
+        val lblAlias = TextView(this).apply {
+            text = "Tên đọc ngắn gọn (để trống nếu dùng mặc định)"
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+        }
+        container.addView(lblAlias)
+
         val input = EditText(this).apply {
             hint = NotificationFormatter.cleanAppName(item.rawName)
             setText(item.customAlias ?: "")
             setSingleLine(true)
             setBackgroundResource(R.drawable.bg_input)
             setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (6 * dp).toInt() }
         }
         container.addView(input)
 
+        val lblMode = TextView(this).apply {
+            text = "Kiểu đọc riêng khi đặt mức Q.Trọng"
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (14 * dp).toInt() }
+        }
+        container.addView(lblMode)
+
+        val modeOptions: List<Pair<ImportantReadMode?, String>> = listOf(
+            null to "Theo cài đặt chung",
+            ImportantReadMode.BANK_SMART to "Chế độ Ngân hàng (số tiền + nội dung, ẩn số dư)",
+            ImportantReadMode.TITLE_AND_BODY to "Đọc đầy đủ nội dung (không cắt ngắn)",
+            ImportantReadMode.SENDER_MESSAGE to "Chỉ đọc người gửi (Zalo, Messenger)",
+            ImportantReadMode.TITLE_ONLY to "Chỉ đọc tiêu đề ngắn"
+        )
+
+        val radioGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (4 * dp).toInt() }
+        }
+        val rbIds = IntArray(modeOptions.size)
+        modeOptions.forEachIndexed { idx, (mode, label) ->
+            val rb = RadioButton(this).apply {
+                id = View.generateViewId()
+                text = label
+                textSize = 13f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                setPadding((4 * dp).toInt(), (6 * dp).toInt(), 0, (6 * dp).toInt())
+            }
+            rbIds[idx] = rb.id
+            radioGroup.addView(rb)
+            if (mode == item.readModeOverride) {
+                radioGroup.check(rb.id)
+            }
+        }
+        container.addView(radioGroup)
+
         AlertDialog.Builder(this)
-            .setTitle("Tên đọc cho ${item.rawName}")
-            .setMessage("Nhập tên ngắn gọn để giọng đọc nghe tự nhiên hơn (ví dụ: FPT, Zalo, Ngân hàng).")
+            .setTitle(item.rawName)
             .setView(container)
             .setPositiveButton("Lưu") { _, _ ->
                 settings.setCustomAlias(item.packageName, input.text.toString())
+                val checkedIdx = rbIds.indexOf(radioGroup.checkedRadioButtonId)
+                val selectedMode = if (checkedIdx >= 0) modeOptions[checkedIdx].first else null
+                settings.setAppReadModeOverride(item.packageName, selectedMode)
+                // If user picked a specialized Important mode (e.g. Bank or Full Body),
+                // automatically promote the app to Important so it works immediately.
+                if (selectedMode != null && item.effectivePriority != AppPriority.IMPORTANT) {
+                    settings.setAppPriority(item.packageName, AppPriority.IMPORTANT)
+                }
                 refreshFilteredApps()
+                refreshStatusAndSummary()
             }
             .setNeutralButton("Mặc định") { _, _ ->
                 settings.setCustomAlias(item.packageName, null)
+                settings.setAppReadModeOverride(item.packageName, null)
                 refreshFilteredApps()
+                refreshStatusAndSummary()
             }
             .setNegativeButton("Hủy", null)
             .show()

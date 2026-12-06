@@ -17,8 +17,11 @@ enum class ImportantReadMode(val code: Int) {
     /** Example: "Zalo: Nguyễn Văn A". */
     TITLE_ONLY(1),
 
-    /** Example: "Zalo: Nguyễn Văn A. Chiều nay đi ăn không". */
-    TITLE_AND_BODY(2);
+    /** Full notification text (up to 450 chars, reads EXTRA_BIG_TEXT completely). */
+    TITLE_AND_BODY(2),
+
+    /** Smart bank/transfer mode: reads +amount/-amount and transfer note while hiding total balance & account number. */
+    BANK_SMART(3);
 
     companion object {
         fun fromCode(code: Int): ImportantReadMode =

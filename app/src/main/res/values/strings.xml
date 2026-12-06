@@ -35,6 +35,7 @@
     <string name="test_hint">Kiểm tra tốc độ, độ trễ sau tiếng ting và chất lượng giọng đọc.</string>
     <string name="btn_test_important">Mẫu quan trọng</string>
     <string name="btn_test_normal">Mẫu thường</string>
+    <string name="btn_test_bank">Thử biến động ngân hàng</string>
     <string name="btn_stop_speaking">Dừng đọc</string>
 
     <string name="section_recent">Lịch sử gần đây</string>
@@ -47,7 +48,7 @@
     <string name="filter_normal">Thường</string>
     <string name="filter_muted">Đã tắt</string>
     <string name="show_system_apps">Hệ thống</string>
-    <string name="apps_tip">Chạm vào tên ứng dụng để đặt tên đọc ngắn (vd: FPT Play → FPT).</string>
+    <string name="apps_tip">Chạm tên ứng dụng để đặt tên đọc ngắn hoặc chọn Chế độ Ngân hàng / Đọc đầy đủ riêng.</string>
     <string name="apps_loading">Đang tải danh sách ứng dụng…</string>
     <string name="apps_empty">Không tìm thấy ứng dụng phù hợp.</string>
 
@@ -64,7 +65,8 @@
     <string name="setting_important_mode">Kiểu đọc ứng dụng Quan trọng</string>
     <string name="mode_sender">Người gửi ("Zalo: Nguyễn Văn A vừa gửi tin nhắn")</string>
     <string name="mode_title">Tiêu đề ngắn ("Zalo: Nguyễn Văn A")</string>
-    <string name="mode_body">Tiêu đề + nội dung tin nhắn</string>
+    <string name="mode_body">Đọc đầy đủ nội dung (tối đa 450 ký tự)</string>
+    <string name="mode_bank">Chế độ Ngân hàng (số tiền + nội dung, ẩn số dư)</string>
 
     <string name="setting_delay">Độ trễ sau tiếng "ting"</string>
     <string name="setting_delay_desc">Đợi chuông thông báo xong rồi mới đọc</string>

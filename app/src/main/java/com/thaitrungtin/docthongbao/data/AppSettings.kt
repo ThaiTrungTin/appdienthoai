@@ -129,8 +129,30 @@ class AppSettings(context: Context) {
         editor.apply()
     }
 
+    /** Per-app read mode override when priority is IMPORTANT; null means follow global setting. */
+    fun getAppReadModeOverride(packageName: String): ImportantReadMode? {
+        val key = readModeKey(packageName)
+        if (!prefs.contains(key)) return null
+        return ImportantReadMode.fromCode(prefs.getInt(key, ImportantReadMode.SENDER_MESSAGE.code))
+    }
+
+    fun getEffectiveReadMode(packageName: String): ImportantReadMode {
+        return getAppReadModeOverride(packageName) ?: importantReadMode
+    }
+
+    fun setAppReadModeOverride(packageName: String, mode: ImportantReadMode?) {
+        val editor = prefs.edit()
+        if (mode == null) {
+            editor.remove(readModeKey(packageName))
+        } else {
+            editor.putInt(readModeKey(packageName), mode.code)
+        }
+        editor.apply()
+    }
+
     private fun priorityKey(packageName: String) = "$PREFIX_PRIORITY$packageName"
     private fun aliasKey(packageName: String) = "$PREFIX_ALIAS$packageName"
+    private fun readModeKey(packageName: String) = "$PREFIX_READ_MODE$packageName"
 
     companion object {
         private const val PREF_NAME = "doc_thong_bao_prefs"
@@ -153,5 +175,6 @@ class AppSettings(context: Context) {
         private const val KEY_KEEP_ALIVE_FGS = "keep_alive_foreground"
         private const val PREFIX_PRIORITY = "prio_"
         private const val PREFIX_ALIAS = "alias_"
+        private const val PREFIX_READ_MODE = "readmode_"
     }
 }

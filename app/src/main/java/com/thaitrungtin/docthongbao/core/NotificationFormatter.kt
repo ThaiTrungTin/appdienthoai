@@ -15,8 +15,8 @@ data class NotificationPayload(
 
 object NotificationFormatter {
 
-    private const val MAX_TITLE_CHARS = 60
-    private const val MAX_BODY_CHARS = 120
+    private const val MAX_TITLE_CHARS = 80
+    private const val MAX_BODY_CHARS = 450
 
     private val URL_REGEX = Regex("""https?://\S+|www\.\S+""", RegexOption.IGNORE_CASE)
     private val MULTI_SPACE_REGEX = Regex("""\s+""")
@@ -93,6 +93,13 @@ object NotificationFormatter {
             }
             ImportantReadMode.TITLE_AND_BODY -> formatImportantWithBody(
                 appName = appName,
+                cleanTitle = cleanTitle,
+                cleanBody = BankNotificationParser.normalizeCurrencyForTts(cleanBody)
+            )
+            ImportantReadMode.BANK_SMART -> formatBankSmart(
+                appName = appName,
+                rawTitle = payload.title,
+                rawBody = payload.text,
                 cleanTitle = cleanTitle,
                 cleanBody = cleanBody
             )
@@ -173,12 +180,30 @@ object NotificationFormatter {
         cleanTitle: String,
         cleanBody: String
     ): String {
+        val normTitle = BankNotificationParser.normalizeCurrencyForTts(cleanTitle)
         return when {
-            cleanTitle.isNotEmpty() && cleanBody.isNotEmpty() -> "$appName: $cleanTitle. $cleanBody"
-            cleanTitle.isNotEmpty() -> "$appName: $cleanTitle"
+            normTitle.isNotEmpty() && cleanBody.isNotEmpty() -> "$appName: $normTitle. $cleanBody"
+            normTitle.isNotEmpty() -> "$appName: $normTitle"
             cleanBody.isNotEmpty() -> "$appName: $cleanBody"
             else -> "Thông báo quan trọng từ $appName"
         }
+    }
+
+    private fun formatBankSmart(
+        appName: String,
+        rawTitle: String?,
+        rawBody: String?,
+        cleanTitle: String,
+        cleanBody: String
+    ): String {
+        val parsed = BankNotificationParser.formatBankSpeech(appName, rawTitle, rawBody)
+        if (parsed != null) return parsed
+
+        // Fallback if this bank alert has no monetary amount: still strip total balance & normalize currency.
+        val safeBody = BankNotificationParser.normalizeCurrencyForTts(
+            BankNotificationParser.stripBalanceForPrivacy(cleanBody)
+        )
+        return formatImportantWithBody(appName, cleanTitle, safeBody)
     }
 
     private fun isMessagingNotification(payload: NotificationPayload): Boolean {

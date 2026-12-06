@@ -255,4 +255,117 @@ class NotificationCoreTest {
         assertNull(UpdateParser.parseVersionJson("""{"versionCode": 2}"""))
         assertNull(UpdateParser.parseVersionJson("""{"versionCode": 2, "versionName": "1.1", "apkUrl": "http://insecure"}"""))
     }
+
+    @Test
+    fun bankSmartModeParsesMbBankAndHidesTotalBalance() {
+        val payload = NotificationPayload(
+            packageName = "com.mbmobile",
+            rawAppName = "MB Bank",
+            customAlias = null,
+            title = "Thông báo biến động số dư",
+            text = "TK 0987654321|GD: +1,500,000VND 06/12/26 19:05 |SD: 25,000,000VND|ND: TRAN THI B thanh toan don hang",
+            category = null
+        )
+
+        val spoken = NotificationFormatter.formatSpeech(
+            payload = payload,
+            priority = AppPriority.IMPORTANT,
+            importantReadMode = ImportantReadMode.BANK_SMART
+        )
+
+        assertEquals(
+            "MB Bank: Cộng 1.500.000 đồng. Nội dung: TRAN THI B thanh toan don hang",
+            spoken
+        )
+    }
+
+    @Test
+    fun bankSmartModeParsesVcbRefFormat() {
+        val payload = NotificationPayload(
+            packageName = "com.VCB",
+            rawAppName = "VCB Digibank",
+            customAlias = "VCB",
+            title = "Biến động số dư",
+            text = "Số dư TK VCB 0071001234567 thay đổi +250,000 VND lúc 06-12-2026 19:05:12. Số dư hiện tại 12,500,000 VND. Ref MBVCB.8371263.NGUYEN VAN A chuyen khoan",
+            category = null
+        )
+
+        val spoken = NotificationFormatter.formatSpeech(
+            payload = payload,
+            priority = AppPriority.IMPORTANT,
+            importantReadMode = ImportantReadMode.BANK_SMART
+        )
+
+        assertEquals(
+            "VCB: Cộng 250.000 đồng. Nội dung: NGUYEN VAN A chuyen khoan",
+            spoken
+        )
+    }
+
+    @Test
+    fun bankSmartModeParsesTechcombankAmountInTitleAndBidvDebit() {
+        val tcb = NotificationPayload(
+            packageName = "vn.com.techcombank.bb.app",
+            rawAppName = "Techcombank",
+            customAlias = null,
+            title = "+ 350,000 VND",
+            text = "Tài khoản: 1903456789012 Số dư: 8,200,000 VND. Nội dung: NGUYEN VAN A chuyen tien cafe",
+            category = null
+        )
+        assertEquals(
+            "Techcombank: Cộng 350.000 đồng. Nội dung: NGUYEN VAN A chuyen tien cafe",
+            NotificationFormatter.formatSpeech(tcb, AppPriority.IMPORTANT, ImportantReadMode.BANK_SMART)
+        )
+
+        val bidv = NotificationPayload(
+            packageName = "com.vnpay.bidv",
+            rawAppName = "BIDV SmartBanking",
+            customAlias = "BIDV",
+            title = "Biến động số dư",
+            text = "Tài khoản 31410001234567 vừa thay đổi -120,000 VND vào lúc 19:05 06/12/2026. Số dư mới: 5,400,000 VND. Nội dung: Thanh toan dien",
+            category = null
+        )
+        assertEquals(
+            "BIDV: Trừ 120.000 đồng. Nội dung: Thanh toan dien",
+            NotificationFormatter.formatSpeech(bidv, AppPriority.IMPORTANT, ImportantReadMode.BANK_SMART)
+        )
+    }
+
+    @Test
+    fun bankSmartModeParsesMomoWalletWithSenderAndNote() {
+        val momo = NotificationPayload(
+            packageName = "com.mservice.momotransfer",
+            rawAppName = "MoMo",
+            customAlias = null,
+            title = "Nhận tiền thành công",
+            text = "Bạn vừa nhận được 200.000đ từ Nguyễn Văn A. Lời nhắn: Tiền ăn trưa",
+            category = null
+        )
+        assertEquals(
+            "MoMo: Cộng 200.000 đồng từ Nguyễn Văn A. Nội dung: Tiền ăn trưa",
+            NotificationFormatter.formatSpeech(momo, AppPriority.IMPORTANT, ImportantReadMode.BANK_SMART)
+        )
+    }
+
+    @Test
+    fun fullBodyModeReadsLongBankNotificationAndNormalizesCurrency() {
+        val payload = NotificationPayload(
+            packageName = "com.VCB",
+            rawAppName = "VCB",
+            customAlias = null,
+            title = "Biến động số dư",
+            text = "TK 0071001234567 thay đổi +250,000 VND lúc 19:05. Số dư hiện tại 12,500,000 VND. Nội dung: NGUYEN VAN A thanh toan hoa don mua hang so 1024 tai cua hang",
+            category = null
+        )
+
+        val spoken = NotificationFormatter.formatSpeech(
+            payload = payload,
+            priority = AppPriority.IMPORTANT,
+            importantReadMode = ImportantReadMode.TITLE_AND_BODY
+        )!!
+
+        assertTrue(spoken.contains("cộng 250.000 đồng"))
+        assertTrue(spoken.contains("12.500.000 đồng"))
+        assertTrue(spoken.contains("tai cua hang"))
+    }
 }

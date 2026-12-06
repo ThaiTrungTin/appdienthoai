@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.data.AppPriority
+import com.thaitrungtin.docthongbao.data.ImportantReadMode
 import java.util.concurrent.ExecutorService
 
 data class AppRowItem(
@@ -25,6 +26,7 @@ data class AppRowItem(
     val spokenName: String,
     val customAlias: String?,
     val effectivePriority: AppPriority,
+    val readModeOverride: ImportantReadMode?,
     val hasExplicitRule: Boolean,
     val isSystem: Boolean
 )
@@ -64,11 +66,19 @@ class AppListAdapter(
             boundPackage = item.packageName
             tvName.text = item.spokenName
 
-            val subtitle = when {
-                !item.customAlias.isNullOrEmpty() -> "Tên gốc: ${item.rawName}"
-                !item.hasExplicitRule -> "Theo mặc định"
-                else -> ""
+            val modeBadge = when (item.readModeOverride) {
+                ImportantReadMode.BANK_SMART -> "Ngân hàng (ẩn số dư)"
+                ImportantReadMode.TITLE_AND_BODY -> "Đọc đầy đủ"
+                ImportantReadMode.SENDER_MESSAGE -> "Chỉ người gửi"
+                ImportantReadMode.TITLE_ONLY -> "Tiêu đề ngắn"
+                null -> null
             }
+            val parts = buildList {
+                if (modeBadge != null) add(modeBadge)
+                if (!item.customAlias.isNullOrEmpty()) add("Gốc: ${item.rawName}")
+                else if (!item.hasExplicitRule) add("Theo mặc định")
+            }
+            val subtitle = parts.joinToString(" · ")
             if (subtitle.isEmpty()) {
                 tvSub.visibility = View.GONE
             } else {

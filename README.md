@@ -4,8 +4,8 @@
 
 ## Tính năng chính
 
-- **Phân loại theo từng ứng dụng (3 mức)**:
-  - **Quan trọng** (vd: Zalo, Messenger, SMS, Ngân hàng): đọc rõ tên ứng dụng và người gửi/tiêu đề — ví dụ: `Zalo: Nguyễn Văn A vừa gửi tin nhắn` (có tùy chọn chỉ đọc tiêu đề hoặc đọc cả nội dung).
+- **Phân loại theo từng ứng dụng (3 mức) & kiểu đọc riêng**:
+  - **Quan trọng** (vd: Zalo, Messenger, SMS, Ngân hàng): đọc rõ tên ứng dụng và người gửi/tiêu đề — ví dụ: `Zalo: Nguyễn Văn A vừa gửi tin nhắn`. Chạm vào tên ứng dụng để chọn riêng **Chế độ Ngân hàng** (đọc `Cộng 250.000 đồng` + nội dung chuyển khoản, tự ẩn số dư tổng) hoặc **Đọc đầy đủ nội dung** (đến 450 ký tự, hỗ trợ `EXTRA_BIG_TEXT`).
   - **Thường** (vd: FPT, Shopee...): chỉ đọc gọn tên ứng dụng — ví dụ: `Thông báo từ FPT`.
   - **Tắt**: bỏ qua hoàn toàn.
 - **Đặt tên đọc ngắn gọn**: chạm vào tên ứng dụng trong danh sách để đặt tên đọc riêng (vd: `FPT Play - Truyền hình & Phim` → `FPT`).

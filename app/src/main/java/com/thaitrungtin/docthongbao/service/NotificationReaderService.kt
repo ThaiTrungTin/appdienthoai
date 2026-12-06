@@ -153,15 +153,24 @@ class NotificationReaderService : NotificationListenerService() {
         )
 
         val cleanTitle = NotificationFormatter.cleanTitle(rawTitle, spokenAppName)
+        val effectiveReadMode = settings.getEffectiveReadMode(pkg)
         val speechText = NotificationFormatter.formatSpeech(
             payload = payload,
             priority = priority,
-            importantReadMode = settings.importantReadMode
+            importantReadMode = effectiveReadMode
         ) ?: return
+
+        val dedupKey = when {
+            priority == AppPriority.IMPORTANT &&
+                (effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_SMART ||
+                    effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.TITLE_AND_BODY) ->
+                speechText
+            else -> cleanTitle
+        }
 
         val cooldownMs = settings.cooldownSeconds * 1000L
         val nowElapsed = SystemClock.elapsedRealtime()
-        if (!deduplicator.shouldAllow(pkg, cleanTitle, priority, cooldownMs, nowElapsed)) {
+        if (!deduplicator.shouldAllow(pkg, dedupKey, priority, cooldownMs, nowElapsed)) {
             return
         }
 
@@ -320,11 +329,20 @@ class NotificationReaderService : NotificationListenerService() {
 
     private fun extractBody(notification: Notification): String? {
         val extras = notification.extras ?: return null
+        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()
+
+        // Prefer EXTRA_BIG_TEXT when longer (banking apps put full transfer details in BIG_TEXT
+        // and only a truncated preview in EXTRA_TEXT).
+        if (!bigText.isNullOrEmpty() && bigText.length >= (text?.length ?: 0)) {
+            return bigText
+        }
         if (!text.isNullOrEmpty()) return text
 
-        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
-        if (!bigText.isNullOrEmpty()) return bigText
+        val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.mapNotNull { it?.toString()?.trim()?.takeIf { line -> line.isNotEmpty() } }
+            ?.joinToString(". ")
+        if (!textLines.isNullOrEmpty()) return textLines
 
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification)
         return style?.messages?.lastOrNull()?.text?.toString()?.trim()

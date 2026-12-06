@@ -137,6 +137,15 @@
                         android:text="@string/mode_body"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp" />
+
+                    <RadioButton
+                        android:id="@+id/rbModeBank"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingVertical="4dp"
+                        android:text="@string/mode_bank"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
                 </RadioGroup>
             </LinearLayout>
 
