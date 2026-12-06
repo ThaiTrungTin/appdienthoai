@@ -58,7 +58,7 @@
 
     <string name="section_bank">Ngân hàng &amp; Ví điện tử</string>
     <string name="setting_bank_enabled">Tự động đọc biến động số dư</string>
-    <string name="setting_bank_enabled_desc">Áp dụng riêng cho mọi app ngân hàng &amp; ví điện tử (trừ app đã Tắt)</string>
+    <string name="setting_bank_enabled_desc">Áp dụng cho app ngân hàng &amp; ví điện tử bạn đã bật (Thường / Q.Trọng)</string>
     <string name="setting_bank_style">Kiểu đọc giao dịch tiền</string>
     <string name="bank_style_amount_only">Siêu gọn ("Bạn đã nhận 10.000 đồng")</string>
     <string name="bank_style_with_app">Có tên ngân hàng ("VCB: Bạn đã nhận 10.000 đồng")</string>

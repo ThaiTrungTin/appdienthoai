@@ -14,7 +14,7 @@ class AppSettings(context: Context) {
 
     var defaultUnlistedPriority: AppPriority
         get() = AppPriority.fromCode(
-            prefs.getInt(KEY_DEFAULT_PRIORITY, AppPriority.NORMAL.code)
+            prefs.getInt(KEY_DEFAULT_PRIORITY, AppPriority.MUTED.code)
         )
         set(value) {
             val safe = if (value == AppPriority.MUTED) AppPriority.MUTED else AppPriority.NORMAL
@@ -101,16 +101,15 @@ class AppSettings(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_BANK_SKIP_PROMOS, value).apply()
 
     /**
-     * Seeds sensible initial defaults once (e.g., pre-marks Zalo as Important if installed)
-     * without ever overwriting user choices later.
+     * Ensures default unlisted apps are muted (user explicitly opts in per app)
+     * while preserving any per-app rules the user already configured.
      */
     fun seedDefaultsIfNeeded(installedPackages: Set<String>) {
-        if (prefs.getBoolean(KEY_SEEDED, false)) return
-        val editor = prefs.edit().putBoolean(KEY_SEEDED, true)
-        if ("com.zing.zalo" in installedPackages) {
-            editor.putInt(priorityKey("com.zing.zalo"), AppPriority.IMPORTANT.code)
-        }
-        editor.apply()
+        if (prefs.getBoolean(KEY_DEFAULT_MUTED_MIGRATED, false)) return
+        prefs.edit()
+            .putBoolean(KEY_DEFAULT_MUTED_MIGRATED, true)
+            .putInt(KEY_DEFAULT_PRIORITY, AppPriority.MUTED.code)
+            .apply()
     }
 
     fun getExplicitPriority(packageName: String): AppPriority? {
@@ -175,7 +174,7 @@ class AppSettings(context: Context) {
 
     companion object {
         private const val PREF_NAME = "doc_thong_bao_prefs"
-        private const val KEY_SEEDED = "seeded_defaults_v1"
+        private const val KEY_DEFAULT_MUTED_MIGRATED = "default_muted_v141"
         private const val KEY_MASTER_ENABLED = "master_enabled"
         private const val KEY_DEFAULT_PRIORITY = "default_priority"
         private const val KEY_IMPORTANT_MODE = "important_read_mode"

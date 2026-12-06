@@ -128,8 +128,7 @@ class NotificationReaderService : NotificationListenerService() {
         }
 
         val priority = explicitPriority ?: settings.defaultUnlistedPriority
-        val explicitlyMuted = explicitPriority == AppPriority.MUTED
-        if (explicitlyMuted) {
+        if (priority == AppPriority.MUTED) {
             return
         }
 

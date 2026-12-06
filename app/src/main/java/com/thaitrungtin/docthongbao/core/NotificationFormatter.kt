@@ -83,7 +83,7 @@ object NotificationFormatter {
         bankConfig: BankSpeechConfig = BankSpeechConfig(),
         explicitlyMuted: Boolean = false
     ): String? {
-        if (explicitlyMuted) return null
+        if (explicitlyMuted || priority == AppPriority.MUTED) return null
 
         val appName = resolveSpokenAppName(payload.rawAppName, payload.customAlias)
         val cleanTitle = cleanTitle(payload.title, appName)

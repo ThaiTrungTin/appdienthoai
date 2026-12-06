@@ -541,7 +541,10 @@ class NotificationCoreTest {
             NotificationFormatter.formatSpeech(credit, AppPriority.NORMAL, ImportantReadMode.SENDER_MESSAGE, bankConfig = bankCfg)
         )
 
-        // Explicitly muted bank stays muted!
+        // Default-muted or explicitly-muted bank stays completely silent until user enables it!
+        assertNull(
+            NotificationFormatter.formatSpeech(credit, AppPriority.MUTED, ImportantReadMode.SENDER_MESSAGE, bankConfig = bankCfg)
+        )
         assertNull(
             NotificationFormatter.formatSpeech(credit, AppPriority.MUTED, ImportantReadMode.SENDER_MESSAGE, bankConfig = bankCfg, explicitlyMuted = true)
         )

@@ -763,6 +763,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 allInstalledApps = list
                 appsLoaded = true
+                updateDefaultRuleToggle()
                 refreshFilteredApps()
                 refreshStatusAndSummary()
             }
