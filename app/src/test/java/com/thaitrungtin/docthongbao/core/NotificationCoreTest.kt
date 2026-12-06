@@ -412,11 +412,23 @@ class NotificationCoreTest {
             category = null
         )
 
+        // Under Option B: NORMAL bank app only says "Thông báo từ <App>"
+        assertEquals(
+            "Thông báo từ Vietcombank",
+            NotificationFormatter.formatSpeech(
+                payload,
+                AppPriority.NORMAL,
+                ImportantReadMode.SENDER_MESSAGE,
+                bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_WITH_APP)
+            )
+        )
+
+        // IMPORTANT bank app speaks transfer amount via Bank section
         assertEquals(
             "Vietcombank: Bạn đã nhận 2.000 đồng",
             NotificationFormatter.formatSpeech(
                 payload,
-                AppPriority.NORMAL,
+                AppPriority.IMPORTANT,
                 ImportantReadMode.SENDER_MESSAGE,
                 bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_WITH_APP)
             )
@@ -426,7 +438,7 @@ class NotificationCoreTest {
             "Bạn đã nhận 2.000 đồng",
             NotificationFormatter.formatSpeech(
                 payload,
-                AppPriority.NORMAL,
+                AppPriority.IMPORTANT,
                 ImportantReadMode.SENDER_MESSAGE,
                 bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_ONLY)
             )
@@ -447,7 +459,7 @@ class NotificationCoreTest {
             "VIB: Bạn đã nhận 10.000 đồng",
             NotificationFormatter.formatSpeech(
                 vibCredit,
-                AppPriority.NORMAL,
+                AppPriority.IMPORTANT,
                 ImportantReadMode.SENDER_MESSAGE,
                 bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_WITH_APP)
             )
@@ -456,7 +468,7 @@ class NotificationCoreTest {
             "Bạn đã nhận 10.000 đồng",
             NotificationFormatter.formatSpeech(
                 vibCredit,
-                AppPriority.NORMAL,
+                AppPriority.IMPORTANT,
                 ImportantReadMode.SENDER_MESSAGE,
                 bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_ONLY)
             )
@@ -469,7 +481,7 @@ class NotificationCoreTest {
             "VIB: Đã trừ 50.000 đồng",
             NotificationFormatter.formatSpeech(
                 vibDebit,
-                AppPriority.NORMAL,
+                AppPriority.IMPORTANT,
                 ImportantReadMode.SENDER_MESSAGE,
                 bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_WITH_APP)
             )
@@ -482,7 +494,7 @@ class NotificationCoreTest {
             "VIB: Bạn đã nhận 250.000 đồng",
             NotificationFormatter.formatSpeech(
                 vibGhiCo,
-                AppPriority.NORMAL,
+                AppPriority.IMPORTANT,
                 ImportantReadMode.SENDER_MESSAGE,
                 bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_WITH_APP)
             )
@@ -495,7 +507,7 @@ class NotificationCoreTest {
             "VIB: Biến động 150.000 đồng",
             NotificationFormatter.formatSpeech(
                 vibLabelled,
-                AppPriority.NORMAL,
+                AppPriority.IMPORTANT,
                 ImportantReadMode.SENDER_MESSAGE,
                 bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_WITH_APP)
             )
@@ -512,7 +524,7 @@ class NotificationCoreTest {
             skipPromos = true
         )
 
-        // Bank promo spam -> skipped!
+        // Bank promo spam at IMPORTANT -> skipped!
         val promo = NotificationPayload(
             packageName = "com.vnpay.vpbankonline",
             rawAppName = "VPBank NEO",
@@ -522,25 +534,31 @@ class NotificationCoreTest {
             category = null
         )
         assertNull(
-            NotificationFormatter.formatSpeech(promo, AppPriority.NORMAL, ImportantReadMode.SENDER_MESSAGE, bankConfig = bankCfg)
+            NotificationFormatter.formatSpeech(promo, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE, bankConfig = bankCfg)
         )
 
-        // Outgoing debit when onlyIncoming = true -> skipped!
+        // Outgoing debit at IMPORTANT when onlyIncoming = true -> skipped!
         val debit = promo.copy(
             title = "Biến động số dư",
             text = "TK 123456 -50,000 VND. SD: 2,000,000 VND"
         )
         assertNull(
-            NotificationFormatter.formatSpeech(debit, AppPriority.NORMAL, ImportantReadMode.SENDER_MESSAGE, bankConfig = bankCfg)
+            NotificationFormatter.formatSpeech(debit, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE, bankConfig = bankCfg)
         )
 
-        // Incoming credit -> spoken cleanly even when app priority is NORMAL!
+        // Incoming credit at IMPORTANT -> spoken cleanly!
         val credit = promo.copy(
             title = "Biến động số dư",
             text = "TK 123456 +10,000 VND. SD: 2,010,000 VND"
         )
         assertEquals(
             "Bạn đã nhận 10.000 đồng",
+            NotificationFormatter.formatSpeech(credit, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE, bankConfig = bankCfg)
+        )
+
+        // Bank app at NORMAL -> brief app name only!
+        assertEquals(
+            "Thông báo từ VPBank NEO",
             NotificationFormatter.formatSpeech(credit, AppPriority.NORMAL, ImportantReadMode.SENDER_MESSAGE, bankConfig = bankCfg)
         )
 

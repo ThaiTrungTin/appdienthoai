@@ -180,12 +180,14 @@ class NotificationReaderService : NotificationListenerService() {
         val isBankTx = com.thaitrungtin.docthongbao.core.BankNotificationParser.looksLikeBankTransaction(
             pkg, rawTitle, rawText
         )
-        val isBankLike = (settings.bankSectionEnabled && isBankTx) ||
-            perAppOverride == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_SMART ||
-            perAppOverride == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_AMOUNT_ONLY ||
-            perAppOverride == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_AMOUNT_WITH_APP
+        val isBankLike = priority == AppPriority.IMPORTANT && (
+            (settings.bankSectionEnabled && isBankTx) ||
+                perAppOverride == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_SMART ||
+                perAppOverride == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_AMOUNT_ONLY ||
+                perAppOverride == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_AMOUNT_WITH_APP
+            )
 
-        val effectivePriorityForLog = if (isBankLike) AppPriority.IMPORTANT else priority
+        val effectivePriorityForLog = priority
 
         val dedupKey = when {
             isBankLike -> "${rawTitle.orEmpty()}|${rawText.orEmpty()}"

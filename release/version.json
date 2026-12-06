@@ -1,6 +1,6 @@
 {
-  "versionCode": 12,
-  "versionName": "1.6.1",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.6.1.apk",
-  "notes": "- Vô hiệu hóa (làm mờ, khóa bấm & khóa đọc thử nhưng vẫn hiển thị) các mục không áp dụng khi chọn Tắt hoặc Thường trong cấu hình từng app\n- Làm mờ & vô hiệu hóa tùy chọn con trong Cài đặt chung khi tắt mục Ngân hàng hoặc tắt Giờ yên lặng"
+  "versionCode": 13,
+  "versionName": "1.7.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.7.0.apk",
+  "notes": "- Tách rạch ròi 3 mức Tắt / Thường / Q.Trọng cho mọi app (kể cả ngân hàng): Thường chỉ đọc 'Thông báo từ ...' và khóa mờ Kiểu đọc chi tiết; Q.Trọng mới mở full đọc người gửi / biến động số dư\n- Giữ cố định vị trí theo tên A-Z khi gạt nút trong tab Ứng dụng (không nhảy hàng, không biến mất đột ngột; chỉ cập nhật lại danh sách khi chuyển tab hoặc chuyển bộ lọc)"
 }

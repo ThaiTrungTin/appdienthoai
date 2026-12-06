@@ -470,11 +470,7 @@ class AppConfigActivity : AppCompatActivity() {
 
     private fun isAliasSectionEnabled(): Boolean = currentPriority != AppPriority.MUTED
 
-    private fun isReadModeSectionEnabled(): Boolean = when (currentPriority) {
-        AppPriority.MUTED -> false
-        AppPriority.NORMAL -> isBankApp && settings.bankSectionEnabled
-        AppPriority.IMPORTANT -> true
-    }
+    private fun isReadModeSectionEnabled(): Boolean = currentPriority == AppPriority.IMPORTANT
 
     private fun isConditionsSectionEnabled(): Boolean = currentPriority != AppPriority.MUTED
 

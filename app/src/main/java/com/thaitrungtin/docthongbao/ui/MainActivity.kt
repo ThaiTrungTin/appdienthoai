@@ -74,6 +74,8 @@ class MainActivity : AppCompatActivity() {
     private var searchQuery = ""
     private var showSystemApps = false
     private var allInstalledApps: List<InstalledAppInfo> = emptyList()
+    private var installedAppMap: Map<String, InstalledAppInfo> = emptyMap()
+    private var displayedPackageOrder: List<String> = emptyList()
     private var appsLoaded = false
 
     private lateinit var appAdapter: AppListAdapter
@@ -359,7 +361,8 @@ class MainActivity : AppCompatActivity() {
             iconExecutor = bgExecutor,
             onPriorityChanged = { item, newPriority ->
                 settings.setAppPriority(item.packageName, newPriority)
-                refreshFilteredApps()
+                // Keep exact current list items & positions in place until user switches view/filter.
+                refreshFilteredApps(rebuildFilter = false)
                 refreshStatusAndSummary()
             },
             onAliasClicked = { item ->
@@ -779,9 +782,10 @@ class MainActivity : AppCompatActivity() {
 
             runOnUiThread {
                 allInstalledApps = list
+                installedAppMap = list.associateBy { it.packageName }
                 appsLoaded = true
                 updateDefaultRuleToggle()
-                refreshFilteredApps()
+                refreshFilteredApps(rebuildFilter = true)
                 refreshStatusAndSummary()
             }
         }
@@ -806,58 +810,44 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun refreshFilteredApps() {
+    private fun refreshFilteredApps(rebuildFilter: Boolean = true) {
         if (!appsLoaded) {
             tvAppsState.visibility = View.VISIBLE
             tvAppsState.text = getString(R.string.apps_loading)
             return
         }
 
-        val query = searchQuery.lowercase(Locale.getDefault())
-        val rows = allInstalledApps.asSequence()
-            .filter { showSystemApps || !it.isSystem }
-            .map { info ->
-                val explicit = settings.getExplicitPriority(info.packageName)
-                val effective = explicit ?: settings.defaultUnlistedPriority
-                val alias = settings.getCustomAlias(info.packageName)
-                val spoken = NotificationFormatter.resolveSpokenAppName(info.rawName, alias)
-                val readOverride = settings.getAppReadModeOverride(info.packageName)
-                val condOverrides = settings.getAppConditionOverrides(info.packageName)
-                val isBank = BankNotificationParser.isKnownBankPackage(info.packageName)
-                AppRowItem(
-                    packageName = info.packageName,
-                    rawName = info.rawName,
-                    spokenName = spoken,
-                    customAlias = alias,
-                    effectivePriority = effective,
-                    readModeOverride = readOverride,
-                    conditionOverrides = condOverrides,
-                    isBankApp = isBank,
-                    bankSectionEnabled = settings.bankSectionEnabled,
-                    hasExplicitRule = explicit != null,
-                    isSystem = info.isSystem
-                )
+        val rows: List<AppRowItem> = if (!rebuildFilter && displayedPackageOrder.isNotEmpty()) {
+            displayedPackageOrder.mapNotNull { pkg ->
+                installedAppMap[pkg]?.let { buildAppRowItem(it) }
             }
-            .filter { row ->
-                when (appFilter) {
-                    AppFilter.ALL -> true
-                    AppFilter.BANK -> row.isBankApp
-                    AppFilter.IMPORTANT -> row.effectivePriority == AppPriority.IMPORTANT
-                    AppFilter.MUTED -> row.effectivePriority == AppPriority.MUTED
+        } else {
+            val query = searchQuery.lowercase(Locale.getDefault())
+            val rebuilt = allInstalledApps.asSequence()
+                .filter { showSystemApps || !it.isSystem }
+                .map { buildAppRowItem(it) }
+                .filter { row ->
+                    when (appFilter) {
+                        AppFilter.ALL -> true
+                        AppFilter.BANK -> row.isBankApp
+                        AppFilter.IMPORTANT -> row.effectivePriority == AppPriority.IMPORTANT
+                        AppFilter.MUTED -> row.effectivePriority == AppPriority.MUTED
+                    }
                 }
-            }
-            .filter { row ->
-                query.isEmpty() ||
-                    row.spokenName.lowercase(Locale.getDefault()).contains(query) ||
-                    row.rawName.lowercase(Locale.getDefault()).contains(query) ||
-                    row.packageName.lowercase(Locale.getDefault()).contains(query)
-            }
-            .sortedWith(
-                compareByDescending<AppRowItem> { it.effectivePriority == AppPriority.IMPORTANT }
-                    .thenByDescending { it.hasExplicitRule && it.effectivePriority == AppPriority.MUTED }
-                    .thenBy { it.spokenName.lowercase(Locale.getDefault()) }
-            )
-            .toList()
+                .filter { row ->
+                    query.isEmpty() ||
+                        row.spokenName.lowercase(Locale.getDefault()).contains(query) ||
+                        row.rawName.lowercase(Locale.getDefault()).contains(query) ||
+                        row.packageName.lowercase(Locale.getDefault()).contains(query)
+                }
+                .sortedWith(
+                    compareBy<AppRowItem> { it.spokenName.lowercase(Locale.getDefault()) }
+                        .thenBy { it.packageName }
+                )
+                .toList()
+            displayedPackageOrder = rebuilt.map { it.packageName }
+            rebuilt
+        }
 
         appAdapter.submitList(rows)
         if (rows.isEmpty()) {
@@ -866,6 +856,29 @@ class MainActivity : AppCompatActivity() {
         } else {
             tvAppsState.visibility = View.GONE
         }
+    }
+
+    private fun buildAppRowItem(info: InstalledAppInfo): AppRowItem {
+        val explicit = settings.getExplicitPriority(info.packageName)
+        val effective = explicit ?: settings.defaultUnlistedPriority
+        val alias = settings.getCustomAlias(info.packageName)
+        val spoken = NotificationFormatter.resolveSpokenAppName(info.rawName, alias)
+        val readOverride = settings.getAppReadModeOverride(info.packageName)
+        val condOverrides = settings.getAppConditionOverrides(info.packageName)
+        val isBank = BankNotificationParser.isKnownBankPackage(info.packageName)
+        return AppRowItem(
+            packageName = info.packageName,
+            rawName = info.rawName,
+            spokenName = spoken,
+            customAlias = alias,
+            effectivePriority = effective,
+            readModeOverride = readOverride,
+            conditionOverrides = condOverrides,
+            isBankApp = isBank,
+            bankSectionEnabled = settings.bankSectionEnabled,
+            hasExplicitRule = explicit != null,
+            isSystem = info.isSystem
+        )
     }
 
     private fun showCooldownDialog() {

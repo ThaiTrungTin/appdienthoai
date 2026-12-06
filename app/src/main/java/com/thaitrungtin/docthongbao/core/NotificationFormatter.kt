@@ -86,6 +86,13 @@ object NotificationFormatter {
         if (explicitlyMuted || priority == AppPriority.MUTED) return null
 
         val appName = resolveSpokenAppName(payload.rawAppName, payload.customAlias)
+
+        // Strict Option B rule: NORMAL always speaks brief "Thông báo từ <App>" for ALL apps (including banks).
+        if (priority == AppPriority.NORMAL) {
+            return "Thông báo từ $appName"
+        }
+
+        // IMPORTANT apps: detailed mode (dedicated Bank rules for bank/wallet apps, general rules for others)
         val cleanTitle = cleanTitle(payload.title, appName)
         val cleanBody = cleanBody(payload.text, cleanTitle)
 
@@ -96,7 +103,7 @@ object NotificationFormatter {
             payload.text
         )
 
-        // 1. Dedicated Bank & E-Wallet rule path (completely independent from Zalo / general apps)
+        // 1. Dedicated Bank & E-Wallet rule path (applies at IMPORTANT priority)
         if (bankConfig.enabled && isBankTx &&
             perAppReadOverride != ImportantReadMode.TITLE_ONLY &&
             perAppReadOverride != ImportantReadMode.SENDER_MESSAGE
@@ -126,12 +133,7 @@ object NotificationFormatter {
             return null
         }
 
-        // 2. General apps path (Zalo, Messenger, FPT, etc.)
-        if (priority == AppPriority.MUTED) return null
-        if (priority == AppPriority.NORMAL) {
-            return "Thông báo từ $appName"
-        }
-
+        // 2. General Important apps path (Zalo, Messenger, SMS, etc.)
         val effectiveMode = perAppReadOverride ?: importantReadMode
         return when (effectiveMode) {
             ImportantReadMode.SENDER_MESSAGE -> formatImportantSender(
