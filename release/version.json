@@ -1,6 +1,6 @@
 {
-  "versionCode": 27,
-  "versionName": "2.10.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.10.0.apk",
-  "notes": "- Thêm chế độ Nhường Đảo nhạc gốc của máy (HyperOS) mặc định bật: khi phát nhạc chỉ hiển thị duy nhất 1 Đảo nhạc gốc của máy (không còn tình trạng 2 đảo nhạc đè nhau), chạm 2 bên mở thẳng trình phát nhạc gốc HyperOS có nút chuyển loa MiPlay.\n- Vuốt ngang 1 lần qua lỗ camera khi đang phát nhạc để lật sang trang Widget (icon thông báo chưa đọc) hoặc Đơn hàng — viên thuốc tự giãn kích thước 140x31dp che kín hoàn toàn 2 mép của đảo nhạc gốc bên dưới.\n- Vuốt ngang thêm 1 lần nữa lập tức ẩn trả lại Đảo nhạc gốc HyperOS; khi tắt hẳn app nhạc, viên thuốc gọn của bạn tự hiện lại và thu nhỏ sát lỗ camera như cũ."
+  "versionCode": 28,
+  "versionName": "2.11.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.11.0.apk",
+  "notes": "- Gỡ bỏ hoàn toàn 2 thanh trượt căn chỉnh thủ công gây lệch tầng, thay bằng chức năng Đo viên thuốc theo máy ngay trong tab Widget.\n- Khi bấm Đo theo máy: hiện khung viền xanh trong suốt nhìn xuyên qua trực tiếp xuống viên thuốc nhạc gốc HyperOS bên dưới, kèm nút Tự đo máy (tự đọc cửa sổ hệ thống / tọa độ lỗ camera phần cứng DisplayCutout) và các nút tinh chỉnh Lên-Xuống (Y) · Rộng-Hẹp (W) · Dày-Mỏng (H) đến từng 1 dp.\n- Sau khi Lưu chuẩn, khi lật sang Widget/Đơn hàng lúc đang phát nhạc, viên thuốc đen sẽ khớp khít 1:1 với viên thuốc nhạc gốc của máy (hết sạch tình trạng 2 viên chồng lệch nhau như trước)."
 }

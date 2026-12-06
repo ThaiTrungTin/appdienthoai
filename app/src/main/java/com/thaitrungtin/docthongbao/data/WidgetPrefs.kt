@@ -109,13 +109,30 @@ class WidgetPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_ISLAND_ALWAYS_IDLE, true)
         set(value) = prefs.edit().putBoolean(KEY_ISLAND_ALWAYS_IDLE, value).apply()
 
-    var islandYOffsetDp: Int
-        get() = prefs.getInt(KEY_ISLAND_Y_DP, 6).coerceIn(0, 44)
-        set(value) = prefs.edit().putInt(KEY_ISLAND_Y_DP, value.coerceIn(0, 44)).apply()
+    var islandHasMeasured: Boolean
+        get() = prefs.getBoolean(KEY_ISLAND_HAS_MEASURED, false)
+        set(value) = prefs.edit().putBoolean(KEY_ISLAND_HAS_MEASURED, value).apply()
 
-    var islandWidthOffsetDp: Int
-        get() = prefs.getInt(KEY_ISLAND_W_DP, 0).coerceIn(-48, 40)
-        set(value) = prefs.edit().putInt(KEY_ISLAND_W_DP, value.coerceIn(-48, 40)).apply()
+    var islandMeasuredYDp: Int
+        get() = prefs.getInt(KEY_ISLAND_MEASURED_Y_DP, 8).coerceIn(0, 48)
+        set(value) = prefs.edit().putInt(KEY_ISLAND_MEASURED_Y_DP, value.coerceIn(0, 48)).apply()
+
+    var islandMeasuredWDp: Int
+        get() = prefs.getInt(KEY_ISLAND_MEASURED_W_DP, 118).coerceIn(64, 220)
+        set(value) = prefs.edit().putInt(KEY_ISLAND_MEASURED_W_DP, value.coerceIn(64, 220)).apply()
+
+    var islandMeasuredHDp: Int
+        get() = prefs.getInt(KEY_ISLAND_MEASURED_H_DP, 33).coerceIn(20, 50)
+        set(value) = prefs.edit().putInt(KEY_ISLAND_MEASURED_H_DP, value.coerceIn(20, 50)).apply()
+
+    fun saveMeasuredIsland(yDp: Int, wDp: Int, hDp: Int) {
+        prefs.edit()
+            .putBoolean(KEY_ISLAND_HAS_MEASURED, true)
+            .putInt(KEY_ISLAND_MEASURED_Y_DP, yDp.coerceIn(0, 48))
+            .putInt(KEY_ISLAND_MEASURED_W_DP, wDp.coerceIn(64, 220))
+            .putInt(KEY_ISLAND_MEASURED_H_DP, hDp.coerceIn(20, 50))
+            .apply()
+    }
 
     fun saveWeather(snapshot: WeatherSnapshot) {
         val encodedDays = snapshot.days.take(4).joinToString(";") { d ->
@@ -258,8 +275,10 @@ class WidgetPrefs(context: Context) {
         private const val KEY_ISLAND_SHOW_MUSIC = "island_show_music"
         private const val KEY_ISLAND_YIELD_NATIVE_MUSIC = "island_yield_native_music"
         private const val KEY_ISLAND_ALWAYS_IDLE = "island_always_idle"
-        private const val KEY_ISLAND_Y_DP = "island_y_dp"
-        private const val KEY_ISLAND_W_DP = "island_w_dp"
+        private const val KEY_ISLAND_HAS_MEASURED = "island_has_measured"
+        private const val KEY_ISLAND_MEASURED_Y_DP = "island_measured_y_dp"
+        private const val KEY_ISLAND_MEASURED_W_DP = "island_measured_w_dp"
+        private const val KEY_ISLAND_MEASURED_H_DP = "island_measured_h_dp"
 
         private const val DEFAULT_LAT = 10.8231
         private const val DEFAULT_LON = 106.6297

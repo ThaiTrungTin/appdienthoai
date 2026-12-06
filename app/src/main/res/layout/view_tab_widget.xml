@@ -554,7 +554,7 @@
                     android:layout_height="1dp"
                     android:background="@color/border_line" />
 
-                <!-- Live Camera Cutout Calibration Sliders + Demo Button -->
+                <!-- Device-Matched Calibration Row + Demo Button (replaces manual sliders) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -564,63 +564,48 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
                             android:layout_weight="1"
-                            android:text="Căn vị trí cao / thấp (Y)"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Kích thước viên thuốc theo máy"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13.5sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvIslandMeasureStatus"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Chưa đo (đang tự căn theo lỗ camera)"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
 
                         <TextView
-                            android:id="@+id/tvIslandYVal"
+                            android:id="@+id/btnCalibrateIsland"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="6 dp"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="12.5sp" />
-                    </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/sbIslandY"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:max="44" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Độ rộng viên thuốc (W)"
-                            android:textColor="@color/text_primary"
+                            android:background="@drawable/bg_button_primary"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:paddingHorizontal="14dp"
+                            android:paddingVertical="8dp"
+                            android:text="Đo theo máy"
+                            android:textColor="@color/accent_on"
                             android:textSize="13sp"
                             android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvIslandWVal"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Mặc định"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="12.5sp" />
                     </LinearLayout>
-
-                    <SeekBar
-                        android:id="@+id/sbIslandW"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:max="88" />
 
                     <TextView
                         android:id="@+id/btnTestIslandDelivery"

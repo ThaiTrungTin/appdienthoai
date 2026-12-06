@@ -1,6 +1,7 @@
 package com.thaitrungtin.docthongbao.core
 
-data class IslandPillDimensions(
+data class IslandPillGeometry(
+    val yDp: Int,
     val widthDp: Int,
     val heightDp: Int
 )
@@ -10,7 +11,7 @@ data class IslandPillDimensions(
  *  - Horizontal swipe cycle across [page_0 .. page_N-1, HIDDEN]
  *  - Automatic yielding to HyperOS's native Music Island when music starts,
  *    and automatic restoration of our compact pill once music closes
- *  - Seamless auto-cover width/height when flipped visible over an active native Music Island
+ *  - Pixel-accurate geometry derived directly from the user's measured native island (Y, W, H)
  */
 class IslandCycleState {
 
@@ -37,13 +38,11 @@ class IslandCycleState {
         }
 
         if (isMusicActive && !wasMusicActive) {
-            // Music just started -> HyperOS native Music Island appears; yield automatically unless a delivery is active!
             if (!hasActiveDelivery) {
                 isHidden = true
                 autoYieldedForMusic = true
             }
         } else if (!isMusicActive && wasMusicActive) {
-            // Music stopped/killed -> HyperOS native Music Island vanished; restore our compact pill if we auto-yielded!
             if (autoYieldedForMusic) {
                 isHidden = false
                 autoYieldedForMusic = false
@@ -92,7 +91,6 @@ class IslandCycleState {
         val nextRaw = curIdx + delta
         if (nextRaw >= pageIds.size || nextRaw < 0) {
             isHidden = true
-            // If user swipes back to hidden while native Music Island is active, restore our pill automatically once music closes.
             autoYieldedForMusic = isMusicActive && yieldNativeMusic
             return false
         }
@@ -103,29 +101,51 @@ class IslandCycleState {
 
     companion object {
         const val HIDDEN_HITBOX_WIDTH_DP = 44
-        const val NORMAL_PILL_HEIGHT_DP = 27
-        const val COVER_NATIVE_MUSIC_MIN_WIDTH_DP = 140
-        const val COVER_NATIVE_MUSIC_HEIGHT_DP = 31
 
-        fun computePillDimensions(
+        /**
+         * Computes exact (Y, Width, Height) in dp from the device's measured native island footprint:
+         * - Hidden: invisible 44dp camera hitbox at exact measured Y & H.
+         * - Music active (covering native HyperOS Music Island): EXACT measured (Y, W, H) — zero double pill!
+         * - No music active: sleek content-fitted width vertically centered on the exact camera center!
+         */
+        fun computePillGeometry(
             isHidden: Boolean,
-            baseWidthDp: Int,
-            userWidthOffsetDp: Int,
+            contentWidthDp: Int,
+            measuredYDp: Int,
+            measuredWDp: Int,
+            measuredHDp: Int,
             isMusicActive: Boolean
-        ): IslandPillDimensions {
+        ): IslandPillGeometry {
+            val safeY = measuredYDp.coerceIn(0, 48)
+            val safeW = measuredWDp.coerceIn(64, 220)
+            val safeH = measuredHDp.coerceIn(20, 50)
+
             if (isHidden) {
-                return IslandPillDimensions(HIDDEN_HITBOX_WIDTH_DP, NORMAL_PILL_HEIGHT_DP)
-            }
-            val normalW = (baseWidthDp + userWidthOffsetDp).coerceIn(46, 180)
-            return if (isMusicActive) {
-                // Automatically expand just enough to cover both ends & height of HyperOS's native Music Island cleanly
-                IslandPillDimensions(
-                    widthDp = maxOf(normalW, COVER_NATIVE_MUSIC_MIN_WIDTH_DP),
-                    heightDp = COVER_NATIVE_MUSIC_HEIGHT_DP
+                return IslandPillGeometry(
+                    yDp = safeY,
+                    widthDp = HIDDEN_HITBOX_WIDTH_DP,
+                    heightDp = safeH
                 )
-            } else {
-                IslandPillDimensions(widthDp = normalW, heightDp = NORMAL_PILL_HEIGHT_DP)
             }
+
+            if (isMusicActive) {
+                // Match the measured native Music Island footprint 1:1 so edges align with zero stacking!
+                return IslandPillGeometry(
+                    yDp = safeY,
+                    widthDp = maxOf(safeW, contentWidthDp.coerceAtMost(safeW + 14)),
+                    heightDp = safeH
+                )
+            }
+
+            // No music active: stay vertically centered on the exact same camera axis, sleek compact width!
+            val compactH = safeH.coerceAtMost(30)
+            val centeredY = (safeY + (safeH - compactH) / 2).coerceAtLeast(0)
+            val compactW = contentWidthDp.coerceIn(50, maxOf(safeW, 114))
+            return IslandPillGeometry(
+                yDp = centeredY,
+                widthDp = compactW,
+                heightDp = compactH
+            )
         }
     }
 }

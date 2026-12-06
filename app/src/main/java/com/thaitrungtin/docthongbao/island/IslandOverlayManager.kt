@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
@@ -25,6 +26,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -35,6 +37,7 @@ import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.DeliveryTrackerStore
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.IslandCycleState
+import com.thaitrungtin.docthongbao.core.IslandPillGeometry
 import com.thaitrungtin.docthongbao.core.MediaPlaybackSnapshot
 import com.thaitrungtin.docthongbao.core.MediaSessionBridge
 import com.thaitrungtin.docthongbao.core.MediaTimeFormatter
@@ -51,12 +54,18 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private sealed class IslandPage(val id: String, val tabLabel: String) {
     data class Delivery(val order: TrackedOrder) : IslandPage("del:${order.key}", order.appName)
     data class Music(val snapshot: MediaPlaybackSnapshot) : IslandPage("music", "Nhạc")
     data object Widget : IslandPage("widget", "Widget")
 }
+
+private data class AutoMeasureResult(
+    val geometry: IslandPillGeometry,
+    val fromSystemWindow: Boolean
+)
 
 /**
  * Central Dynamic Island ("Đảo thông minh") overlay controller.
@@ -66,11 +75,11 @@ private sealed class IslandPage(val id: String, val tabLabel: String) {
  *     the punch-hole camera inside the status bar on Android 14/15 HyperOS).
  *  2. Fallback: Service/App host with SYSTEM_ALERT_WINDOW -> TYPE_APPLICATION_OVERLAY.
  *
- * Compact pill features:
- *  - Dynamically compact width per page + wide user calibration slider down to ~50dp.
- *  - Widget pill displays authentic app icons of active unread notifications sitting in the shade.
- *  - Swipe cycle includes an extra Stealth Hidden slot (e.g., 3 pages -> 4th swipe hides pill invisibly
- *    into the camera punch-hole; swiping across the camera again immediately brings it back!).
+ * Features:
+ *  - Interactive transparent-frame Calibrator ("Đo viên thuốc theo máy") + SystemUI/DisplayCutout auto-measure
+ *    so our capsule aligns 1:1 with the phone's native HyperOS Music Island with zero double stacking.
+ *  - Native HyperOS Music Island auto-yield: 1 swipe across camera flips Native Music <-> Widget/Delivery.
+ *  - Widget pill displays authentic app icons of active unread notifications in the shade.
  */
 @SuppressLint("StaticFieldLeak")
 object IslandOverlayManager {
@@ -88,6 +97,14 @@ object IslandOverlayManager {
     private var pillView: View? = null
     private var pillLayoutParams: WindowManager.LayoutParams? = null
     private var expandedView: View? = null
+
+    // Live Calibration Overlay Views
+    private var isCalibrating = false
+    private var calibFrameView: View? = null
+    private var calibFrameParams: WindowManager.LayoutParams? = null
+    private var calibControlView: View? = null
+
+    private var cachedCutoutGeometry: IslandPillGeometry? = null
 
     private var isExpanded = false
     private var isScreenInteractive = true
@@ -109,16 +126,16 @@ object IslandOverlayManager {
             if (newlyArrived != null) {
                 cycleState.onNewDeliveryArrived("del:${newlyArrived.key}")
             }
-            syncOverlayState()
+            if (!isCalibrating) syncOverlayState()
         }
     }
 
     private val mediaListener: () -> Unit = {
-        mainHandler.post { syncOverlayState() }
+        mainHandler.post { if (!isCalibrating) syncOverlayState() }
     }
 
     private val unreadNotifListener: () -> Unit = {
-        mainHandler.post { syncOverlayState() }
+        mainHandler.post { if (!isCalibrating) syncOverlayState() }
     }
 
     private val expandedTicker: Runnable = object : Runnable {
@@ -144,7 +161,7 @@ object IslandOverlayManager {
             isScreenInteractive = isDeviceInteractive(service)
             ensureListenersRegistered()
             MediaSessionBridge.startObserving(service)
-            if (!activeHostIsAccessibility && (pillView != null || expandedView != null)) {
+            if (!activeHostIsAccessibility && (pillView != null || expandedView != null || isCalibrating)) {
                 detachAllViewsLocked()
             }
             syncOverlayState()
@@ -189,8 +206,9 @@ object IslandOverlayManager {
             val nowLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
             if (nowLandscape != isLandscape) {
                 isLandscape = nowLandscape
-                if (isLandscape && isExpanded) {
-                    collapseLocked()
+                if (isLandscape) {
+                    if (isCalibrating) stopCalibrationLocked()
+                    if (isExpanded) collapseLocked()
                 }
                 syncOverlayState()
             }
@@ -200,8 +218,9 @@ object IslandOverlayManager {
     fun setScreenInteractive(interactive: Boolean) {
         mainHandler.post {
             isScreenInteractive = interactive
-            if (!interactive && isExpanded) {
-                collapseLocked()
+            if (!interactive) {
+                if (isCalibrating) stopCalibrationLocked()
+                if (isExpanded) collapseLocked()
             }
             syncOverlayState()
         }
@@ -212,6 +231,7 @@ object IslandOverlayManager {
             if (fallbackHost == null) {
                 fallbackHost = context.applicationContext
             }
+            if (isCalibrating) return@post
             if (revealPillForPreview) {
                 cycleState.forceVisible()
             } else {
@@ -219,7 +239,6 @@ object IslandOverlayManager {
                 val musicActive = MediaSessionBridge.readSnapshot(context) != null
                 val hasDelivery = prefs.islandShowDelivery && DeliveryTrackerStore.snapshot().isNotEmpty()
                 if (prefs.islandYieldNativeMusic && musicActive && !hasDelivery) {
-                    // User just enabled "Nhường Đảo nhạc gốc" while music is playing -> yield immediately!
                     cycleState.syncMusicTransition(
                         isMusicActive = false,
                         yieldNativeMusic = true,
@@ -239,7 +258,7 @@ object IslandOverlayManager {
 
     fun refreshContent() {
         mainHandler.post {
-            if (pillView != null || expandedView != null) {
+            if (!isCalibrating && (pillView != null || expandedView != null)) {
                 syncOverlayState()
             }
         }
@@ -249,10 +268,314 @@ object IslandOverlayManager {
         DeliveryTrackerStore.postDemoOrder()
         mainHandler.post {
             if (fallbackHost == null) fallbackHost = context.applicationContext
+            if (isCalibrating) stopCalibrationLocked()
             cycleState.forceVisible()
             ensureListenersRegistered()
             syncOverlayState()
         }
+    }
+
+    /**
+     * Launches the interactive transparent-outline "Đo viên thuốc theo máy" overlay right on top
+     * of the status bar so the user can align the glowing cyan frame pixel-for-pixel over their
+     * phone's native HyperOS Music Island (with auto-measure support from SystemUI / DisplayCutout).
+     */
+    fun startCalibrationMode(context: Context, onSaved: (() -> Unit)? = null) {
+        mainHandler.post {
+            if (fallbackHost == null) fallbackHost = context.applicationContext
+            val hostPair = resolveHost()
+            if (hostPair == null) {
+                Toast.makeText(
+                    context,
+                    "Hãy bật quyền Trợ năng (hoặc Hiển thị trên app khác) trước khi đo viên thuốc",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@post
+            }
+            val (hostCtx, isAcc) = hostPair
+            if (isCalibrating) stopCalibrationLocked()
+            if (isExpanded) {
+                isExpanded = false
+                mainHandler.removeCallbacks(expandedTicker)
+                removeExpandedLocked()
+            }
+            removePillLocked()
+            isCalibrating = true
+            attachCalibratorLocked(hostCtx, isAcc, onSaved)
+        }
+    }
+
+    private fun attachCalibratorLocked(hostCtx: Context, isAcc: Boolean, onSaved: (() -> Unit)?) {
+        val wm = hostCtx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val prefs = WidgetPrefs(hostCtx)
+
+        val autoDetected = autoMeasureNativeOrCutout(hostCtx)
+        var curY: Int
+        var curW: Int
+        var curH: Int
+        if (prefs.islandHasMeasured) {
+            curY = prefs.islandMeasuredYDp
+            curW = prefs.islandMeasuredWDp
+            curH = prefs.islandMeasuredHDp
+        } else {
+            curY = autoDetected.geometry.yDp
+            curW = autoDetected.geometry.widthDp
+            curH = autoDetected.geometry.heightDp
+        }
+
+        val windowType = if (isAcc) {
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        }
+
+        // 1. Transparent glowing cyan outline capsule placed directly over the status bar / native Music Island
+        val frameView = View(hostCtx).apply {
+            setBackgroundResource(R.drawable.bg_island_calibrate_frame)
+        }
+        val frameLp = WindowManager.LayoutParams(
+            dp(hostCtx, curW),
+            dp(hostCtx, curH),
+            windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = dp(hostCtx, curY)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+
+        // 2. Compact floating calibrator controls card positioned cleanly below the status bar
+        val themedCtx = ContextThemeWrapper(hostCtx, R.style.Theme_DocThongBao)
+        val controlView = LayoutInflater.from(themedCtx).inflate(R.layout.view_island_calibrator, null)
+        val cardWidthPx = (hostCtx.resources.displayMetrics.widthPixels - dp(hostCtx, 28)).coerceAtLeast(dp(hostCtx, 260))
+        val controlLp = WindowManager.LayoutParams(
+            cardWidthPx,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = resolveStatusBarHeightPx(hostCtx) + dp(hostCtx, 28)
+        }
+
+        val tvHint = controlView.findViewById<TextView>(R.id.tvCalibHint)
+        val tvY = controlView.findViewById<TextView>(R.id.tvCalibY)
+        val sbY = controlView.findViewById<SeekBar>(R.id.sbCalibY)
+        val tvW = controlView.findViewById<TextView>(R.id.tvCalibW)
+        val sbW = controlView.findViewById<SeekBar>(R.id.sbCalibW)
+        val tvH = controlView.findViewById<TextView>(R.id.tvCalibH)
+        val sbH = controlView.findViewById<SeekBar>(R.id.sbCalibH)
+
+        val cyanTint = ColorStateList.valueOf(Color.parseColor("#38BDF8"))
+        listOf(sbY, sbW, sbH).forEach { sb ->
+            sb.progressTintList = cyanTint
+            sb.thumbTintList = cyanTint
+        }
+
+        if (autoDetected.fromSystemWindow && !prefs.islandHasMeasured) {
+            tvHint.text = "Đã tự nhận diện được viên thuốc gốc của máy! Kiểm tra khung viền xanh rồi bấm Lưu."
+        }
+
+        fun applyFramePreview() {
+            curY = curY.coerceIn(0, 48)
+            curW = curW.coerceIn(64, 220)
+            curH = curH.coerceIn(20, 50)
+            tvY.text = "$curY dp"
+            tvW.text = "$curW dp"
+            tvH.text = "$curH dp"
+            if (sbY.progress != curY) sbY.progress = curY
+            if (sbW.progress != curW - 64) sbW.progress = curW - 64
+            if (sbH.progress != curH - 20) sbH.progress = curH - 20
+
+            frameLp.y = dp(hostCtx, curY)
+            frameLp.width = dp(hostCtx, curW)
+            frameLp.height = dp(hostCtx, curH)
+            runCatching { wm.updateViewLayout(frameView, frameLp) }
+        }
+
+        sbY.setOnSeekBarChangeListener(simpleSeekListener { p ->
+            curY = p
+            applyFramePreview()
+        })
+        sbW.setOnSeekBarChangeListener(simpleSeekListener { p ->
+            curW = 64 + p
+            applyFramePreview()
+        })
+        sbH.setOnSeekBarChangeListener(simpleSeekListener { p ->
+            curH = 20 + p
+            applyFramePreview()
+        })
+
+        controlView.findViewById<View>(R.id.btnCalibYMinus).setOnClickListener { curY -= 1; applyFramePreview() }
+        controlView.findViewById<View>(R.id.btnCalibYPlus).setOnClickListener { curY += 1; applyFramePreview() }
+        controlView.findViewById<View>(R.id.btnCalibWMinus).setOnClickListener { curW -= 2; applyFramePreview() }
+        controlView.findViewById<View>(R.id.btnCalibWPlus).setOnClickListener { curW += 2; applyFramePreview() }
+        controlView.findViewById<View>(R.id.btnCalibHMinus).setOnClickListener { curH -= 1; applyFramePreview() }
+        controlView.findViewById<View>(R.id.btnCalibHPlus).setOnClickListener { curH += 1; applyFramePreview() }
+
+        controlView.findViewById<View>(R.id.btnCalibAuto).setOnClickListener {
+            val fresh = autoMeasureNativeOrCutout(hostCtx)
+            curY = fresh.geometry.yDp
+            curW = fresh.geometry.widthDp
+            curH = fresh.geometry.heightDp
+            applyFramePreview()
+            val msg = if (fresh.fromSystemWindow) {
+                "Đã tự bắt đúng khung viên thuốc gốc của máy!"
+            } else {
+                "Đã tự căn theo lỗ camera máy — bạn nhích nhẹ ± để ôm khít viên thuốc nhạc nhé"
+            }
+            Toast.makeText(hostCtx, msg, Toast.LENGTH_SHORT).show()
+        }
+
+        controlView.findViewById<View>(R.id.btnCalibCancel).setOnClickListener {
+            stopCalibrationLocked()
+            syncOverlayState()
+        }
+
+        controlView.findViewById<View>(R.id.btnCalibSave).setOnClickListener {
+            prefs.saveMeasuredIsland(curY, curW, curH)
+            stopCalibrationLocked()
+            // If music is playing and yield is enabled, yield cleanly right after saving so user sees zero overlap!
+            val musicActive = MediaSessionBridge.readSnapshot(hostCtx) != null
+            val hasDelivery = prefs.islandShowDelivery && DeliveryTrackerStore.snapshot().isNotEmpty()
+            if (prefs.islandYieldNativeMusic && musicActive && !hasDelivery) {
+                cycleState.syncMusicTransition(false, true, false)
+                cycleState.syncMusicTransition(true, true, false)
+            } else {
+                cycleState.forceVisible()
+            }
+            syncOverlayState()
+            Toast.makeText(
+                hostCtx,
+                "Đã lưu kích thước chuẩn theo máy (${curW}×${curH} dp · Y ${curY} dp)",
+                Toast.LENGTH_SHORT
+            ).show()
+            onSaved?.invoke()
+        }
+
+        val addedFrame = runCatching {
+            wm.addView(frameView, frameLp)
+            true
+        }.getOrDefault(false)
+        val addedControl = if (addedFrame) {
+            runCatching {
+                wm.addView(controlView, controlLp)
+                true
+            }.getOrDefault(false)
+        } else {
+            false
+        }
+
+        if (addedFrame && addedControl) {
+            activeWindowManager = wm
+            activeHostIsAccessibility = isAcc
+            calibFrameView = frameView
+            calibFrameParams = frameLp
+            calibControlView = controlView
+            applyFramePreview()
+        } else {
+            if (addedFrame) runCatching { wm.removeViewImmediate(frameView) }
+            isCalibrating = false
+            syncOverlayState()
+        }
+    }
+
+    private fun stopCalibrationLocked() {
+        isCalibrating = false
+        calibControlView?.let { v -> runCatching { activeWindowManager?.removeViewImmediate(v) } }
+        calibFrameView?.let { v -> runCatching { activeWindowManager?.removeViewImmediate(v) } }
+        calibControlView = null
+        calibFrameView = null
+        calibFrameParams = null
+    }
+
+    /**
+     * Attempts to auto-measure the phone's native Dynamic/HyperIsland bounds:
+     *  1) Scans top-center SystemUI windows via AccessibilityService.windows (no screen text read).
+     *  2) Falls back to the hardware DisplayCutout punch-hole camera rect so vertical alignment
+     *     is ALWAYS centered on the real selfie camera instead of sticking to Y=0!
+     */
+    private fun autoMeasureNativeOrCutout(context: Context): AutoMeasureResult {
+        val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
+        val screenWidthPx = context.resources.displayMetrics.widthPixels
+        val statusBarH = resolveStatusBarHeightPx(context)
+
+        // 1. Check if ROM exposes the native HyperIsland pill as a narrow top-center system window
+        val acc = accessibilityHost
+        if (acc != null) {
+            val rect = Rect()
+            val windows = runCatching { acc.windows }.getOrNull().orEmpty()
+            for (w in windows) {
+                if (w.type != AccessibilityWindowInfo.TYPE_SYSTEM) continue
+                w.getBoundsInScreen(rect)
+                val wPx = rect.width()
+                val hPx = rect.height()
+                val centerOffsetPx = abs((rect.left + rect.right) / 2 - screenWidthPx / 2)
+                val looksLikeNativeIsland =
+                    rect.top in 0..(statusBarH + dp(context, 12)) &&
+                        wPx in (screenWidthPx * 0.18f).toInt()..(screenWidthPx * 0.65f).toInt() &&
+                        hPx in dp(context, 20)..dp(context, 54) &&
+                        centerOffsetPx <= dp(context, 20)
+                if (looksLikeNativeIsland) {
+                    return AutoMeasureResult(
+                        geometry = IslandPillGeometry(
+                            yDp = (rect.top / density).roundToInt().coerceIn(0, 48),
+                            widthDp = (wPx / density).roundToInt().coerceIn(64, 220),
+                            heightDp = (hPx / density).roundToInt().coerceIn(20, 50)
+                        ),
+                        fromSystemWindow = true
+                    )
+                }
+            }
+        }
+
+        // 2. Hardware DisplayCutout camera punch-hole fallback (Android 11+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            val cutoutRect = runCatching {
+                wm?.currentWindowMetrics?.windowInsets?.displayCutout?.boundingRects?.firstOrNull()
+            }.getOrNull()
+            if (cutoutRect != null && cutoutRect.height() > 0) {
+                val cutoutCenterY = (cutoutRect.top + cutoutRect.bottom) / 2f
+                val targetHDp = ((cutoutRect.height() / density) + 8f).roundToInt().coerceIn(28, 38)
+                val targetYDp = ((cutoutCenterY / density) - targetHDp / 2f).roundToInt().coerceIn(4, 24)
+                return AutoMeasureResult(
+                    geometry = IslandPillGeometry(yDp = targetYDp, widthDp = 114, heightDp = targetHDp),
+                    fromSystemWindow = false
+                )
+            }
+        }
+
+        return AutoMeasureResult(
+            geometry = IslandPillGeometry(yDp = 9, widthDp = 114, heightDp = 34),
+            fromSystemWindow = false
+        )
+    }
+
+    private fun resolveDeviceBaselineGeometry(context: Context, prefs: WidgetPrefs): IslandPillGeometry {
+        if (prefs.islandHasMeasured) {
+            return IslandPillGeometry(
+                yDp = prefs.islandMeasuredYDp,
+                widthDp = prefs.islandMeasuredWDp,
+                heightDp = prefs.islandMeasuredHDp
+            )
+        }
+        val cached = cachedCutoutGeometry
+        if (cached != null) return cached
+        val computed = autoMeasureNativeOrCutout(context).geometry
+        cachedCutoutGeometry = computed
+        return computed
     }
 
     private fun ensureListenersRegistered() {
@@ -273,6 +596,7 @@ object IslandOverlayManager {
     }
 
     private fun syncOverlayState() {
+        if (isCalibrating) return
         val hostPair = resolveHost()
         if (hostPair == null) {
             detachAllViewsLocked()
@@ -332,7 +656,6 @@ object IslandOverlayManager {
                 pages.add(IslandPage.Delivery(o))
             }
         }
-        // Only show our own Music page if user opted OUT of yielding to HyperOS's native Music Island
         if (!prefs.islandYieldNativeMusic && mediaSnap != null) {
             pages.add(IslandPage.Music(mediaSnap))
         }
@@ -345,10 +668,6 @@ object IslandOverlayManager {
             ?: currentPages.firstOrNull()
             ?: IslandPage.Widget
 
-    /**
-     * Cycles compact pill across [Page 0 .. Page N-1, HIDDEN] -> wrapping smoothly back to visible!
-     * When yielding to HyperOS native Music Island: 1 swipe flips Native Music <-> Widget/Delivery.
-     */
     private fun cyclePillPage(delta: Int) {
         val hostCtx = resolveHost()?.first ?: return
         val prefs = WidgetPrefs(hostCtx)
@@ -418,7 +737,7 @@ object IslandOverlayManager {
     }
 
     // =========================================================================
-    // Compact Pill Window (Dynamic Width + Unread App Icons + Swipe-to-Hide)
+    // Compact Pill Window (Exact Measured Geometry + Unread App Icons + Swipe-to-Hide)
     // =========================================================================
 
     @SuppressLint("ClickableViewAccessibility")
@@ -427,6 +746,7 @@ object IslandOverlayManager {
         val themedCtx = ContextThemeWrapper(hostCtx, R.style.Theme_DocThongBao)
         val view = LayoutInflater.from(themedCtx).inflate(R.layout.view_island_pill, null)
         val prefs = WidgetPrefs(hostCtx)
+        val baseline = resolveDeviceBaselineGeometry(hostCtx, prefs)
 
         val windowType = if (isAcc) {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
@@ -435,8 +755,8 @@ object IslandOverlayManager {
         }
 
         val lp = WindowManager.LayoutParams(
-            dp(hostCtx, 88),
-            dp(hostCtx, 27),
+            dp(hostCtx, baseline.widthDp),
+            dp(hostCtx, baseline.heightDp),
             windowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -445,7 +765,7 @@ object IslandOverlayManager {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(hostCtx, prefs.islandYOffsetDp)
+            y = dp(hostCtx, baseline.yDp)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -487,7 +807,6 @@ object IslandOverlayManager {
                         val dx = ev.rawX - downX
                         val dy = ev.rawY - downY
                         if (abs(dx) <= tapSlop && abs(dy) <= tapSlop) {
-                            // Tap expands when visible; when hidden/yielding, require swipe so touches pass cleanly.
                             if (!cycleState.isHidden) {
                                 expandLocked()
                             }
@@ -517,18 +836,13 @@ object IslandOverlayManager {
         }
     }
 
-    private fun updatePillLayoutParams(
-        hostCtx: Context,
-        targetWidthDp: Int,
-        targetHeightDp: Int,
-        yOffsetDp: Int
-    ) {
+    private fun updatePillLayoutParams(hostCtx: Context, geom: IslandPillGeometry) {
         val wm = activeWindowManager ?: return
         val view = pillView ?: return
         val lp = pillLayoutParams ?: return
-        val targetW = dp(hostCtx, targetWidthDp)
-        val targetH = dp(hostCtx, targetHeightDp)
-        val targetY = dp(hostCtx, yOffsetDp)
+        val targetW = dp(hostCtx, geom.widthDp)
+        val targetH = dp(hostCtx, geom.heightDp)
+        val targetY = dp(hostCtx, geom.yDp)
         if (lp.width != targetW || lp.height != targetH || lp.y != targetY) {
             lp.width = targetW
             lp.height = targetH
@@ -539,6 +853,7 @@ object IslandOverlayManager {
 
     private fun renderPillContent(context: Context, prefs: WidgetPrefs, isMusicActive: Boolean) {
         val view = pillView ?: return
+        val baseline = resolveDeviceBaselineGeometry(context, prefs)
         val leftGroup = view.findViewById<View>(R.id.islandPillLeft)
         val rightGroup = view.findViewById<View>(R.id.islandPillRight)
         val spacer = view.findViewById<View>(R.id.islandCameraSpacer)
@@ -554,31 +869,28 @@ object IslandOverlayManager {
         val ivNotifR1 = view.findViewById<ImageView>(R.id.islandNotifR1)
         val tvNotifMore = view.findViewById<TextView>(R.id.islandNotifMore)
 
-        // Stealth Hidden / Native Music Yield State: invisible 44dp touch strip strictly over the camera lens!
-        // Tapping the left/right wings of HyperOS's native Music Island goes straight to HyperOS;
-        // swiping across the camera lens flips immediately to our Widget/Delivery pill!
         if (cycleState.isHidden) {
-            val dims = IslandCycleState.computePillDimensions(
+            val geom = IslandCycleState.computePillGeometry(
                 isHidden = true,
-                baseWidthDp = 44,
-                userWidthOffsetDp = prefs.islandWidthOffsetDp,
+                contentWidthDp = 44,
+                measuredYDp = baseline.yDp,
+                measuredWDp = baseline.widthDp,
+                measuredHDp = baseline.heightDp,
                 isMusicActive = isMusicActive
             )
             view.background = null
             leftGroup.visibility = View.GONE
             rightGroup.visibility = View.GONE
             spacer.visibility = View.GONE
-            updatePillLayoutParams(context, dims.widthDp, dims.heightDp, prefs.islandYOffsetDp)
+            updatePillLayoutParams(context, geom)
             return
         }
 
-        // Visible Pill State
         view.setBackgroundResource(R.drawable.bg_island_pill)
         leftGroup.visibility = View.VISIBLE
         rightGroup.visibility = View.VISIBLE
         spacer.visibility = View.VISIBLE
 
-        // Reset all slot views first
         ivIcon.visibility = View.GONE
         ivNotifL0.visibility = View.GONE
         ivNotifL1.visibility = View.GONE
@@ -589,8 +901,7 @@ object IslandOverlayManager {
         ivNotifR1.visibility = View.GONE
         tvNotifMore.visibility = View.GONE
 
-        val widthAdj = prefs.islandWidthOffsetDp
-        val baseWidthDp: Int
+        val contentWidthDp: Int
 
         when (val page = currentPage()) {
             is IslandPage.Delivery -> {
@@ -607,7 +918,7 @@ object IslandOverlayManager {
                 tvRight.visibility = View.VISIBLE
                 tvRight.text = order.compactBadge
                 tvRight.setTextColor(order.accentColor)
-                baseWidthDp = 112
+                contentWidthDp = 112
             }
             is IslandPage.Music -> {
                 val snap = page.snapshot
@@ -627,10 +938,9 @@ object IslandOverlayManager {
                 } else {
                     eqPaused.visibility = View.VISIBLE
                 }
-                baseWidthDp = 104
+                contentWidthDp = 104
             }
             is IslandPage.Widget -> {
-                // Widget pill displays ONLY authentic app icons of active unread notifications!
                 val unreadPkgs = UnreadNotifStore.distinctPackages(maxCount = 8)
                 val iconCount = unreadPkgs.size
 
@@ -650,30 +960,28 @@ object IslandOverlayManager {
                 }
 
                 when (iconCount) {
-                    0 -> {
-                        baseWidthDp = 56
-                    }
+                    0 -> contentWidthDp = 54
                     1 -> {
                         bindNotifIcon(ivNotifL0, unreadPkgs[0])
-                        baseWidthDp = 76
+                        contentWidthDp = 74
                     }
                     2 -> {
                         bindNotifIcon(ivNotifL0, unreadPkgs[0])
                         bindNotifIcon(ivNotifR0, unreadPkgs[1])
-                        baseWidthDp = 82
+                        contentWidthDp = 82
                     }
                     3 -> {
                         bindNotifIcon(ivNotifL0, unreadPkgs[0])
                         bindNotifIcon(ivNotifL1, unreadPkgs[1])
                         bindNotifIcon(ivNotifR0, unreadPkgs[2])
-                        baseWidthDp = 100
+                        contentWidthDp = 100
                     }
                     4 -> {
                         bindNotifIcon(ivNotifL0, unreadPkgs[0])
                         bindNotifIcon(ivNotifL1, unreadPkgs[1])
                         bindNotifIcon(ivNotifR0, unreadPkgs[2])
                         bindNotifIcon(ivNotifR1, unreadPkgs[3])
-                        baseWidthDp = 112
+                        contentWidthDp = 112
                     }
                     else -> {
                         bindNotifIcon(ivNotifL0, unreadPkgs[0])
@@ -681,19 +989,21 @@ object IslandOverlayManager {
                         bindNotifIcon(ivNotifR0, unreadPkgs[2])
                         tvNotifMore.text = "+${iconCount - 3}"
                         tvNotifMore.visibility = View.VISIBLE
-                        baseWidthDp = 116
+                        contentWidthDp = 114
                     }
                 }
             }
         }
 
-        val dims = IslandCycleState.computePillDimensions(
+        val geom = IslandCycleState.computePillGeometry(
             isHidden = false,
-            baseWidthDp = baseWidthDp,
-            userWidthOffsetDp = widthAdj,
+            contentWidthDp = contentWidthDp,
+            measuredYDp = baseline.yDp,
+            measuredWDp = baseline.widthDp,
+            measuredHDp = baseline.heightDp,
             isMusicActive = isMusicActive
         )
-        updatePillLayoutParams(context, dims.widthDp, dims.heightDp, prefs.islandYOffsetDp)
+        updatePillLayoutParams(context, geom)
     }
 
     // =========================================================================
@@ -701,7 +1011,7 @@ object IslandOverlayManager {
     // =========================================================================
 
     private fun expandLocked() {
-        if (isExpanded) return
+        if (isExpanded || isCalibrating) return
         val hostPair = resolveHost() ?: return
         isExpanded = true
         removePillLocked()
@@ -765,7 +1075,6 @@ object IslandOverlayManager {
         card.onSwipeUp = { collapseLocked() }
         card.onBackRequested = { collapseLocked() }
 
-        // Wire Music Controls
         root.findViewById<View>(R.id.islandMediaHeaderTap).setOnClickListener {
             MediaSessionBridge.openActivePlayerApp(hostCtx)
             collapseLocked()
@@ -822,7 +1131,6 @@ object IslandOverlayManager {
             }
         })
 
-        // Wire Embedded Home Widget 1-Tap Actions
         wireEmbeddedWidgetClicks(hostCtx, root.findViewById(R.id.islandWidgetInclude))
 
         val added = runCatching {
@@ -859,14 +1167,12 @@ object IslandOverlayManager {
         card.setBackgroundResource(theme.rootBgRes)
         root.findViewById<ImageView>(R.id.btnIslandCollapse)?.setColorFilter(theme.secondaryColor)
 
-        // Ensure drag handle has crisp contrast on both Dark/Night and Light/Dawn themes
         root.findViewById<View>(R.id.islandDragHandle)?.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(hostCtx, 4).toFloat()
             setColor(if (theme.isDark) Color.parseColor("#4DFFFFFF") else Color.parseColor("#33111827"))
         }
 
-        // Rebuild interactive tab chips
         val tabBar = root.findViewById<LinearLayout>(R.id.islandTabBar)
         tabBar.removeAllViews()
         val activePage = currentPage()
@@ -1080,8 +1386,6 @@ object IslandOverlayManager {
     private fun bindEmbeddedWidgetPage(context: Context, root: View) {
         val widgetView = root.findViewById<View>(R.id.islandWidgetInclude) ?: return
         HomeInfoWidgetProvider.bindViewPreview(context, widgetView)
-        // Strip widgetView's own card background & outer padding directly (Note: <include android:id>
-        // overrides wRoot's id, so modifying widgetView directly fixes the white-card bug on Dark/Night themes!)
         widgetView.background = null
         widgetView.setPadding(0, dp(context, 2), 0, dp(context, 2))
     }
@@ -1169,6 +1473,16 @@ object IslandOverlayManager {
         }
     }
 
+    private fun simpleSeekListener(onChanged: (Int) -> Unit): SeekBar.OnSeekBarChangeListener {
+        return object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) onChanged(progress)
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        }
+    }
+
     private fun scheduleQuickExpandedSync() {
         mainHandler.postDelayed({
             if (isExpanded) renderExpandedContent()
@@ -1195,6 +1509,7 @@ object IslandOverlayManager {
 
     private fun detachAllViewsLocked() {
         mainHandler.removeCallbacks(expandedTicker)
+        stopCalibrationLocked()
         isExpanded = false
         removeExpandedLocked()
         removePillLocked()

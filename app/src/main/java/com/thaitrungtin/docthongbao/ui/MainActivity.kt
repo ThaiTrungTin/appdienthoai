@@ -165,10 +165,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swIslandDelivery: SwitchCompat
     private lateinit var swIslandMusic: SwitchCompat
     private lateinit var swIslandAlwaysIdle: SwitchCompat
-    private lateinit var tvIslandYVal: TextView
-    private lateinit var sbIslandY: SeekBar
-    private lateinit var tvIslandWVal: TextView
-    private lateinit var sbIslandW: SeekBar
+    private lateinit var tvIslandMeasureStatus: TextView
+    private lateinit var btnCalibrateIsland: TextView
     private lateinit var btnTestIslandDelivery: TextView
 
     // Home views
@@ -1356,10 +1354,8 @@ class MainActivity : AppCompatActivity() {
         swIslandDelivery = findViewById(R.id.swIslandDelivery)
         swIslandMusic = findViewById(R.id.swIslandMusic)
         swIslandAlwaysIdle = findViewById(R.id.swIslandAlwaysIdle)
-        tvIslandYVal = findViewById(R.id.tvIslandYVal)
-        sbIslandY = findViewById(R.id.sbIslandY)
-        tvIslandWVal = findViewById(R.id.tvIslandWVal)
-        sbIslandW = findViewById(R.id.sbIslandW)
+        tvIslandMeasureStatus = findViewById(R.id.tvIslandMeasureStatus)
+        btnCalibrateIsland = findViewById(R.id.btnCalibrateIsland)
         btnTestIslandDelivery = findViewById(R.id.btnTestIslandDelivery)
 
         btnPinWidget.setOnClickListener { requestPinHomeWidget() }
@@ -1454,22 +1450,13 @@ class MainActivity : AppCompatActivity() {
             IslandOverlayManager.onSettingsChanged(this)
         }
 
-        sbIslandY.progress = widgetPrefs.islandYOffsetDp
-        tvIslandYVal.text = "${widgetPrefs.islandYOffsetDp} dp"
-        sbIslandY.setOnSeekBarChangeListener(simpleSeekListener { p ->
-            widgetPrefs.islandYOffsetDp = p
-            tvIslandYVal.text = "$p dp"
-            IslandOverlayManager.onSettingsChanged(this, revealPillForPreview = true)
-        })
-
-        sbIslandW.progress = (widgetPrefs.islandWidthOffsetDp + 48).coerceIn(0, 88)
-        updateIslandWidthLabel(widgetPrefs.islandWidthOffsetDp)
-        sbIslandW.setOnSeekBarChangeListener(simpleSeekListener { p ->
-            val offset = p - 48
-            widgetPrefs.islandWidthOffsetDp = offset
-            updateIslandWidthLabel(offset)
-            IslandOverlayManager.onSettingsChanged(this, revealPillForPreview = true)
-        })
+        btnCalibrateIsland.setOnClickListener {
+            IslandOverlayManager.startCalibrationMode(this) {
+                runOnUiThread {
+                    if (!isDestroyed) refreshWidgetTabUi()
+                }
+            }
+        }
 
         btnTestIslandDelivery.setOnClickListener {
             if (!IslandOverlayManager.hasAnyOverlayPermission(this)) {
@@ -1490,14 +1477,6 @@ class MainActivity : AppCompatActivity() {
                 "Đã đẩy đơn ShopeeFood mẫu lên tai thỏ — thử vuốt ngang hoặc chạm vào viên thuốc!",
                 Toast.LENGTH_LONG
             ).show()
-        }
-    }
-
-    private fun updateIslandWidthLabel(offsetDp: Int) {
-        tvIslandWVal.text = when {
-            offsetDp == 0 -> "Mặc định"
-            offsetDp > 0 -> "+$offsetDp dp"
-            else -> "$offsetDp dp"
         }
     }
 
@@ -1655,6 +1634,17 @@ class MainActivity : AppCompatActivity() {
         }
         tvIslandOverlayPerm.setTextColor(if (hasOverlay) okColor else secondaryColor)
         btnGrantIslandOverlay.visibility = if (hasOverlay) View.GONE else View.VISIBLE
+
+        if (widgetPrefs.islandHasMeasured) {
+            tvIslandMeasureStatus.text =
+                "Đã đo khớp máy: ${widgetPrefs.islandMeasuredWDp}×${widgetPrefs.islandMeasuredHDp} dp · Y ${widgetPrefs.islandMeasuredYDp} dp"
+            tvIslandMeasureStatus.setTextColor(okColor)
+            btnCalibrateIsland.text = "Đo lại"
+        } else {
+            tvIslandMeasureStatus.text = "Chưa đo · Bật nhạc rồi bấm Đo theo máy để khớp khít 100%"
+            tvIslandMeasureStatus.setTextColor(secondaryColor)
+            btnCalibrateIsland.text = "Đo theo máy"
+        }
     }
 
     private fun refreshWidgetWeatherFromUi() {

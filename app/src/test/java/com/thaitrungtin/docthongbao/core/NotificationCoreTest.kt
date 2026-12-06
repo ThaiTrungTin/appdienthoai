@@ -1190,38 +1190,57 @@ class NotificationCoreTest {
     }
 
     @Test
-    fun islandCycleStateYieldsToNativeMusicFlipsInOneSwipeAndCoversEdges() {
+    fun islandCycleStateYieldsToNativeMusicFlipsInOneSwipeAndMatchesMeasuredGeometry() {
         val state = IslandCycleState()
         val pages = listOf("widget")
 
-        // 1. Idle (no music): pill is visible on widget at compact width
+        // 1. Idle (no music): pill is compact (54dp) & vertically centered on measured camera axis (Y=9, H=34 -> compactH=30, Y=11)
         state.syncMusicTransition(isMusicActive = false, yieldNativeMusic = true, hasActiveDelivery = false)
         assertFalse(state.isHidden)
-        val compactDims = IslandCycleState.computePillDimensions(
-            isHidden = false, baseWidthDp = 56, userWidthOffsetDp = -10, isMusicActive = false
+        val compactGeom = IslandCycleState.computePillGeometry(
+            isHidden = false,
+            contentWidthDp = 54,
+            measuredYDp = 9,
+            measuredWDp = 114,
+            measuredHDp = 34,
+            isMusicActive = false
         )
-        assertEquals(46, compactDims.widthDp)
-        assertEquals(27, compactDims.heightDp)
+        assertEquals(54, compactGeom.widthDp)
+        assertEquals(30, compactGeom.heightDp)
+        assertEquals(11, compactGeom.yDp)
 
-        // 2. Music starts -> automatically yields (hides to 44dp camera hitbox) so HyperOS native Music Island is alone!
+        // 2. Music starts -> automatically yields (invisible 44dp camera hitbox at exact measured Y & H)
         state.syncMusicTransition(isMusicActive = true, yieldNativeMusic = true, hasActiveDelivery = false)
         assertTrue(state.isHidden)
         assertTrue(state.autoYieldedForMusic)
-        val hiddenDims = IslandCycleState.computePillDimensions(
-            isHidden = true, baseWidthDp = 56, userWidthOffsetDp = 0, isMusicActive = true
+        val hiddenGeom = IslandCycleState.computePillGeometry(
+            isHidden = true,
+            contentWidthDp = 54,
+            measuredYDp = 9,
+            measuredWDp = 114,
+            measuredHDp = 34,
+            isMusicActive = true
         )
-        assertEquals(44, hiddenDims.widthDp)
+        assertEquals(44, hiddenGeom.widthDp)
+        assertEquals(9, hiddenGeom.yDp)
+        assertEquals(34, hiddenGeom.heightDp)
 
-        // 3. One swipe across camera -> flips straight to Widget AND widens to 140dp x 31dp to cover native Music Island cleanly!
+        // 3. One swipe across camera -> flips straight to Widget using EXACT measured native footprint (Y=9, W=114, H=34)
         val revealed = state.swipePill(pages, delta = 1, isMusicActive = true, yieldNativeMusic = true)
         assertTrue(revealed)
         assertFalse(state.isHidden)
         assertEquals("widget", state.selectedPageId)
-        val coverDims = IslandCycleState.computePillDimensions(
-            isHidden = false, baseWidthDp = 56, userWidthOffsetDp = -20, isMusicActive = true
+        val coverGeom = IslandCycleState.computePillGeometry(
+            isHidden = false,
+            contentWidthDp = 74,
+            measuredYDp = 9,
+            measuredWDp = 114,
+            measuredHDp = 34,
+            isMusicActive = true
         )
-        assertEquals(140, coverDims.widthDp)
-        assertEquals(31, coverDims.heightDp)
+        assertEquals(9, coverGeom.yDp)
+        assertEquals(114, coverGeom.widthDp)
+        assertEquals(34, coverGeom.heightDp)
 
         // 4. One more swipe -> yields straight back to HyperOS native Music Island!
         state.swipePill(pages, delta = 1, isMusicActive = true, yieldNativeMusic = true)
