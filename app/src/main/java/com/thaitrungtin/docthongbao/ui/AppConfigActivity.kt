@@ -8,6 +8,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -58,6 +59,7 @@ class AppConfigActivity : AppCompatActivity() {
     private var delayOverride: Long? = null
 
     // Views
+    private lateinit var aliasSectionContainer: View
     private lateinit var etAlias: EditText
     private lateinit var tvNormalPreview: TextView
     private lateinit var tagPrioritySource: TextView
@@ -65,9 +67,13 @@ class AppConfigActivity : AppCompatActivity() {
     private lateinit var cfgPrioNormal: TextView
     private lateinit var cfgPrioImportant: TextView
 
+    private lateinit var readModeHeaderRow: View
     private lateinit var tvSectionReadMode: TextView
     private lateinit var tagReadModeSource: TextView
     private lateinit var readModeContainer: LinearLayout
+
+    private lateinit var tvSectionConditions: View
+    private lateinit var conditionsCardContainer: View
 
     private lateinit var tagScreenSource: TextView
     private lateinit var cfgScrBoth: TextView
@@ -195,6 +201,7 @@ class AppConfigActivity : AppCompatActivity() {
     }
 
     private fun bindBasicSection() {
+        aliasSectionContainer = findViewById(R.id.aliasSectionContainer)
         tagPrioritySource = findViewById(R.id.tagPrioritySource)
         cfgPrioMuted = findViewById(R.id.cfgPrioMuted)
         cfgPrioNormal = findViewById(R.id.cfgPrioNormal)
@@ -205,17 +212,17 @@ class AppConfigActivity : AppCompatActivity() {
         cfgPrioMuted.setOnClickListener {
             priorityChanged = true
             currentPriority = AppPriority.MUTED
-            renderPriority()
+            renderAll()
         }
         cfgPrioNormal.setOnClickListener {
             priorityChanged = true
             currentPriority = AppPriority.NORMAL
-            renderPriority()
+            renderAll()
         }
         cfgPrioImportant.setOnClickListener {
             priorityChanged = true
             currentPriority = AppPriority.IMPORTANT
-            renderPriority()
+            renderAll()
         }
 
         etAlias.hint = NotificationFormatter.cleanAppName(rawAppName)
@@ -229,11 +236,13 @@ class AppConfigActivity : AppCompatActivity() {
         })
 
         findViewById<View>(R.id.btnTestNormalMode).setOnClickListener {
+            if (!isAliasSectionEnabled()) return@setOnClickListener
             speakSample("Thông báo từ ${currentSpokenName()}")
         }
     }
 
     private fun bindReadModesSection() {
+        readModeHeaderRow = findViewById(R.id.readModeHeaderRow)
         tvSectionReadMode = findViewById(R.id.tvSectionReadMode)
         tagReadModeSource = findViewById(R.id.tagReadModeSource)
         readModeContainer = findViewById(R.id.readModeContainer)
@@ -309,17 +318,14 @@ class AppConfigActivity : AppCompatActivity() {
             divider.visibility = if (idx == modeSpecs.lastIndex) View.GONE else View.VISIBLE
 
             row.findViewById<View>(R.id.modeRowRoot).setOnClickListener {
+                if (!isReadModeSectionEnabled()) return@setOnClickListener
                 displayedReadMode = spec.mode
                 readModeOverridden = spec.mode != resolveGlobalDefaultReadMode()
-                if (currentPriority == AppPriority.MUTED) {
-                    priorityChanged = true
-                    currentPriority = AppPriority.IMPORTANT
-                }
-                renderPriority()
                 renderReadModes()
             }
 
             btnTry.setOnClickListener {
+                if (!isReadModeSectionEnabled()) return@setOnClickListener
                 val phrase = spec.previewBuilder(currentSpokenName())
                 speakSample(phrase)
             }
@@ -331,6 +337,8 @@ class AppConfigActivity : AppCompatActivity() {
     }
 
     private fun bindConditionsSection() {
+        tvSectionConditions = findViewById(R.id.tvSectionConditions)
+        conditionsCardContainer = findViewById(R.id.conditionsCardContainer)
         tagScreenSource = findViewById(R.id.tagScreenSource)
         cfgScrBoth = findViewById(R.id.cfgScrBoth)
         cfgScrOff = findViewById(R.id.cfgScrOff)
@@ -457,6 +465,48 @@ class AppConfigActivity : AppCompatActivity() {
         renderReadModes()
         renderConditions()
         renderDelay()
+        applySectionEnabledStates()
+    }
+
+    private fun isAliasSectionEnabled(): Boolean = currentPriority != AppPriority.MUTED
+
+    private fun isReadModeSectionEnabled(): Boolean = when (currentPriority) {
+        AppPriority.MUTED -> false
+        AppPriority.NORMAL -> isBankApp && settings.bankSectionEnabled
+        AppPriority.IMPORTANT -> true
+    }
+
+    private fun isConditionsSectionEnabled(): Boolean = currentPriority != AppPriority.MUTED
+
+    private fun applySectionEnabledStates() {
+        val aliasEnabled = isAliasSectionEnabled()
+        val readModeEnabled = isReadModeSectionEnabled()
+        val conditionsEnabled = isConditionsSectionEnabled()
+
+        if (!aliasEnabled) {
+            etAlias.clearFocus()
+            speaker.stop()
+        }
+
+        setSectionInteractive(aliasSectionContainer, aliasEnabled)
+        readModeHeaderRow.alpha = if (readModeEnabled) 1.0f else 0.42f
+        setSectionInteractive(readModeContainer, readModeEnabled)
+        tvSectionConditions.alpha = if (conditionsEnabled) 1.0f else 0.42f
+        setSectionInteractive(conditionsCardContainer, conditionsEnabled)
+    }
+
+    private fun setSectionInteractive(root: View, enabled: Boolean) {
+        root.alpha = if (enabled) 1.0f else 0.38f
+        setEnabledTree(root, enabled)
+    }
+
+    private fun setEnabledTree(view: View, enabled: Boolean) {
+        view.isEnabled = enabled
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                setEnabledTree(view.getChildAt(i), enabled)
+            }
+        }
     }
 
     private fun renderPriority() {
@@ -483,8 +533,22 @@ class AppConfigActivity : AppCompatActivity() {
         modeSpecs.forEachIndexed { idx, spec ->
             modeRadioButtons[idx].isChecked = (spec.mode == displayedReadMode)
         }
-        val inheritLabel = if (isBankApp) "Theo mục Ngân hàng" else "Theo cài đặt chung"
-        styleSourceTag(tagReadModeSource, overridden = readModeOverridden, inheritLabel = inheritLabel)
+        when {
+            currentPriority == AppPriority.MUTED -> {
+                tagReadModeSource.text = "Đang tắt"
+                tagReadModeSource.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+                tagReadModeSource.setTypeface(null, Typeface.NORMAL)
+            }
+            !isReadModeSectionEnabled() -> {
+                tagReadModeSource.text = "Chỉ dùng ở Q.Trọng"
+                tagReadModeSource.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+                tagReadModeSource.setTypeface(null, Typeface.NORMAL)
+            }
+            else -> {
+                val inheritLabel = if (isBankApp) "Theo mục Ngân hàng" else "Theo cài đặt chung"
+                styleSourceTag(tagReadModeSource, overridden = readModeOverridden, inheritLabel = inheritLabel)
+            }
+        }
     }
 
     private fun renderConditions() {

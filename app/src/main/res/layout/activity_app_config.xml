@@ -179,6 +179,7 @@
 
                 <!-- Custom Spoken Name -->
                 <LinearLayout
+                    android:id="@+id/aliasSectionContainer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
@@ -240,6 +241,7 @@
 
             <!-- CARD 2: READ MODE WITH PER-MODE TEST BUTTONS -->
             <LinearLayout
+                android:id="@+id/readModeHeaderRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
@@ -276,6 +278,7 @@
 
             <!-- CARD 3: CONDITIONS (REAL ACTIVE VALUES, ZERO WASTED "CHUNG" SLOT) -->
             <TextView
+                android:id="@+id/tvSectionConditions"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
@@ -288,6 +291,7 @@
                 android:textStyle="bold" />
 
             <LinearLayout
+                android:id="@+id/conditionsCardContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_card"

@@ -1,6 +1,6 @@
 {
-  "versionCode": 11,
-  "versionName": "1.6.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.6.0.apk",
-  "notes": "- Chuyển cài đặt từng ứng dụng sang màn hình toàn màn hình (không còn cửa sổ popup chật chội)\n- Bỏ slot 'Chung' thừa: hiển thị thẳng giá trị thật đang áp dụng kèm nhãn nhỏ 'Theo chung' / 'Riêng'\n- Chọn mức Tắt / Thường / Q.Trọng, đổi tên đọc và bấm 'Đọc thử' ngay bên cạnh từng chế độ"
+  "versionCode": 12,
+  "versionName": "1.6.1",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.6.1.apk",
+  "notes": "- Vô hiệu hóa (làm mờ, khóa bấm & khóa đọc thử nhưng vẫn hiển thị) các mục không áp dụng khi chọn Tắt hoặc Thường trong cấu hình từng app\n- Làm mờ & vô hiệu hóa tùy chọn con trong Cài đặt chung khi tắt mục Ngân hàng hoặc tắt Giờ yên lặng"
 }

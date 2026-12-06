@@ -12,6 +12,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -426,10 +427,10 @@ class MainActivity : AppCompatActivity() {
 
         // Bank dedicated section
         swBankEnabled.isChecked = settings.bankSectionEnabled
-        bankOptionsContainer.visibility = if (settings.bankSectionEnabled) View.VISIBLE else View.GONE
+        setSectionInteractive(bankOptionsContainer, settings.bankSectionEnabled)
         swBankEnabled.setOnCheckedChangeListener { _, checked ->
             settings.bankSectionEnabled = checked
-            bankOptionsContainer.visibility = if (checked) View.VISIBLE else View.GONE
+            setSectionInteractive(bankOptionsContainer, checked)
             refreshFilteredApps()
             refreshStatusAndSummary()
         }
@@ -934,9 +935,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateQuietHoursUi() {
         val enabled = settings.quietHoursEnabled
-        quietHoursRangeContainer.visibility = if (enabled) View.VISIBLE else View.GONE
+        quietHoursRangeContainer.visibility = View.VISIBLE
+        setSectionInteractive(quietHoursRangeContainer, enabled)
         btnQuietStart.text = "${getString(R.string.quiet_start_label)}: ${formatMinute(settings.quietStartMinute)}"
         btnQuietEnd.text = "${getString(R.string.quiet_end_label)}: ${formatMinute(settings.quietEndMinute)}"
+    }
+
+    private fun setSectionInteractive(root: View, enabled: Boolean) {
+        root.alpha = if (enabled) 1.0f else 0.38f
+        setEnabledTree(root, enabled)
+    }
+
+    private fun setEnabledTree(view: View, enabled: Boolean) {
+        view.isEnabled = enabled
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                setEnabledTree(view.getChildAt(i), enabled)
+            }
+        }
     }
 
     private fun pickQuietTime(isStart: Boolean) {
