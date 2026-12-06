@@ -113,7 +113,25 @@ class NotificationCoreTest {
 
     @Test
     fun nonMessagingImportantAppSpeaksAppAndTitleNaturally() {
-        val payload = NotificationPayload(
+        val delivery = NotificationPayload(
+            packageName = "com.grabtaxi.passenger",
+            rawAppName = "Grab",
+            customAlias = null,
+            title = "Tài xế đang đến",
+            text = "Còn 2 phút nữa",
+            category = null
+        )
+
+        assertEquals(
+            "Grab: Tài xế đang đến",
+            NotificationFormatter.formatSpeech(
+                payload = delivery,
+                priority = AppPriority.IMPORTANT,
+                importantReadMode = ImportantReadMode.SENDER_MESSAGE
+            )
+        )
+
+        val bank = NotificationPayload(
             packageName = "com.VCB",
             rawAppName = "VCB Digibank",
             customAlias = "Vietcombank",
@@ -122,13 +140,14 @@ class NotificationCoreTest {
             category = null
         )
 
-        val spoken = NotificationFormatter.formatSpeech(
-            payload = payload,
-            priority = AppPriority.IMPORTANT,
-            importantReadMode = ImportantReadMode.SENDER_MESSAGE
+        assertEquals(
+            "Vietcombank: Cộng 500.000 đồng",
+            NotificationFormatter.formatSpeech(
+                payload = bank,
+                priority = AppPriority.IMPORTANT,
+                importantReadMode = ImportantReadMode.SENDER_MESSAGE
+            )
         )
-
-        assertEquals("Vietcombank: Biến động số dư", spoken)
     }
 
     @Test
@@ -367,5 +386,49 @@ class NotificationCoreTest {
         assertTrue(spoken.contains("cộng 250.000 đồng"))
         assertTrue(spoken.contains("12.500.000 đồng"))
         assertTrue(spoken.contains("tai cua hang"))
+    }
+
+    @Test
+    fun vcbRealScreenshotNotificationAutoReadsAmountUnderDefaultSenderMode() {
+        val payload = NotificationPayload(
+            packageName = "com.VCB",
+            rawAppName = "VCB Digibank",
+            customAlias = "Vietcombank",
+            title = "Thông báo VCB",
+            text = "Số dư TK VCB 1018006758 +2,000 VND lúc 06-12-2026 19:20:05. Số dư 5,000,000 VND. MBVCB.8371263.9988.NGUYEN VAN A chuyen tien",
+            category = null
+        )
+
+        val spoken = NotificationFormatter.formatSpeech(
+            payload = payload,
+            priority = AppPriority.IMPORTANT,
+            importantReadMode = ImportantReadMode.SENDER_MESSAGE
+        )
+
+        assertEquals(
+            "Vietcombank: Cộng 2.000 đồng. Nội dung: NGUYEN VAN A chuyen tien",
+            spoken
+        )
+    }
+
+    @Test
+    fun vcbShortPreviewWithoutMemoStillReadsAmountAutomatically() {
+        val payload = NotificationPayload(
+            packageName = "com.VCB",
+            rawAppName = "VCB Digibank",
+            customAlias = "Vietcombank",
+            title = "Thông báo VCB",
+            text = "Số dư TK VCB 1018006758 +2,000 VND lúc 06-12-2026 19:20",
+            category = null
+        )
+
+        val spoken = NotificationFormatter.formatSpeech(
+            payload = payload,
+            priority = AppPriority.IMPORTANT,
+            importantReadMode = ImportantReadMode.SENDER_MESSAGE
+        )
+
+        assertEquals("Vietcombank: Cộng 2.000 đồng", spoken)
+        assertTrue(NotificationFilter.isNoisyStatusTitle("Bong bóng chat đang bật"))
     }
 }

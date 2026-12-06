@@ -140,6 +140,9 @@ class NotificationReaderService : NotificationListenerService() {
         val hasMessagingStyle = template?.contains("MessagingStyle") == true
 
         val rawTitle = extractTitle(notification)
+        if (NotificationFilter.isNoisyStatusTitle(rawTitle)) {
+            return
+        }
         val rawText = extractBody(notification)
 
         val payload = NotificationPayload(
@@ -163,7 +166,10 @@ class NotificationReaderService : NotificationListenerService() {
         val dedupKey = when {
             priority == AppPriority.IMPORTANT &&
                 (effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_SMART ||
-                    effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.TITLE_AND_BODY) ->
+                    effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.TITLE_AND_BODY ||
+                    com.thaitrungtin.docthongbao.core.BankNotificationParser.looksLikeBankTransaction(
+                        pkg, rawTitle, rawText
+                    )) ->
                 speechText
             else -> cleanTitle
         }

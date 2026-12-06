@@ -1,6 +1,6 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2.0",
+  "versionCode": 4,
+  "versionName": "1.2.1",
   "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-latest.apk",
-  "notes": "- Chế độ Ngân hàng thông minh: đọc rõ số tiền vào/ra và nội dung chuyển khoản, tự ẩn số dư tài khoản\n- Chọn kiểu đọc riêng cho từng ứng dụng (vd: Ngân hàng đọc tiền về, Zalo chỉ đọc tên người gửi)\n- Đọc trọn vẹn thông báo dài (EXTRA_BIG_TEXT tối đa 450 ký tự) và không bỏ sót 2 giao dịch liên tiếp"
+  "notes": "- Tự động nhận diện & đọc số tiền biến động số dư cho VCB, MB Bank, BIDV, Techcombank, MoMo... ngay khi đặt mức Q.Trọng (không cần cấu hình thêm)\n- Tối ưu đọc thông báo VCB Digibank (+2.000 đồng, ẩn số dư tổng)\n- Tự bỏ qua thông báo rác 'Bong bóng chat đang bật' của Messenger"
 }

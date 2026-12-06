@@ -71,6 +71,18 @@ object NotificationFilter {
         return null
     }
 
+    private val NOISY_TITLE_PHRASES = listOf(
+        "bong bóng chat đang bật",
+        "chat heads active",
+        "đang hiển thị trên ứng dụng khác",
+        "displaying over other apps"
+    )
+
+    fun isNoisyStatusTitle(title: String?): Boolean {
+        val lower = title?.trim()?.lowercase() ?: return false
+        return NOISY_TITLE_PHRASES.any { lower.contains(it) }
+    }
+
     /**
      * Checks whether [currentMinuteOfDay] (0..1439) falls inside [startMinute]..[endMinute].
      * Properly handles overnight ranges (e.g. 22:00 -> 07:00) and same-day ranges (e.g. 12:00 -> 13:30).

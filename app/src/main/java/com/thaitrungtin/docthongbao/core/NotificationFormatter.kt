@@ -82,11 +82,29 @@ object NotificationFormatter {
         val cleanBody = cleanBody(payload.text, cleanTitle)
 
         return when (importantReadMode) {
-            ImportantReadMode.SENDER_MESSAGE -> formatImportantSender(
-                appName = appName,
-                cleanTitle = cleanTitle,
-                isMessaging = isMessagingNotification(payload)
-            )
+            ImportantReadMode.SENDER_MESSAGE -> {
+                // Auto-detect bank/e-wallet balance notifications on any Important app so the user
+                // hears the transfer amount immediately without extra per-app configuration.
+                if (BankNotificationParser.looksLikeBankTransaction(
+                        payload.packageName,
+                        payload.title,
+                        payload.text
+                    )
+                ) {
+                    BankNotificationParser.formatBankSpeech(appName, payload.title, payload.text)
+                        ?: formatImportantSender(
+                            appName = appName,
+                            cleanTitle = cleanTitle,
+                            isMessaging = isMessagingNotification(payload)
+                        )
+                } else {
+                    formatImportantSender(
+                        appName = appName,
+                        cleanTitle = cleanTitle,
+                        isMessaging = isMessagingNotification(payload)
+                    )
+                }
+            }
             ImportantReadMode.TITLE_ONLY -> {
                 if (cleanTitle.isNotEmpty()) "$appName: $cleanTitle"
                 else "Thông báo từ $appName"
