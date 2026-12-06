@@ -1,6 +1,6 @@
 {
-  "versionCode": 32,
-  "versionName": "2.14.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.14.0.apk",
-  "notes": "- Widget & Đơn hàng trên Màn hình khóa (xuyên chạm 100%): tự hiện ngay khi bật sáng màn hình khóa, không cản vân tay hay thao tác vuốt mở khóa, tự tắt ngay tức khắc khi mở khóa và dừng hẳn khi tắt màn hình (0% hao pin chờ).\n- Căn chỉnh trực tiếp Màn hình khóa: tự kéo chỉnh vị trí cao/thấp (Y%) né đồng hồ lớn & vân tay + chỉnh độ đậm nền kính mờ (0%–95%) kèm nút xem thử thẻ Grab mẫu.\n- Nâng cấp theo dõi Grab, Xanh SM, Be, Gojek, ShopeeFood, Shopee: lọc sạch thông báo chạy nền rác ('Ứng dụng đang chạy ở chế độ nền / Theo dõi vị trí...'), tách riêng giao diện Đặt xe (Tìm xe · Đang đến · Trên xe · Đã đến) khác với Giao đồ ăn, tự trích và giữ nguyên biển số xe + tên tài xế + phút tới hiển thị cả trên Đảo lẫn Màn hình khóa.\n- Đưa Đảo Tự Vẽ lại làm mục chính, tự động tắt chéo với HyperIsland gốc để không bao giờ bị trùng hay đẩy chấm tròn nhạc ra góc, và lọc gọn thông báo FCM rỗng."
+  "versionCode": 33,
+  "versionName": "2.15.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.15.0.apk",
+  "notes": "- Khung điều khiển Nhạc ngay trên Màn hình khóa: khi đang phát nhạc, chạm đúng vào ô ảnh bìa nhạc (góc trên phải của Widget Màn hình khóa) sẽ tự ẩn Widget đi để hiện khung điều khiển Nhạc kính mờ (Phát/Tạm dừng, Bài trước/sau, Tua ±10s, Thanh tua SeekBar). Bấm nút 'Widget' hoặc vuốt lên để quay lại Widget, mở khóa tự tắt sạch! Phần còn lại của Widget vẫn xuyên chạm 100%.\n- Gọn sạch thanh Viên thuốc (Đảo thông minh): chạm lên Nhiệt độ / Tai nghe sẽ không bung trùng Widget nữa; chỉ khi lướt tới Thông báo chưa đọc rồi bấm mới mở đúng thẻ Tin nhắn của app đó.\n- Ẩn 2 nút chuyển 'Thông báo | Widget' phía trên thẻ tin nhắn để giao diện bung ra siêu gọn gàng (đặc biệt trên Màn hình khóa), đồng thời lọc bỏ thông báo trống không nội dung (như khung trống của Grab)."
 }

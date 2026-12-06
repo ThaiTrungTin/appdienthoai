@@ -27,8 +27,9 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Header: Swipeable Page Tabs + Collapse Button -->
+            <!-- Header: Swipeable Page Tabs + Collapse Button (auto-hidden when only 1 tab / clean message mode) -->
             <LinearLayout
+                android:id="@+id/islandHeaderRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"

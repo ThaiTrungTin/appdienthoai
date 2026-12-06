@@ -377,7 +377,8 @@ class NotificationReaderService : NotificationListenerService() {
         if (NotificationFilter.isNoisyStatusTitle(title)) return null
         val rawBody = extractBody(n).orEmpty()
         val body = if (rawBody.all { !it.isLetterOrDigit() }) "" else rawBody
-        // Skip empty FCM promo ping stubs (e.g. "Món Hời FCM" with "|" body)
+        // Skip empty notifications (e.g. blank custom-view pings or empty FCM promo stubs)
+        if (title.isBlank() && body.isBlank()) return null
         if (title.contains("FCM", ignoreCase = true) && body.isEmpty()) return null
         val msgStyleCount = runCatching {
             NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)?.messages?.size ?: 0

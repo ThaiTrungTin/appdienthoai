@@ -115,9 +115,14 @@ object IslandOverlayManager {
     private var pillLayoutParams: WindowManager.LayoutParams? = null
     private var expandedView: View? = null
 
-    // Pass-Through Lockscreen Widget + Delivery/Ride Overlay
+    // Pass-Through Lockscreen Widget + Interactive Music Switch + Delivery/Ride Overlay
     private var lockscreenView: View? = null
     private var lockscreenParams: WindowManager.LayoutParams? = null
+    private var isLockscreenMusicOpen = false
+    private var lockscreenIsTouchable = false
+    private var isDraggingLockMusicSeek = false
+    private var lockMusicHitboxView: View? = null
+    private var lockMusicHitboxParams: WindowManager.LayoutParams? = null
 
     // Dual-Mode Calibration Overlay Views (Pill + Lockscreen)
     private var isCalibrating = false
@@ -208,19 +213,34 @@ object IslandOverlayManager {
     private val lockscreenTicker: Runnable = object : Runnable {
         override fun run() {
             val view = lockscreenView ?: return
-            val hostCtx = resolveHost()?.first
+            val hostPair = resolveHost()
+            val hostCtx = hostPair?.first
             if (hostCtx == null || !isScreenInteractive || isLandscape || isExpanded || isCalibrating || !isKeyguardLocked(hostCtx)) {
                 removeLockscreenLocked()
                 return
             }
             val prefs = WidgetPrefs(hostCtx)
             val deliveries = if (prefs.lockscreenShowDelivery) DeliveryTrackerStore.snapshot() else emptyList()
+            val mediaSnap = MediaSessionBridge.readSnapshot(hostCtx)
+            if (isLockscreenMusicOpen && mediaSnap == null) {
+                isLockscreenMusicOpen = false
+                syncOverlayState()
+                return
+            }
             bindLockscreenOverlayView(
                 context = hostCtx,
                 root = view,
                 showWidget = prefs.lockscreenWidgetEnabled,
                 order = deliveries.firstOrNull(),
-                bgAlphaPercent = prefs.lockscreenBgAlpha
+                bgAlphaPercent = prefs.lockscreenBgAlpha,
+                mediaSnap = mediaSnap,
+                musicOpen = isLockscreenMusicOpen && mediaSnap != null
+            )
+            syncLockscreenMusicHitboxLocked(
+                hostCtx = hostCtx,
+                isAcc = hostPair.second,
+                lockRoot = view,
+                enabled = prefs.lockscreenWidgetEnabled && !isLockscreenMusicOpen && mediaSnap != null
             )
             mainHandler.postDelayed(this, 500L)
         }
@@ -1009,7 +1029,13 @@ object IslandOverlayManager {
                 removePillLocked()
             } else {
                 cycleState.ensureValidSelection(pTabs.map { it.id })
-                if (eTabs.none { it.id == selectedExpandedTabId }) {
+                if (eTabs.isEmpty()) {
+                    if (isExpanded) {
+                        isExpanded = false
+                        mainHandler.removeCallbacks(expandedTicker)
+                        removeExpandedLocked()
+                    }
+                } else if (eTabs.none { it.id == selectedExpandedTabId }) {
                     selectedExpandedTabId = eTabs.first().id
                 }
 
@@ -1051,10 +1077,21 @@ object IslandOverlayManager {
             return
         }
 
+        val mediaSnap = MediaSessionBridge.readSnapshot(hostCtx)
+        if (isLockscreenMusicOpen && mediaSnap == null) {
+            isLockscreenMusicOpen = false
+        }
+        val wantTouchable = isLockscreenMusicOpen && mediaSnap != null
+
         val wm = hostCtx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val screenW = hostCtx.resources.displayMetrics.widthPixels.coerceAtLeast(320)
         val screenH = hostCtx.resources.displayMetrics.heightPixels.coerceAtLeast(1000)
         val targetY = (screenH * prefs.lockscreenYPercent / 100f).roundToInt()
+
+        // Recreate window when toggling between pass-through Widget and interactive Music controls
+        if (lockscreenView != null && lockscreenIsTouchable != wantTouchable) {
+            removeLockscreenViewOnlyLocked()
+        }
 
         var view = lockscreenView
         if (view == null) {
@@ -1065,14 +1102,22 @@ object IslandOverlayManager {
             }
             val themedCtx = ContextThemeWrapper(hostCtx, R.style.Theme_DocThongBao)
             val created = LayoutInflater.from(themedCtx).inflate(R.layout.view_lockscreen_overlay, null)
+            val windowFlags = if (wantTouchable) {
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            } else {
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            }
             val lp = WindowManager.LayoutParams(
                 screenW,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 windowType,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                windowFlags,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -1083,6 +1128,9 @@ object IslandOverlayManager {
                     layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
             }
+            if (wantTouchable) {
+                wireLockscreenMusicControls(hostCtx, created)
+            }
             val added = runCatching {
                 wm.addView(created, lp)
                 true
@@ -1092,7 +1140,16 @@ object IslandOverlayManager {
             activeHostIsAccessibility = isAcc
             lockscreenView = created
             lockscreenParams = lp
+            lockscreenIsTouchable = wantTouchable
             view = created
+
+            if (wantTouchable) {
+                val musicCard = created.findViewById<View>(R.id.lockMusicCard)
+                musicCard.alpha = 0f
+                musicCard.scaleX = 0.94f
+                musicCard.scaleY = 0.90f
+                musicCard.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(170L).start()
+            }
         } else {
             val lp = lockscreenParams
             if (lp != null && lp.y != targetY) {
@@ -1106,10 +1163,183 @@ object IslandOverlayManager {
             root = view,
             showWidget = prefs.lockscreenWidgetEnabled,
             order = deliveries.firstOrNull(),
-            bgAlphaPercent = prefs.lockscreenBgAlpha
+            bgAlphaPercent = prefs.lockscreenBgAlpha,
+            mediaSnap = mediaSnap,
+            musicOpen = wantTouchable
+        )
+        syncLockscreenMusicHitboxLocked(
+            hostCtx = hostCtx,
+            isAcc = isAcc,
+            lockRoot = view,
+            enabled = prefs.lockscreenWidgetEnabled && !wantTouchable && mediaSnap != null
         )
         mainHandler.removeCallbacks(lockscreenTicker)
         mainHandler.postDelayed(lockscreenTicker, 500L)
+    }
+
+    private fun wireLockscreenMusicControls(hostCtx: Context, root: View) {
+        val musicCard = root.findViewById<IslandSwipeLayout>(R.id.lockMusicCard)
+        val sb = root.findViewById<SeekBar>(R.id.sbLockMusicProgress)
+
+        fun closeMusicBackToWidget() {
+            isLockscreenMusicOpen = false
+            isDraggingLockMusicSeek = false
+            syncOverlayState()
+        }
+
+        musicCard.ignoredSwipeViews = listOf(sb)
+        musicCard.onSwipeUp = { closeMusicBackToWidget() }
+
+        root.findViewById<View>(R.id.btnLockMusicBackWidget).setOnClickListener {
+            closeMusicBackToWidget()
+        }
+        root.findViewById<View>(R.id.btnLockMusicPrev).setOnClickListener {
+            MediaSessionBridge.skipToPrevious(hostCtx)
+            scheduleQuickLockscreenSync()
+        }
+        root.findViewById<View>(R.id.btnLockMusicRew10).setOnClickListener {
+            MediaSessionBridge.seekBy(hostCtx, -10_000L)
+            scheduleQuickLockscreenSync()
+        }
+        root.findViewById<View>(R.id.btnLockMusicPlayPause).setOnClickListener {
+            MediaSessionBridge.togglePlayPause(hostCtx)
+            scheduleQuickLockscreenSync()
+        }
+        root.findViewById<View>(R.id.btnLockMusicFwd10).setOnClickListener {
+            MediaSessionBridge.seekBy(hostCtx, 10_000L)
+            scheduleQuickLockscreenSync()
+        }
+        root.findViewById<View>(R.id.btnLockMusicNext).setOnClickListener {
+            MediaSessionBridge.skipToNext(hostCtx)
+            scheduleQuickLockscreenSync()
+        }
+
+        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    val dur = MediaSessionBridge.readSnapshot(hostCtx)?.durationMs ?: 0L
+                    if (dur > 0L) {
+                        val previewPos = (dur * progress) / 1000L
+                        root.findViewById<TextView>(R.id.tvLockMusicPos)?.text =
+                            MediaTimeFormatter.formatDuration(previewPos)
+                    }
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isDraggingLockMusicSeek = true
+            }
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                isDraggingLockMusicSeek = false
+                val dur = MediaSessionBridge.readSnapshot(hostCtx)?.durationMs ?: 0L
+                val p = seekBar?.progress ?: 0
+                if (dur > 0L) {
+                    MediaSessionBridge.seekTo(hostCtx, (dur * p) / 1000L)
+                    scheduleQuickLockscreenSync()
+                }
+            }
+        })
+    }
+
+    private fun scheduleQuickLockscreenSync() {
+        mainHandler.postDelayed({
+            if (lockscreenView != null && isLockscreenMusicOpen) {
+                syncOverlayState()
+            }
+        }, 200L)
+    }
+
+    /**
+     * Attaches a tiny invisible click hitbox strictly over the top-right Music square (wMusicPill)
+     * on the Lockscreen Widget so 90%+ of the Widget remains 100% pass-through for unlocking,
+     * while tapping directly on the playing Music tile seamlessly swaps the Widget into Music controls!
+     */
+    private fun syncLockscreenMusicHitboxLocked(
+        hostCtx: Context,
+        isAcc: Boolean,
+        lockRoot: View,
+        enabled: Boolean
+    ) {
+        if (!enabled) {
+            removeLockMusicHitboxLocked()
+            return
+        }
+        val musicTile = lockRoot.findViewById<View>(R.id.wMusicPill)
+        if (musicTile == null) {
+            removeLockMusicHitboxLocked()
+            return
+        }
+        musicTile.post {
+            if (lockscreenView !== lockRoot || isLockscreenMusicOpen || !isScreenInteractive || isExpanded || isCalibrating || !isKeyguardLocked(hostCtx)) {
+                removeLockMusicHitboxLocked()
+                return@post
+            }
+            if (musicTile.visibility != View.VISIBLE || musicTile.width <= 0 || musicTile.height <= 0) {
+                removeLockMusicHitboxLocked()
+                return@post
+            }
+            val loc = IntArray(2)
+            musicTile.getLocationOnScreen(loc)
+            val pad = dp(hostCtx, 4)
+            val targetX = (loc[0] - pad).coerceAtLeast(0)
+            val targetY = (loc[1] - pad).coerceAtLeast(0)
+            val targetW = musicTile.width + pad * 2
+            val targetH = musicTile.height + pad * 2
+
+            val wm = hostCtx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val existing = lockMusicHitboxView
+            if (existing == null) {
+                val windowType = if (isAcc) {
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+                } else {
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                }
+                val hitView = View(hostCtx).apply {
+                    isClickable = true
+                    setOnClickListener {
+                        if (MediaSessionBridge.readSnapshot(hostCtx) != null) {
+                            isLockscreenMusicOpen = true
+                            removeLockMusicHitboxLocked()
+                            syncOverlayState()
+                        }
+                    }
+                }
+                val lp = WindowManager.LayoutParams(
+                    targetW,
+                    targetH,
+                    windowType,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    x = targetX
+                    y = targetY
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                }
+                val added = runCatching { wm.addView(hitView, lp); true }.getOrDefault(false)
+                if (added) {
+                    lockMusicHitboxView = hitView
+                    lockMusicHitboxParams = lp
+                }
+            } else {
+                val lp = lockMusicHitboxParams
+                if (lp != null && (lp.x != targetX || lp.y != targetY || lp.width != targetW || lp.height != targetH)) {
+                    lp.x = targetX
+                    lp.y = targetY
+                    lp.width = targetW
+                    lp.height = targetH
+                    runCatching { wm.updateViewLayout(existing, lp) }
+                }
+            }
+        }
     }
 
     private fun bindLockscreenOverlayView(
@@ -1117,7 +1347,9 @@ object IslandOverlayManager {
         root: View,
         showWidget: Boolean,
         order: TrackedOrder?,
-        bgAlphaPercent: Int
+        bgAlphaPercent: Int,
+        mediaSnap: MediaPlaybackSnapshot? = null,
+        musicOpen: Boolean = false
     ) {
         val prefs = WidgetPrefs(context)
         val now = Calendar.getInstance()
@@ -1196,18 +1428,96 @@ object IslandOverlayManager {
             deliveryCard.visibility = View.GONE
         }
 
-        // 2. Pure Live Home Info Widget
+        // 2. Live Widget vs Interactive Lockscreen Music Controls (mutually exclusive: opening Music hides Widget to make room!)
         val widgetCard = root.findViewById<View>(R.id.lockWidgetCard)
-        if (showWidget) {
-            widgetCard.visibility = View.VISIBLE
-            widgetCard.background = glassDrawable
-            val widgetView = root.findViewById<View>(R.id.lockWidgetInclude)
-            if (widgetView != null) {
-                HomeInfoWidgetProvider.bindViewPreview(context, widgetView, overrideTheme = theme)
-                widgetView.background = null
-            }
-        } else {
+        val musicCard = root.findViewById<View>(R.id.lockMusicCard)
+        if (musicOpen && mediaSnap != null) {
             widgetCard.visibility = View.GONE
+            musicCard.visibility = View.VISIBLE
+            musicCard.background = createLockscreenGlassDrawable(context, theme.isDark, bgAlphaPercent.coerceAtLeast(62))
+            bindLockscreenMusicCard(context, root, mediaSnap, theme)
+        } else {
+            musicCard.visibility = View.GONE
+            if (showWidget) {
+                widgetCard.visibility = View.VISIBLE
+                widgetCard.background = glassDrawable
+                val widgetView = root.findViewById<View>(R.id.lockWidgetInclude)
+                if (widgetView != null) {
+                    HomeInfoWidgetProvider.bindViewPreview(context, widgetView, overrideTheme = theme)
+                    widgetView.background = null
+                }
+            } else {
+                widgetCard.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun bindLockscreenMusicCard(
+        context: Context,
+        root: View,
+        snap: MediaPlaybackSnapshot,
+        theme: com.thaitrungtin.docthongbao.widget.ResolvedWidgetTheme
+    ) {
+        root.findViewById<TextView>(R.id.tvLockMusicTitle).apply {
+            text = snap.title
+            setTextColor(theme.primaryColor)
+        }
+        root.findViewById<TextView>(R.id.tvLockMusicArtist).apply {
+            text = snap.artist.ifBlank { "Đang phát trên máy" }
+            setTextColor(theme.secondaryColor)
+        }
+        root.findViewById<ImageView>(R.id.ivLockMusicArt).setImageBitmap(
+            WidgetGraphicRenderer.renderRoundedArtworkBitmap(
+                source = snap.artwork,
+                sizePx = 128,
+                cornerRadiusPx = 24f,
+                isDark = theme.isDark
+            )
+        )
+        root.findViewById<TextView>(R.id.btnLockMusicBackWidget).apply {
+            setBackgroundResource(theme.pillBgRes)
+            setTextColor(theme.primaryColor)
+        }
+        root.findViewById<View>(R.id.lockMusicDragHandle)?.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(context, 4).toFloat()
+            setColor(if (theme.isDark) Color.parseColor("#4DFFFFFF") else Color.parseColor("#33111827"))
+        }
+
+        val btnPlayPause = root.findViewById<ImageView>(R.id.btnLockMusicPlayPause)
+        btnPlayPause.setImageResource(if (snap.isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play)
+
+        listOf(
+            R.id.btnLockMusicPrev,
+            R.id.btnLockMusicRew10,
+            R.id.btnLockMusicPlayPause,
+            R.id.btnLockMusicFwd10,
+            R.id.btnLockMusicNext
+        ).forEach { id ->
+            root.findViewById<ImageView>(id)?.setColorFilter(theme.primaryColor)
+        }
+
+        val tvPos = root.findViewById<TextView>(R.id.tvLockMusicPos).apply { setTextColor(theme.secondaryColor) }
+        val tvDur = root.findViewById<TextView>(R.id.tvLockMusicDur).apply { setTextColor(theme.secondaryColor) }
+        val sb = root.findViewById<SeekBar>(R.id.sbLockMusicProgress).apply {
+            progressTintList = ColorStateList.valueOf(theme.primaryColor)
+            thumbTintList = ColorStateList.valueOf(theme.primaryColor)
+            progressBackgroundTintList = ColorStateList.valueOf(theme.trackColor)
+        }
+
+        if (!isDraggingLockMusicSeek) {
+            val dur = snap.durationMs
+            val pos = snap.currentPositionMs()
+            tvPos.text = MediaTimeFormatter.formatDuration(pos)
+            if (dur > 0L) {
+                tvDur.text = MediaTimeFormatter.formatDuration(dur)
+                sb.isEnabled = true
+                sb.progress = ((pos * 1000L) / dur).toInt().coerceIn(0, 1000)
+            } else {
+                tvDur.text = "--:--"
+                sb.isEnabled = false
+                sb.progress = 0
+            }
         }
     }
 
@@ -1268,7 +1578,7 @@ object IslandOverlayManager {
         unreadGroups: List<UnreadAppGroup>,
         mediaSnap: MediaPlaybackSnapshot?
     ): List<ExpandedTab> {
-        val tabs = ArrayList<ExpandedTab>(4)
+        val tabs = ArrayList<ExpandedTab>(3)
         for (o in deliveries) {
             tabs.add(ExpandedTab.Delivery(o))
         }
@@ -1278,7 +1588,6 @@ object IslandOverlayManager {
         if (!prefs.islandYieldNativeMusic && mediaSnap != null) {
             tabs.add(ExpandedTab.Music(mediaSnap))
         }
-        tabs.add(ExpandedTab.Widget)
         return tabs
     }
 
@@ -1287,10 +1596,9 @@ object IslandOverlayManager {
             ?: pillTabs.firstOrNull()
             ?: PillTab.TempWidget
 
-    private fun currentExpandedTab(): ExpandedTab =
+    private fun currentExpandedTab(): ExpandedTab? =
         expandedTabs.firstOrNull { it.id == selectedExpandedTabId }
             ?: expandedTabs.firstOrNull()
-            ?: ExpandedTab.Widget
 
     private fun cyclePillTab(delta: Int) {
         val hostCtx = resolveHost()?.first ?: return
@@ -1430,8 +1738,10 @@ object IslandOverlayManager {
                             cyclePillTab(if (dx < 0) 1 else -1)
                         } else if (dy >= swipeThreshold && dy > abs(dx) * 1.15f) {
                             handled = true
-                            cycleState.forceVisible()
-                            expandForCurrentPillTabLocked()
+                            if (canExpandCurrentPillTab()) {
+                                cycleState.forceVisible()
+                                expandForCurrentPillTabLocked()
+                            }
                         }
                     }
                     true
@@ -1447,8 +1757,10 @@ object IslandOverlayManager {
                         } else if (abs(dx) > abs(dy)) {
                             cyclePillTab(if (dx < 0) 1 else -1)
                         } else if (dy > 0) {
-                            cycleState.forceVisible()
-                            expandForCurrentPillTabLocked()
+                            if (canExpandCurrentPillTab()) {
+                                cycleState.forceVisible()
+                                expandForCurrentPillTabLocked()
+                            }
                         }
                     }
                     true
@@ -1632,18 +1944,30 @@ object IslandOverlayManager {
     // Expanded Floating Card Window (Delivery <-> Unread Message Viewer <-> Music <-> Widget)
     // =========================================================================
 
+    private fun canExpandCurrentPillTab(): Boolean = when (currentPillTab()) {
+        is PillTab.Delivery, is PillTab.Unread, is PillTab.Music -> true
+        is PillTab.Headset, is PillTab.TempWidget -> false
+    }
+
     private fun expandForCurrentPillTabLocked() {
-        selectedExpandedTabId = when (val pill = currentPillTab()) {
-            is PillTab.Delivery -> pill.id
+        when (val pill = currentPillTab()) {
+            is PillTab.Delivery -> {
+                selectedExpandedTabId = pill.id
+                expandLocked()
+            }
             is PillTab.Unread -> {
                 val idx = unreadCarouselIndex.coerceIn(0, pill.groups.lastIndex.coerceAtLeast(0))
                 selectedUnreadPkg = pill.groups.getOrNull(idx)?.packageName
-                "unread"
+                selectedExpandedTabId = "unread"
+                expandLocked()
             }
-            is PillTab.Music -> "music"
-            is PillTab.Headset, is PillTab.TempWidget -> ExpandedTab.Widget.id
+            is PillTab.Music -> {
+                selectedExpandedTabId = "music"
+                expandLocked()
+            }
+            // Tapping TempWidget or Headset on the pill does NOT pop up Widget anymore!
+            is PillTab.Headset, is PillTab.TempWidget -> return
         }
-        expandLocked()
     }
 
     private fun expandLocked() {
@@ -1817,35 +2141,54 @@ object IslandOverlayManager {
             setColor(if (theme.isDark) Color.parseColor("#4DFFFFFF") else Color.parseColor("#33111827"))
         }
 
+        val activeTab = currentExpandedTab()
+        if (activeTab == null) {
+            collapseLocked()
+            return
+        }
+
+        val headerRow = root.findViewById<View>(R.id.islandHeaderRow)
+        val pageHost = root.findViewById<View>(R.id.islandPageHost)
+        val showHeaderTabs = expandedTabs.size > 1 && !isKeyguardLocked(hostCtx)
+        headerRow?.visibility = if (showHeaderTabs) View.VISIBLE else View.GONE
+        (pageHost?.layoutParams as? LinearLayout.LayoutParams)?.let { hlp ->
+            val topM = if (showHeaderTabs) dp(hostCtx, 8) else 0
+            if (hlp.topMargin != topM) {
+                hlp.topMargin = topM
+                pageHost.layoutParams = hlp
+            }
+        }
+
         val tabBar = root.findViewById<LinearLayout>(R.id.islandTabBar)
         tabBar.removeAllViews()
-        val activeTab = currentExpandedTab()
 
-        for (tab in expandedTabs) {
-            val selected = tab.id == activeTab.id
-            val chip = TextView(root.context).apply {
-                text = tab.label
-                textSize = 11.5f
-                setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-                setTextColor(if (selected) theme.primaryColor else theme.secondaryColor)
-                setPadding(dp(hostCtx, 11), dp(hostCtx, 5), dp(hostCtx, 11), dp(hostCtx, 5))
-                if (selected) {
-                    setBackgroundResource(theme.pillBgRes)
-                }
-                setOnClickListener {
-                    if (selectedExpandedTabId != tab.id) {
-                        selectedExpandedTabId = tab.id
-                        renderExpandedContent()
+        if (showHeaderTabs) {
+            for (tab in expandedTabs) {
+                val selected = tab.id == activeTab.id
+                val chip = TextView(root.context).apply {
+                    text = tab.label
+                    textSize = 11.5f
+                    setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                    setTextColor(if (selected) theme.primaryColor else theme.secondaryColor)
+                    setPadding(dp(hostCtx, 11), dp(hostCtx, 5), dp(hostCtx, 11), dp(hostCtx, 5))
+                    if (selected) {
+                        setBackgroundResource(theme.pillBgRes)
+                    }
+                    setOnClickListener {
+                        if (selectedExpandedTabId != tab.id) {
+                            selectedExpandedTabId = tab.id
+                            renderExpandedContent()
+                        }
                     }
                 }
+                val clp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginEnd = dp(hostCtx, 5)
+                }
+                tabBar.addView(chip, clp)
             }
-            val clp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                marginEnd = dp(hostCtx, 5)
-            }
-            tabBar.addView(chip, clp)
         }
 
         val pageDelivery = root.findViewById<View>(R.id.islandPageDelivery)
@@ -2403,12 +2746,27 @@ object IslandOverlayManager {
         expandedView = null
     }
 
-    private fun removeLockscreenLocked() {
-        mainHandler.removeCallbacks(lockscreenTicker)
+    private fun removeLockMusicHitboxLocked() {
+        val hit = lockMusicHitboxView ?: return
+        runCatching { activeWindowManager?.removeViewImmediate(hit) }
+        lockMusicHitboxView = null
+        lockMusicHitboxParams = null
+    }
+
+    private fun removeLockscreenViewOnlyLocked() {
         val view = lockscreenView ?: return
         runCatching { activeWindowManager?.removeViewImmediate(view) }
         lockscreenView = null
         lockscreenParams = null
+        lockscreenIsTouchable = false
+    }
+
+    private fun removeLockscreenLocked() {
+        mainHandler.removeCallbacks(lockscreenTicker)
+        removeLockMusicHitboxLocked()
+        removeLockscreenViewOnlyLocked()
+        isLockscreenMusicOpen = false
+        isDraggingLockMusicSeek = false
     }
 
     private fun detachAllViewsLocked() {
