@@ -1,17 +1,33 @@
 package com.thaitrungtin.docthongbao.core
 
+import android.app.PendingIntent
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 data class UnreadNotifEntry(
     val key: String,
     val packageName: String,
-    val postTimeMs: Long
+    val appName: String,
+    val title: String,
+    val body: String,
+    val postTimeMs: Long,
+    val messageCount: Int = 1,
+    val contentIntent: PendingIntent? = null
+)
+
+data class UnreadAppGroup(
+    val packageName: String,
+    val appName: String,
+    val count: Int,
+    val latestTitle: String,
+    val latestBody: String,
+    val latestTimeMs: Long,
+    val latestContentIntent: PendingIntent?,
+    val entries: List<UnreadNotifEntry>
 )
 
 /**
- * Pure-Kotlin filter for deciding which active notifications in the notification shade
- * represent genuine unread app notifications to show as app icons on the Dynamic Island Widget pill.
+ * Pure-Kotlin filter & per-app grouper for unread clearable notifications currently sitting in the shade.
  */
 object UnreadNotifFilter {
 
@@ -48,26 +64,38 @@ object UnreadNotifFilter {
     }
 
     /**
-     * Deduplicates unread notification entries by packageName, keeping newest first.
+     * Groups unread notifications by app package, computes accurate per-app unread count,
+     * preserves latest sender/message & PendingIntent, and sorts newest app first.
      */
-    fun distinctLatestPackages(entries: Collection<UnreadNotifEntry>, maxCount: Int = 8): List<String> {
+    fun groupByApp(entries: Collection<UnreadNotifEntry>, maxApps: Int = 8): List<UnreadAppGroup> {
         if (entries.isEmpty()) return emptyList()
-        val latestByPkg = HashMap<String, Long>()
+        val byPkg = HashMap<String, MutableList<UnreadNotifEntry>>()
         for (e in entries) {
-            val prev = latestByPkg[e.packageName]
-            if (prev == null || e.postTimeMs > prev) {
-                latestByPkg[e.packageName] = e.postTimeMs
-            }
+            byPkg.getOrPut(e.packageName) { ArrayList() }.add(e)
         }
-        return latestByPkg.entries
-            .sortedByDescending { it.value }
-            .take(maxCount)
-            .map { it.key }
+        return byPkg.values.map { list ->
+            val sorted = list.sortedByDescending { it.postTimeMs }
+            val latest = sorted.first()
+            val totalCount = sorted.sumOf { it.messageCount.coerceAtLeast(1) }
+            UnreadAppGroup(
+                packageName = latest.packageName,
+                appName = latest.appName.ifBlank { latest.packageName },
+                count = totalCount,
+                latestTitle = latest.title.ifBlank { latest.appName },
+                latestBody = latest.body,
+                latestTimeMs = latest.postTimeMs,
+                latestContentIntent = latest.contentIntent,
+                entries = sorted.take(5)
+            )
+        }.sortedByDescending { it.latestTimeMs }.take(maxApps)
     }
+
+    fun distinctLatestPackages(entries: Collection<UnreadNotifEntry>, maxCount: Int = 8): List<String> =
+        groupByApp(entries, maxCount).map { it.packageName }
 }
 
 /**
- * Live thread-safe store tracking unread clearable notifications currently sitting in the status bar.
+ * Live thread-safe store of active unread notifications (with per-app counts, titles, bodies & PendingIntents).
  */
 object UnreadNotifStore {
 
@@ -83,22 +111,16 @@ object UnreadNotifStore {
     }
 
     fun replaceAll(newEntries: List<UnreadNotifEntry>) {
-        val before = UnreadNotifFilter.distinctLatestPackages(entries.values)
         entries.clear()
         for (e in newEntries) {
             entries[e.key] = e
         }
-        val after = UnreadNotifFilter.distinctLatestPackages(entries.values)
-        if (before != after) {
-            notifyListeners()
-        }
+        notifyListeners()
     }
 
     fun onPosted(entry: UnreadNotifEntry) {
-        val prev = entries.put(entry.key, entry)
-        if (prev == null || prev.packageName != entry.packageName) {
-            notifyListeners()
-        }
+        entries[entry.key] = entry
+        notifyListeners()
     }
 
     fun onRemoved(key: String) {
@@ -106,6 +128,17 @@ object UnreadNotifStore {
             notifyListeners()
         }
     }
+
+    fun dismissApp(packageName: String) {
+        val keys = entries.values.filter { it.packageName == packageName }.map { it.key }
+        if (keys.isNotEmpty()) {
+            keys.forEach { entries.remove(it) }
+            notifyListeners()
+        }
+    }
+
+    fun groupedApps(maxApps: Int = 8): List<UnreadAppGroup> =
+        UnreadNotifFilter.groupByApp(entries.values, maxApps)
 
     fun distinctPackages(maxCount: Int = 8): List<String> =
         UnreadNotifFilter.distinctLatestPackages(entries.values, maxCount)

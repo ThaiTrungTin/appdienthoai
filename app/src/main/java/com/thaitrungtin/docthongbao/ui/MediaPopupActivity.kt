@@ -177,7 +177,7 @@ class MediaPopupActivity : AppCompatActivity() {
         val theme = HomeInfoWidgetProvider.resolveTheme(this, prefs.themeStyle, Calendar.getInstance())
         themeIsDark = theme.isDark
 
-        cardView.setBackgroundResource(theme.rootBgRes)
+        cardView.setBackgroundResource(theme.expandedCardBgRes)
         btnOutput.setBackgroundResource(theme.pillBgRes)
 
         tvTitle.setTextColor(theme.primaryColor)

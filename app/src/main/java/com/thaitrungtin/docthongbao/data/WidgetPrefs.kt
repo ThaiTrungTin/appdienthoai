@@ -9,7 +9,8 @@ enum class WidgetThemeStyle(val code: Int) {
     DARK(1),
     TRANSLUCENT(2),
     AUTO(3),
-    TIME_OF_DAY(4);
+    TIME_OF_DAY(4),
+    TRANSPARENT(5);
 
     companion object {
         fun fromCode(code: Int): WidgetThemeStyle =
@@ -131,6 +132,31 @@ class WidgetPrefs(context: Context) {
             .putInt(KEY_ISLAND_MEASURED_Y_DP, yDp.coerceIn(0, 48))
             .putInt(KEY_ISLAND_MEASURED_W_DP, wDp.coerceIn(64, 220))
             .putInt(KEY_ISLAND_MEASURED_H_DP, hDp.coerceIn(20, 50))
+            .apply()
+    }
+
+    var islandHasIdleMeasured: Boolean
+        get() = prefs.getBoolean(KEY_ISLAND_HAS_IDLE_MEASURED, false)
+        set(value) = prefs.edit().putBoolean(KEY_ISLAND_HAS_IDLE_MEASURED, value).apply()
+
+    var islandIdleYDp: Int
+        get() = prefs.getInt(KEY_ISLAND_IDLE_Y_DP, 9).coerceIn(0, 48)
+        set(value) = prefs.edit().putInt(KEY_ISLAND_IDLE_Y_DP, value.coerceIn(0, 48)).apply()
+
+    var islandIdleWDp: Int
+        get() = prefs.getInt(KEY_ISLAND_IDLE_W_DP, 94).coerceIn(50, 200)
+        set(value) = prefs.edit().putInt(KEY_ISLAND_IDLE_W_DP, value.coerceIn(50, 200)).apply()
+
+    var islandIdleHDp: Int
+        get() = prefs.getInt(KEY_ISLAND_IDLE_H_DP, 28).coerceIn(18, 48)
+        set(value) = prefs.edit().putInt(KEY_ISLAND_IDLE_H_DP, value.coerceIn(18, 48)).apply()
+
+    fun saveMeasuredIdleIsland(yDp: Int, wDp: Int, hDp: Int) {
+        prefs.edit()
+            .putBoolean(KEY_ISLAND_HAS_IDLE_MEASURED, true)
+            .putInt(KEY_ISLAND_IDLE_Y_DP, yDp.coerceIn(0, 48))
+            .putInt(KEY_ISLAND_IDLE_W_DP, wDp.coerceIn(50, 200))
+            .putInt(KEY_ISLAND_IDLE_H_DP, hDp.coerceIn(18, 48))
             .apply()
     }
 
@@ -279,6 +305,10 @@ class WidgetPrefs(context: Context) {
         private const val KEY_ISLAND_MEASURED_Y_DP = "island_measured_y_dp"
         private const val KEY_ISLAND_MEASURED_W_DP = "island_measured_w_dp"
         private const val KEY_ISLAND_MEASURED_H_DP = "island_measured_h_dp"
+        private const val KEY_ISLAND_HAS_IDLE_MEASURED = "island_has_idle_measured"
+        private const val KEY_ISLAND_IDLE_Y_DP = "island_idle_y_dp"
+        private const val KEY_ISLAND_IDLE_W_DP = "island_idle_w_dp"
+        private const val KEY_ISLAND_IDLE_H_DP = "island_idle_h_dp"
 
         private const val DEFAULT_LAT = 10.8231
         private const val DEFAULT_LON = 106.6297

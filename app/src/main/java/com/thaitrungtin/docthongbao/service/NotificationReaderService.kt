@@ -359,7 +359,24 @@ class NotificationReaderService : NotificationListenerService() {
             category = n.category
         )
         if (!ok) return null
-        return UnreadNotifEntry(key = sbn.key, packageName = pkg, postTimeMs = sbn.postTime)
+        val title = extractTitle(n).orEmpty()
+        if (NotificationFilter.isNoisyStatusTitle(title)) return null
+        val body = extractBody(n).orEmpty()
+        val msgStyleCount = runCatching {
+            NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)?.messages?.size ?: 0
+        }.getOrDefault(0)
+        val linesCount = n.extras?.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.size ?: 0
+        val count = maxOf(1, msgStyleCount, linesCount, n.number)
+        return UnreadNotifEntry(
+            key = sbn.key,
+            packageName = pkg,
+            appName = resolveAppLabel(pkg),
+            title = title,
+            body = body,
+            postTimeMs = sbn.postTime,
+            messageCount = count.coerceAtMost(99),
+            contentIntent = n.contentIntent
+        )
     }
 
     private fun feedDeliveryTracker(sbn: StatusBarNotification) {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <!-- Adaptive transparent glass for LIGHT wallpapers (paired with crisp dark text) -->
+    <solid android:color="#24FFFFFF" />
+    <stroke
+        android:width="0.9dp"
+        android:color="#52FFFFFF" />
+    <corners android:radius="26dp" />
+</shape>

@@ -1,6 +1,8 @@
 package com.thaitrungtin.docthongbao.widget
 
 import android.app.PendingIntent
+import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.bluetooth.BluetoothA2dp
@@ -59,7 +61,8 @@ internal data class ResolvedWidgetTheme(
     val pillBgRes: Int,
     val primaryColor: Int,
     val secondaryColor: Int,
-    val trackColor: Int
+    val trackColor: Int,
+    val expandedCardBgRes: Int = rootBgRes
 )
 
 class HomeInfoWidgetProvider : AppWidgetProvider() {
@@ -355,9 +358,49 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        fun isWallpaperLight(context: Context): Boolean? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
+            val colors = runCatching {
+                WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+            }.getOrNull() ?: return null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val hints = colors.colorHints
+                if ((hints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0) return true
+                if ((hints and WallpaperColors.HINT_SUPPORTS_DARK_THEME) != 0) return false
+            }
+            val pLum = colors.primaryColor.luminance()
+            val sLum = colors.secondaryColor?.luminance() ?: pLum
+            return (pLum * 0.65f + sLum * 0.35f) >= 0.52f
+        }
+
         internal fun resolveTheme(context: Context, style: WidgetThemeStyle, now: Calendar): ResolvedWidgetTheme {
             val sysDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
+            if (style == WidgetThemeStyle.TRANSPARENT) {
+                val wallpaperLight = isWallpaperLight(context) ?: !sysDark
+                val isDark = !wallpaperLight
+                return if (isDark) {
+                    ResolvedWidgetTheme(
+                        isDark = true,
+                        rootBgRes = R.drawable.bg_widget_transparent_dark,
+                        pillBgRes = R.drawable.bg_widget_pill_trans_dark,
+                        primaryColor = Color.parseColor("#F8FAFC"),
+                        secondaryColor = Color.parseColor("#E2E8F0"),
+                        trackColor = WidgetColorPalette.trackColor(true),
+                        expandedCardBgRes = R.drawable.bg_island_glass_dark
+                    )
+                } else {
+                    ResolvedWidgetTheme(
+                        isDark = false,
+                        rootBgRes = R.drawable.bg_widget_transparent_light,
+                        pillBgRes = R.drawable.bg_widget_pill_trans_light,
+                        primaryColor = Color.parseColor("#0F172A"),
+                        secondaryColor = Color.parseColor("#334155"),
+                        trackColor = WidgetColorPalette.trackColor(false),
+                        expandedCardBgRes = R.drawable.bg_island_glass_light
+                    )
+                }
+            }
             val (isDark, rootBgRes, pillBgRes) = when (style) {
                 WidgetThemeStyle.LIGHT -> Triple(
                     false, R.drawable.bg_widget_light, R.drawable.bg_widget_pill_light
@@ -389,11 +432,14 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                         )
                     }
                 }
+                WidgetThemeStyle.TRANSPARENT -> Triple(
+                    true, R.drawable.bg_widget_transparent_dark, R.drawable.bg_widget_pill_trans_dark
+                )
             }
             val primary = if (isDark) Color.parseColor("#F3F4F6") else Color.parseColor("#111827")
             val secondary = if (isDark) Color.parseColor("#CBD5E1") else Color.parseColor("#4B5563")
             val track = WidgetColorPalette.trackColor(isDark)
-            return ResolvedWidgetTheme(isDark, rootBgRes, pillBgRes, primary, secondary, track)
+            return ResolvedWidgetTheme(isDark, rootBgRes, pillBgRes, primary, secondary, track, rootBgRes)
         }
 
         private fun buildRemoteViews(context: Context): RemoteViews {

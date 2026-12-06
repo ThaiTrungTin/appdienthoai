@@ -136,7 +136,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="@string/widget_theme_light"
-                    android:textSize="11.5sp" />
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/optWidgetDark"
@@ -147,7 +147,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="@string/widget_theme_dark"
-                    android:textSize="11.5sp" />
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/optWidgetTranslucent"
@@ -158,29 +158,49 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="@string/widget_theme_translucent"
-                    android:textSize="11.5sp" />
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_segment_group"
+                android:orientation="horizontal"
+                android:padding="2dp">
+
+                <TextView
+                    android:id="@+id/optWidgetTransparent"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="@string/widget_theme_transparent"
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/optWidgetAuto"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="1.15"
+                    android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
                     android:text="@string/widget_theme_auto"
-                    android:textSize="11.5sp" />
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/optWidgetTimeOfDay"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="1.15"
+                    android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
                     android:text="@string/widget_theme_time"
-                    android:textSize="11.5sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <TextView
@@ -577,7 +597,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Kích thước viên thuốc theo máy"
+                                android:text="Kích thước khi phát nhạc"
                                 android:textColor="@color/text_primary"
                                 android:textSize="13.5sp"
                                 android:textStyle="bold" />
@@ -599,11 +619,63 @@
                             android:background="@drawable/bg_button_primary"
                             android:clickable="true"
                             android:focusable="true"
-                            android:paddingHorizontal="14dp"
+                            android:paddingHorizontal="13dp"
                             android:paddingVertical="8dp"
-                            android:text="Đo theo máy"
+                            android:text="Đo khi nhạc"
                             android:textColor="@color/accent_on"
-                            android:textSize="13sp"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="12dp"
+                        android:background="@color/border_line" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Kích thước khi không phát nhạc"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13.5sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvIslandIdleMeasureStatus"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Mặc định gọn quanh lỗ camera"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/btnCalibrateIslandIdle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_button_outline"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:paddingHorizontal="13dp"
+                            android:paddingVertical="8dp"
+                            android:text="Chỉnh không nhạc"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12.5sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 

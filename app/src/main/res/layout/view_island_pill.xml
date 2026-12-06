@@ -2,61 +2,45 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/islandPillRoot"
     android:layout_width="104dp"
-    android:layout_height="27dp"
+    android:layout_height="28dp"
     android:background="@drawable/bg_island_pill"
+    android:clipChildren="true"
+    android:clipToPadding="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="6dp">
+    android:paddingHorizontal="7dp">
 
-    <!-- Left Wing (beside left edge of punch-hole camera) -->
+    <!-- Left Wing: Unread app icon (slides up sequentially) / Headset icon / Thermometer icon / Delivery / Art -->
     <LinearLayout
         android:id="@+id/islandPillLeft"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
+        android:clipChildren="true"
         android:gravity="start|center_vertical"
         android:orientation="horizontal">
 
-        <!-- Single icon for Delivery / Music -->
         <ImageView
             android:id="@+id/islandPillIcon"
-            android:layout_width="17dp"
-            android:layout_height="17dp"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
             android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:visibility="gone" />
-
-        <!-- Unread notification app icons (left side of Widget pill) -->
-        <ImageView
-            android:id="@+id/islandNotifL0"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:visibility="gone" />
-
-        <ImageView
-            android:id="@+id/islandNotifL1"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_marginStart="3dp"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:visibility="gone" />
+            android:scaleType="fitCenter" />
     </LinearLayout>
 
-    <!-- Compact center spacer aligned directly over the front punch-hole camera -->
+    <!-- Clear center spacer aligned directly over the front punch-hole camera -->
     <View
         android:id="@+id/islandCameraSpacer"
         android:layout_width="24dp"
         android:layout_height="18dp" />
 
-    <!-- Right Wing (beside right edge of punch-hole camera) -->
+    <!-- Right Wing: Per-app unread count (slides up synced) / Headset % / Temp ° / Delivery ETA / Music EQ -->
     <LinearLayout
         android:id="@+id/islandPillRight"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
+        android:clipChildren="true"
         android:gravity="end|center_vertical"
         android:orientation="horizontal">
 
@@ -140,39 +124,9 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text=""
+            android:text="35.2°"
             android:textColor="#4ADE80"
-            android:textSize="10.5sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <!-- Unread notification app icons (right side of Widget pill) -->
-        <ImageView
-            android:id="@+id/islandNotifR0"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:visibility="gone" />
-
-        <ImageView
-            android:id="@+id/islandNotifR1"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_marginStart="3dp"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/islandNotifMore"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="2dp"
-            android:text="+2"
-            android:textColor="#D1D5DB"
-            android:textSize="9.5sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
+            android:textSize="11sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

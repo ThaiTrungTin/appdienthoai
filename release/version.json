@@ -1,6 +1,6 @@
 {
-  "versionCode": 28,
-  "versionName": "2.11.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.11.0.apk",
-  "notes": "- Gỡ bỏ hoàn toàn 2 thanh trượt căn chỉnh thủ công gây lệch tầng, thay bằng chức năng Đo viên thuốc theo máy ngay trong tab Widget.\n- Khi bấm Đo theo máy: hiện khung viền xanh trong suốt nhìn xuyên qua trực tiếp xuống viên thuốc nhạc gốc HyperOS bên dưới, kèm nút Tự đo máy (tự đọc cửa sổ hệ thống / tọa độ lỗ camera phần cứng DisplayCutout) và các nút tinh chỉnh Lên-Xuống (Y) · Rộng-Hẹp (W) · Dày-Mỏng (H) đến từng 1 dp.\n- Sau khi Lưu chuẩn, khi lật sang Widget/Đơn hàng lúc đang phát nhạc, viên thuốc đen sẽ khớp khít 1:1 với viên thuốc nhạc gốc của máy (hết sạch tình trạng 2 viên chồng lệch nhau như trước)."
+  "versionCode": 29,
+  "versionName": "2.12.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.12.0.apk",
+  "notes": "- Tách riêng 2 bộ kích thước Đảo thông minh bằng khung đo trong suốt: Kích thước khi phát nhạc (ôm khít 1:1 đảo nhạc gốc) và Kích thước khi không phát nhạc (tự chỉnh gọn theo ý thích).\n- Nâng cấp viên thuốc Thông báo chưa đọc: icon app bên trái tự trượt lên lần lượt đồng bộ với số đếm tin nhắn chưa đọc bên phải; chạm lần 1 xem ngay nội dung tin nhắn trên thẻ bung to (hỗ trợ chuyển qua lại các app), chạm lần 2 vào tin nhắn mở thẳng cuộc trò chuyện trong app đó.\n- Hỗ trợ vuốt qua nhiều tab thông minh theo thứ tự ưu tiên: Thông báo chưa đọc → Tai nghe (trái icon tai nghe · phải % pin) → Nhiệt độ pin & Widget (trái icon nhiệt kế · phải nhiệt độ đổi màu theo mức nhiệt) → Ẩn.\n- Thêm giao diện Trong suốt cho Widget (kính trong suốt tự nhận diện hình nền Sáng hay Tối của máy để chọn chữ đen/trắng sắc nét phù hợp) cùng bộ chọn 6 chế độ màu xếp gọn 2 hàng."
 }

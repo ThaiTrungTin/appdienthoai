@@ -1176,87 +1176,70 @@ class NotificationCoreTest {
             UnreadNotifFilter.shouldInclude("com.zing.zalo", "com.thaitrungtin.docthongbao", true, false, false, true, "msg")
         )
 
-        // Deduplicates by package & sorts newest-first
+        // Groups by package with accurate per-app unread count & newest-first order
         val list = listOf(
-            UnreadNotifEntry("k1", "com.zing.zalo", 1000L),
-            UnreadNotifEntry("k2", "com.facebook.orca", 3000L),
-            UnreadNotifEntry("k3", "com.zing.zalo", 5000L),
-            UnreadNotifEntry("k4", "com.google.android.gm", 2000L)
+            UnreadNotifEntry("k1", "com.zing.zalo", "Zalo", "Minh", "Alo", 1000L, messageCount = 2),
+            UnreadNotifEntry("k2", "com.facebook.orca", "Messenger", "An", "Đi ăn không", 3000L, messageCount = 1),
+            UnreadNotifEntry("k3", "com.zing.zalo", "Zalo", "Lan", "Gửi ảnh nhé", 5000L, messageCount = 3),
+            UnreadNotifEntry("k4", "com.google.android.gm", "Gmail", "Bank", "Sao kê", 2000L, messageCount = 1)
         )
         assertEquals(
             listOf("com.zing.zalo", "com.facebook.orca", "com.google.android.gm"),
             UnreadNotifFilter.distinctLatestPackages(list)
         )
+        val grouped = UnreadNotifFilter.groupByApp(list)
+        assertEquals(3, grouped.size)
+        assertEquals("com.zing.zalo", grouped[0].packageName)
+        assertEquals(5, grouped[0].count) // 2 + 3 unread messages in Zalo
+        assertEquals("Lan", grouped[0].latestTitle)
+        assertEquals("Gửi ảnh nhé", grouped[0].latestBody)
+        assertEquals(1, grouped[1].count)
+        assertEquals("Messenger", grouped[1].appName)
     }
 
     @Test
-    fun islandCycleStateYieldsToNativeMusicFlipsInOneSwipeAndMatchesMeasuredGeometry() {
+    fun islandCycleStateYieldsToNativeMusicAndUsesDualMeasuredProfiles() {
         val state = IslandCycleState()
-        val pages = listOf("widget")
+        val pages = listOf("unread", "headset", "temp_widget")
+        val musicProfile = IslandPillGeometry(yDp = 9, widthDp = 114, heightDp = 34)
+        val idleProfile = IslandPillGeometry(yDp = 11, widthDp = 88, heightDp = 26)
 
-        // 1. Idle (no music): pill is compact (54dp) & vertically centered on measured camera axis (Y=9, H=34 -> compactH=30, Y=11)
+        // 1. No music active -> uses exact user-calibrated IDLE profile (88x26 at Y=11)
         state.syncMusicTransition(isMusicActive = false, yieldNativeMusic = true, hasActiveDelivery = false)
         assertFalse(state.isHidden)
-        val compactGeom = IslandCycleState.computePillGeometry(
-            isHidden = false,
-            contentWidthDp = 54,
-            measuredYDp = 9,
-            measuredWDp = 114,
-            measuredHDp = 34,
-            isMusicActive = false
-        )
-        assertEquals(54, compactGeom.widthDp)
-        assertEquals(30, compactGeom.heightDp)
-        assertEquals(11, compactGeom.yDp)
+        val idleGeom = IslandCycleState.computePillGeometry(false, musicProfile, idleProfile, isMusicActive = false)
+        assertEquals(88, idleGeom.widthDp)
+        assertEquals(26, idleGeom.heightDp)
+        assertEquals(11, idleGeom.yDp)
 
-        // 2. Music starts -> automatically yields (invisible 44dp camera hitbox at exact measured Y & H)
+        // 2. Music starts -> automatically yields (invisible 44dp camera hitbox at music Y & H)
         state.syncMusicTransition(isMusicActive = true, yieldNativeMusic = true, hasActiveDelivery = false)
         assertTrue(state.isHidden)
         assertTrue(state.autoYieldedForMusic)
-        val hiddenGeom = IslandCycleState.computePillGeometry(
-            isHidden = true,
-            contentWidthDp = 54,
-            measuredYDp = 9,
-            measuredWDp = 114,
-            measuredHDp = 34,
-            isMusicActive = true
-        )
+        val hiddenGeom = IslandCycleState.computePillGeometry(true, musicProfile, idleProfile, isMusicActive = true)
         assertEquals(44, hiddenGeom.widthDp)
         assertEquals(9, hiddenGeom.yDp)
         assertEquals(34, hiddenGeom.heightDp)
 
-        // 3. One swipe across camera -> flips straight to Widget using EXACT measured native footprint (Y=9, W=114, H=34)
-        val revealed = state.swipePill(pages, delta = 1, isMusicActive = true, yieldNativeMusic = true)
-        assertTrue(revealed)
-        assertFalse(state.isHidden)
-        assertEquals("widget", state.selectedPageId)
-        val coverGeom = IslandCycleState.computePillGeometry(
-            isHidden = false,
-            contentWidthDp = 74,
-            measuredYDp = 9,
-            measuredWDp = 114,
-            measuredHDp = 34,
-            isMusicActive = true
-        )
-        assertEquals(9, coverGeom.yDp)
+        // 3. Swipe 1 -> Unread tab using exact MUSIC profile (114x34 at Y=9); Swipe 2 -> Headset; Swipe 3 -> TempWidget; Swipe 4 -> Hidden!
+        assertTrue(state.swipePill(pages, 1, isMusicActive = true, yieldNativeMusic = true))
+        assertEquals("unread", state.selectedPageId)
+        val coverGeom = IslandCycleState.computePillGeometry(false, musicProfile, idleProfile, isMusicActive = true)
         assertEquals(114, coverGeom.widthDp)
         assertEquals(34, coverGeom.heightDp)
+        assertEquals(9, coverGeom.yDp)
 
-        // 4. One more swipe -> yields straight back to HyperOS native Music Island!
-        state.swipePill(pages, delta = 1, isMusicActive = true, yieldNativeMusic = true)
+        assertFalse(state.swipePill(pages, 1, isMusicActive = true, yieldNativeMusic = true))
+        assertEquals("headset", state.selectedPageId)
+        assertFalse(state.swipePill(pages, 1, isMusicActive = true, yieldNativeMusic = true))
+        assertEquals("temp_widget", state.selectedPageId)
+        assertFalse(state.swipePill(pages, 1, isMusicActive = true, yieldNativeMusic = true))
         assertTrue(state.isHidden)
         assertTrue(state.autoYieldedForMusic)
 
-        // 5. Music app closes -> compact pill restores automatically!
+        // 4. Music closes -> automatically restores back to idle pill!
         state.syncMusicTransition(isMusicActive = false, yieldNativeMusic = true, hasActiveDelivery = false)
         assertFalse(state.isHidden)
         assertFalse(state.autoYieldedForMusic)
-
-        // 6. Manual hide when NO music -> stays hidden until user swipes again
-        state.swipePill(pages, delta = 1, isMusicActive = false, yieldNativeMusic = true)
-        assertTrue(state.isHidden)
-        assertFalse(state.autoYieldedForMusic)
-        state.syncMusicTransition(isMusicActive = false, yieldNativeMusic = true, hasActiveDelivery = false)
-        assertTrue(state.isHidden)
     }
 }

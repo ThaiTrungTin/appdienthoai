@@ -137,6 +137,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var optWidgetLight: TextView
     private lateinit var optWidgetDark: TextView
     private lateinit var optWidgetTranslucent: TextView
+    private lateinit var optWidgetTransparent: TextView
     private lateinit var optWidgetAuto: TextView
     private lateinit var optWidgetTimeOfDay: TextView
     private lateinit var tvWidgetThemeHint: TextView
@@ -167,6 +168,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swIslandAlwaysIdle: SwitchCompat
     private lateinit var tvIslandMeasureStatus: TextView
     private lateinit var btnCalibrateIsland: TextView
+    private lateinit var tvIslandIdleMeasureStatus: TextView
+    private lateinit var btnCalibrateIslandIdle: TextView
     private lateinit var btnTestIslandDelivery: TextView
 
     // Home views
@@ -1327,6 +1330,7 @@ class MainActivity : AppCompatActivity() {
         optWidgetLight = findViewById(R.id.optWidgetLight)
         optWidgetDark = findViewById(R.id.optWidgetDark)
         optWidgetTranslucent = findViewById(R.id.optWidgetTranslucent)
+        optWidgetTransparent = findViewById(R.id.optWidgetTransparent)
         optWidgetAuto = findViewById(R.id.optWidgetAuto)
         optWidgetTimeOfDay = findViewById(R.id.optWidgetTimeOfDay)
         tvWidgetThemeHint = findViewById(R.id.tvWidgetThemeHint)
@@ -1356,6 +1360,8 @@ class MainActivity : AppCompatActivity() {
         swIslandAlwaysIdle = findViewById(R.id.swIslandAlwaysIdle)
         tvIslandMeasureStatus = findViewById(R.id.tvIslandMeasureStatus)
         btnCalibrateIsland = findViewById(R.id.btnCalibrateIsland)
+        tvIslandIdleMeasureStatus = findViewById(R.id.tvIslandIdleMeasureStatus)
+        btnCalibrateIslandIdle = findViewById(R.id.btnCalibrateIslandIdle)
         btnTestIslandDelivery = findViewById(R.id.btnTestIslandDelivery)
 
         btnPinWidget.setOnClickListener { requestPinHomeWidget() }
@@ -1364,6 +1370,7 @@ class MainActivity : AppCompatActivity() {
         optWidgetLight.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.LIGHT) }
         optWidgetDark.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.DARK) }
         optWidgetTranslucent.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.TRANSLUCENT) }
+        optWidgetTransparent.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.TRANSPARENT) }
         optWidgetAuto.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.AUTO) }
         optWidgetTimeOfDay.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.TIME_OF_DAY) }
 
@@ -1451,7 +1458,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnCalibrateIsland.setOnClickListener {
-            IslandOverlayManager.startCalibrationMode(this) {
+            IslandOverlayManager.startCalibrationMode(this, forMusic = true) {
+                runOnUiThread {
+                    if (!isDestroyed) refreshWidgetTabUi()
+                }
+            }
+        }
+
+        btnCalibrateIslandIdle.setOnClickListener {
+            IslandOverlayManager.startCalibrationMode(this, forMusic = false) {
                 runOnUiThread {
                     if (!isDestroyed) refreshWidgetTabUi()
                 }
@@ -1512,15 +1527,29 @@ class MainActivity : AppCompatActivity() {
         styleToggleOption(optWidgetLight, style == WidgetThemeStyle.LIGHT)
         styleToggleOption(optWidgetDark, style == WidgetThemeStyle.DARK)
         styleToggleOption(optWidgetTranslucent, style == WidgetThemeStyle.TRANSLUCENT)
+        styleToggleOption(optWidgetTransparent, style == WidgetThemeStyle.TRANSPARENT)
         styleToggleOption(optWidgetAuto, style == WidgetThemeStyle.AUTO)
         styleToggleOption(optWidgetTimeOfDay, style == WidgetThemeStyle.TIME_OF_DAY)
 
-        if (style == WidgetThemeStyle.TIME_OF_DAY) {
-            val slot = WidgetColorPalette.timeOfDaySlot(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
-            tvWidgetThemeHint.visibility = View.VISIBLE
-            tvWidgetThemeHint.text = "Đang áp dụng: ${slot.labelVi} (tự đổi Bình minh · Ban ngày · Hoàng hôn · Ban đêm)"
-        } else {
-            tvWidgetThemeHint.visibility = View.GONE
+        when (style) {
+            WidgetThemeStyle.TIME_OF_DAY -> {
+                val slot = WidgetColorPalette.timeOfDaySlot(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+                tvWidgetThemeHint.visibility = View.VISIBLE
+                tvWidgetThemeHint.text = "Đang áp dụng: ${slot.labelVi} (tự đổi Bình minh · Ban ngày · Hoàng hôn · Ban đêm)"
+            }
+            WidgetThemeStyle.TRANSPARENT -> {
+                val wpLight = HomeInfoWidgetProvider.isWallpaperLight(this)
+                val wpDesc = when (wpLight) {
+                    true -> "Hình nền SÁNG → chữ tối kính trong suốt"
+                    false -> "Hình nền TỐI → chữ sáng kính trong suốt"
+                    null -> "Tự nhận diện theo giao diện sáng/tối của máy"
+                }
+                tvWidgetThemeHint.visibility = View.VISIBLE
+                tvWidgetThemeHint.text = "Trong suốt thích ứng: $wpDesc"
+            }
+            else -> {
+                tvWidgetThemeHint.visibility = View.GONE
+            }
         }
     }
 
@@ -1637,13 +1666,24 @@ class MainActivity : AppCompatActivity() {
 
         if (widgetPrefs.islandHasMeasured) {
             tvIslandMeasureStatus.text =
-                "Đã đo khớp máy: ${widgetPrefs.islandMeasuredWDp}×${widgetPrefs.islandMeasuredHDp} dp · Y ${widgetPrefs.islandMeasuredYDp} dp"
+                "Đã đo: ${widgetPrefs.islandMeasuredWDp}×${widgetPrefs.islandMeasuredHDp} dp · Y ${widgetPrefs.islandMeasuredYDp} dp"
             tvIslandMeasureStatus.setTextColor(okColor)
             btnCalibrateIsland.text = "Đo lại"
         } else {
-            tvIslandMeasureStatus.text = "Chưa đo · Bật nhạc rồi bấm Đo theo máy để khớp khít 100%"
+            tvIslandMeasureStatus.text = "Chưa đo · Bật nhạc rồi bấm Đo khi nhạc"
             tvIslandMeasureStatus.setTextColor(secondaryColor)
-            btnCalibrateIsland.text = "Đo theo máy"
+            btnCalibrateIsland.text = "Đo khi nhạc"
+        }
+
+        if (widgetPrefs.islandHasIdleMeasured) {
+            tvIslandIdleMeasureStatus.text =
+                "Đã chỉnh: ${widgetPrefs.islandIdleWDp}×${widgetPrefs.islandIdleHDp} dp · Y ${widgetPrefs.islandIdleYDp} dp"
+            tvIslandIdleMeasureStatus.setTextColor(okColor)
+            btnCalibrateIslandIdle.text = "Chỉnh lại"
+        } else {
+            tvIslandIdleMeasureStatus.text = "Mặc định gọn quanh camera · Chạm để tự chỉnh"
+            tvIslandIdleMeasureStatus.setTextColor(secondaryColor)
+            btnCalibrateIslandIdle.text = "Chỉnh không nhạc"
         }
     }
 
