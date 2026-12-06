@@ -68,6 +68,16 @@ data class HeadsetStatus(
     fun hasDetailedBattery(): Boolean =
         leftPercent != null || rightPercent != null || casePercent != null
 
+    /**
+     * Best single representative battery % for progress bar & color coding.
+     */
+    fun effectivePercent(): Int? {
+        if (batteryPercent != null) return batteryPercent
+        val ears = listOfNotNull(leftPercent, rightPercent)
+        if (ears.isNotEmpty()) return ears.min()
+        return casePercent
+    }
+
     fun formatCompactBattery(): String {
         val parts = ArrayList<String>(3)
         leftPercent?.let { parts.add("T:$it%") }
@@ -76,6 +86,20 @@ data class HeadsetStatus(
         if (parts.isNotEmpty()) return parts.joinToString(" · ")
         batteryPercent?.let { return "Pin $it%" }
         return if (isWired) "Tai nghe dây" else "Đã kết nối"
+    }
+
+    /**
+     * Ultra-compact right-side badge for the single-line headset tile on the widget.
+     */
+    fun formatWidgetBadge(): String {
+        if (!connected) return "Chưa kết nối"
+        val parts = ArrayList<String>(3)
+        leftPercent?.let { parts.add("T$it") }
+        rightPercent?.let { parts.add("P$it") }
+        casePercent?.let { parts.add("H$it") }
+        if (parts.isNotEmpty()) return parts.joinToString(" ")
+        batteryPercent?.let { return "$it%" }
+        return if (isWired) "Dây" else "Bật"
     }
 }
 

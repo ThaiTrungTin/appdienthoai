@@ -835,5 +835,76 @@ class NotificationCoreTest {
 
         val wiredHs = HeadsetStatus(connected = true, name = "Tai nghe dây", batteryPercent = null, isWired = true)
         assertEquals("Tai nghe dây", wiredHs.formatCompactBattery())
+        assertEquals("Dây", wiredHs.formatWidgetBadge())
+
+        assertEquals("T80 P90 H50", detailedHs.formatWidgetBadge())
+        assertEquals(85, detailedHs.effectivePercent())
+        assertEquals("75%", singleHs.formatWidgetBadge())
+        assertEquals("Chưa kết nối", HeadsetStatus(false, "", null).formatWidgetBadge())
+    }
+
+    @Test
+    fun weatherParserParsesHumidityWindCompassAndOemRange() {
+        val sampleJson = """
+            {
+              "current": {
+                "temperature_2m": 28.1,
+                "relative_humidity_2m": 91,
+                "apparent_temperature": 34.8,
+                "weather_code": 3,
+                "is_day": 0,
+                "wind_speed_10m": 7.8,
+                "wind_direction_10m": 135
+              },
+              "daily": {
+                "time": ["2026-12-07"],
+                "weather_code": [3],
+                "temperature_2m_max": [34.0],
+                "temperature_2m_min": [25.0],
+                "precipitation_probability_max": [40]
+              }
+            }
+        """.trimIndent()
+
+        val snap = WeatherParser.parseOpenMeteoJson(sampleJson, "Thủ Đức, TP. HCM", 1_700_000_000_000L)
+        assertNotNull(snap)
+        assertEquals(28, snap!!.currentTemp)
+        assertEquals(91, snap.humidity)
+        assertEquals(35, snap.feelsLike)
+        assertEquals(7.8f, snap.windSpeedKmh, 0.01f)
+        assertEquals(135, snap.windDirectionDeg)
+        assertEquals("Đông Nam", WeatherParser.windDirectionVi(snap.windDirectionDeg))
+        assertEquals("Bắc", WeatherParser.windDirectionVi(0))
+        assertEquals("Tây Bắc", WeatherParser.windDirectionVi(315))
+        assertEquals(25 to 34, WeatherParser.parseTemperatureRange("34°/25°"))
+        assertEquals(25 to 34, WeatherParser.parseTemperatureRange("25~34"))
+    }
+
+    @Test
+    fun widgetSemanticColorsReflectBatteryTempRamStorageAndHeadsetLevels() {
+        // Battery: <=20 Red, 21..45 Amber, >=46 Green
+        assertEquals(WidgetColorPalette.RED_LIGHT, WidgetColorPalette.batteryColor(15, false))
+        assertEquals(WidgetColorPalette.AMBER_LIGHT, WidgetColorPalette.batteryColor(34, false))
+        assertEquals(WidgetColorPalette.GREEN_LIGHT, WidgetColorPalette.batteryColor(80, false))
+
+        // Temperature: <34 Sky, 34..<38 Green, 38..<40.5 Amber, >=40.5 Red
+        assertEquals(WidgetColorPalette.SKY_LIGHT, WidgetColorPalette.temperatureColor(31.5f, false))
+        assertEquals(WidgetColorPalette.GREEN_LIGHT, WidgetColorPalette.temperatureColor(36.0f, false))
+        assertEquals(WidgetColorPalette.AMBER_LIGHT, WidgetColorPalette.temperatureColor(39.0f, false))
+        assertEquals(WidgetColorPalette.RED_LIGHT, WidgetColorPalette.temperatureColor(40.6f, false))
+
+        // RAM & Storage load levels
+        assertEquals(WidgetColorPalette.BLUE_LIGHT, WidgetColorPalette.ramColor(61, false))
+        assertEquals(WidgetColorPalette.AMBER_LIGHT, WidgetColorPalette.ramColor(75, false))
+        assertEquals(WidgetColorPalette.RED_LIGHT, WidgetColorPalette.ramColor(88, false))
+
+        assertEquals(WidgetColorPalette.TEAL_LIGHT, WidgetColorPalette.storageColor(25, false))
+        assertEquals(WidgetColorPalette.AMBER_LIGHT, WidgetColorPalette.storageColor(82, false))
+        assertEquals(WidgetColorPalette.RED_LIGHT, WidgetColorPalette.storageColor(94, false))
+
+        // Headset state colors
+        assertEquals(WidgetColorPalette.MUTED_LIGHT, WidgetColorPalette.headsetColor(false, null, false))
+        assertEquals(WidgetColorPalette.GREEN_LIGHT, WidgetColorPalette.headsetColor(true, 100, false))
+        assertEquals(WidgetColorPalette.RED_LIGHT, WidgetColorPalette.headsetColor(true, 18, false))
     }
 }

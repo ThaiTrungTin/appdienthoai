@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
@@ -62,6 +63,36 @@ object WeatherParser {
         else -> if (isDay) WeatherIconType.PARTLY_DAY else WeatherIconType.PARTLY_NIGHT
     }
 
+    fun windDirectionVi(degrees: Int): String {
+        val norm = ((degrees % 360) + 360) % 360
+        val idx = ((norm + 22.5) / 45.0).toInt() % 8
+        return when (idx) {
+            0 -> "Bắc"
+            1 -> "Đông Bắc"
+            2 -> "Đông"
+            3 -> "Đông Nam"
+            4 -> "Nam"
+            5 -> "Tây Nam"
+            6 -> "Tây"
+            else -> "Tây Bắc"
+        }
+    }
+
+    fun windDirectionShortVi(degrees: Int): String {
+        val norm = ((degrees % 360) + 360) % 360
+        val idx = ((norm + 22.5) / 45.0).toInt() % 8
+        return when (idx) {
+            0 -> "Bắc"
+            1 -> "Đ.Bắc"
+            2 -> "Đông"
+            3 -> "Đ.Nam"
+            4 -> "Nam"
+            5 -> "T.Nam"
+            6 -> "Tây"
+            else -> "T.Bắc"
+        }
+    }
+
     /**
      * Formats Vietnamese District (Quận/Huyện/TP thuộc tỉnh) + Province/City cleanly:
      * e.g. "Thành phố Thủ Đức" + "Thành phố Hồ Chí Minh" -> "Thủ Đức, TP. HCM"
@@ -91,7 +122,6 @@ object WeatherParser {
         var s = raw?.trim().orEmpty()
         if (s.isEmpty()) return ""
 
-        // Keep numeric districts like "Quận 1", "Quận 7", "District 7" -> "Quận 7"
         val engNumDistrict = Regex("""^District\s+(\d+)$""", RegexOption.IGNORE_CASE).matchEntire(s)
         if (engNumDistrict != null) {
             return "Quận ${engNumDistrict.groupValues[1]}"
@@ -100,7 +130,6 @@ object WeatherParser {
             return s
         }
 
-        // Remove verbose administrative prefixes for named districts/cities/towns
         val prefixes = listOf(
             "Thành phố ", "TP. ", "TP ", "Quận ", "Huyện ", "Thị xã ",
             "Phường ", "Xã ", "Thị trấn "
@@ -111,7 +140,6 @@ object WeatherParser {
                 break
             }
         }
-        // Clean English trailing "District" / "City"
         s = s.replace(Regex("""\s+(District|City|Town)$""", RegexOption.IGNORE_CASE), "").trim()
         return s
     }
@@ -134,7 +162,8 @@ object WeatherParser {
     }
 
     /**
-     * Pure-Kotlin parser for Open-Meteo forecast JSON (zero external libraries, JVM unit-testable).
+     * Pure-Kotlin parser for Open-Meteo forecast JSON including humidity, feels-like,
+     * wind speed, wind direction (for live wind compass), and today's min/max range.
      */
     fun parseOpenMeteoJson(
         rawJson: String,
@@ -149,6 +178,10 @@ object WeatherParser {
         val curCode = extractNumber(currentSection, "weather_code")?.roundToInt() ?: 1
         val isDayNum = extractNumber(currentSection, "is_day")?.roundToInt()
         val isDay = if (isDayNum != null) isDayNum != 0 else fallbackIsDay
+        val humidity = extractNumber(currentSection, "relative_humidity_2m")?.roundToInt()?.coerceIn(0, 100) ?: -1
+        val feelsLike = extractNumber(currentSection, "apparent_temperature")?.roundToInt() ?: Int.MIN_VALUE
+        val windSpeed = extractNumber(currentSection, "wind_speed_10m")?.toFloat()?.coerceAtLeast(0f) ?: 0f
+        val windDir = extractNumber(currentSection, "wind_direction_10m")?.roundToInt() ?: 0
 
         val dates = extractStringArray(dailySection, "time")
         val codes = extractNumberArray(dailySection, "weather_code")
@@ -175,6 +208,11 @@ object WeatherParser {
             currentTemp = curTemp,
             currentCode = curCode,
             isDay = isDay,
+            humidity = humidity,
+            feelsLike = feelsLike,
+            windSpeedKmh = windSpeed,
+            windDirectionDeg = ((windDir % 360) + 360) % 360,
+            sourceLabel = "Open-Meteo",
             days = days,
             updatedAtMs = nowMs
         )
@@ -182,19 +220,32 @@ object WeatherParser {
 
     /**
      * Parses district + province from an OpenStreetMap Nominatim reverse-geocode JSON response.
+     * Strictly prioritizes city_district / county / town (Quận/Huyện/TP Thủ Đức) over suburb/ward.
      */
     fun parseNominatimDistrictProvince(rawJson: String): String? {
         val addressObj = extractObject(rawJson, "address") ?: return null
         val district = extractSimpleString(addressObj, "city_district")
             ?: extractSimpleString(addressObj, "county")
             ?: extractSimpleString(addressObj, "town")
+            ?: extractSimpleString(addressObj, "municipality")
             ?: extractSimpleString(addressObj, "suburb")
-            ?: extractSimpleString(addressObj, "quarter")
         val province = extractSimpleString(addressObj, "city")
             ?: extractSimpleString(addressObj, "state")
             ?: extractSimpleString(addressObj, "region")
         val formatted = formatDistrictAndProvince(district, province)
         return formatted.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * Parses min/max range strings from OEM Weather providers (e.g. "25°/34°", "34°/25°", "25~34").
+     */
+    fun parseTemperatureRange(raw: String?): Pair<Int, Int>? {
+        if (raw.isNullOrBlank()) return null
+        val nums = Regex("""-?\d+""").findAll(raw).mapNotNull { it.value.toIntOrNull() }.toList()
+        if (nums.size < 2) return null
+        val lo = minOf(nums[0], nums[1])
+        val hi = maxOf(nums[0], nums[1])
+        return lo to hi
     }
 
     private fun extractObject(json: String, key: String): String? {
@@ -242,6 +293,14 @@ object WeatherParser {
     }
 }
 
+private data class OemWeatherOverlay(
+    val cityName: String?,
+    val currentTemp: Int?,
+    val minTemp: Int?,
+    val maxTemp: Int?,
+    val humidity: Int?
+)
+
 object WeatherClient {
 
     private const val LOCATION_FRESHNESS_MS = 5 * 60 * 1000L
@@ -274,14 +333,17 @@ object WeatherClient {
             lon = prefs.lastLon
         }
 
-        val locName = resolveDistrictAndProvince(context, lat, lon)
+        // Attempt optional read of built-in Xiaomi/HyperOS Weather ContentProvider if OEM allows it
+        val oemOverlay = tryReadSystemWeatherProvider(context)
+
+        val locName = resolveDistrictAndProvince(context, lat, lon, oemOverlay?.cityName)
             ?: prefs.loadWeather()?.locationName
             ?: "TP. HCM"
 
         val urlStr = String.format(
             Locale.US,
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
-                "&current=temperature_2m,weather_code,is_day" +
+                "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m" +
                 "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
                 "&timezone=auto&forecast_days=2",
             lat,
@@ -289,15 +351,81 @@ object WeatherClient {
         )
 
         val fallbackDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 6..17
-        val json = httpGet(urlStr) ?: return prefs.loadWeather()
-        val parsed = WeatherParser.parseOpenMeteoJson(
-            rawJson = json,
+        val json = httpGet(urlStr)
+        val base = if (json != null) {
+            WeatherParser.parseOpenMeteoJson(
+                rawJson = json,
+                locationName = locName,
+                nowMs = System.currentTimeMillis(),
+                fallbackIsDay = fallbackDay
+            )
+        } else {
+            prefs.loadWeather()
+        } ?: return null
+
+        val merged = mergeWithOemWeather(base, oemOverlay, locName)
+        prefs.saveWeather(merged)
+        return merged
+    }
+
+    private fun mergeWithOemWeather(
+        base: WeatherSnapshot,
+        oem: OemWeatherOverlay?,
+        locName: String
+    ): WeatherSnapshot {
+        if (oem == null) return base.copy(locationName = locName)
+        val mergedDays = if (oem.minTemp != null && oem.maxTemp != null && base.days.isNotEmpty()) {
+            val d0 = base.days[0].copy(minTemp = oem.minTemp, maxTemp = oem.maxTemp)
+            listOf(d0) + base.days.drop(1)
+        } else {
+            base.days
+        }
+        return base.copy(
             locationName = locName,
-            nowMs = System.currentTimeMillis(),
-            fallbackIsDay = fallbackDay
-        ) ?: return prefs.loadWeather()
-        prefs.saveWeather(parsed)
-        return parsed
+            currentTemp = oem.currentTemp ?: base.currentTemp,
+            humidity = oem.humidity ?: base.humidity,
+            sourceLabel = "Thời tiết máy",
+            days = mergedDays
+        )
+    }
+
+    /**
+     * Safely probes built-in Xiaomi/MIUI/HyperOS Weather ContentProvider (`content://weather/weather`).
+     * Returns null immediately with zero errors if the ROM restricts access (Android 14/15 HyperOS).
+     */
+    private fun tryReadSystemWeatherProvider(context: Context): OemWeatherOverlay? {
+        return runCatching {
+            val uri = Uri.parse("content://weather/weather")
+            context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                if (!c.moveToFirst()) return@use null
+                fun colStr(vararg names: String): String? {
+                    for (n in names) {
+                        val idx = c.getColumnIndex(n)
+                        if (idx >= 0) {
+                            val v = runCatching { c.getString(idx) }.getOrNull()?.trim()
+                            if (!v.isNullOrEmpty()) return v
+                        }
+                    }
+                    return null
+                }
+                val city = colStr("city_name", "city")
+                val tempStr = colStr("temperature", "temp")
+                val temp = tempStr?.let { Regex("""-?\d+""").find(it)?.value?.toIntOrNull() }
+                val range = WeatherParser.parseTemperatureRange(
+                    colStr("temperature_range", "temp_range")
+                )
+                val humStr = colStr("humidity", "aqi_humidity")
+                val hum = humStr?.let { Regex("""\d+""").find(it)?.value?.toIntOrNull() }?.takeIf { it in 0..100 }
+                if (temp == null && range == null && hum == null) return@use null
+                OemWeatherOverlay(
+                    cityName = city,
+                    currentTemp = temp,
+                    minTemp = range?.first,
+                    maxTemp = range?.second,
+                    humidity = hum
+                )
+            }
+        }.getOrNull()
     }
 
     @SuppressLint("MissingPermission")
@@ -325,7 +453,6 @@ object WeatherClient {
             return best
         }
 
-        // Request a quick fresh fix on Android 11+ if cached location is missing or stale (> 5 min)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val freshProvider = when {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -361,10 +488,17 @@ object WeatherClient {
     }
 
     @Suppress("DEPRECATION")
-    private fun resolveDistrictAndProvince(context: Context, lat: Double, lon: Double): String? {
-        var partialFallback: String? = null
+    private fun resolveDistrictAndProvince(
+        context: Context,
+        lat: Double,
+        lon: Double,
+        oemCityHint: String?
+    ): String? {
+        var wardFallback: String? = null
+        var provinceHint: String? = null
 
-        // 1. Try Android's built-in Geocoder (prioritizing subAdminArea = Quận/Huyện + adminArea = Tỉnh/TP)
+        // 1. Try Android's Geocoder — accept ONLY true District (subAdminArea / distinct locality),
+        // NEVER prematurely return a Ward (subLocality like "Hiệp Bình") before checking Nominatim!
         runCatching {
             if (Geocoder.isPresent()) {
                 val geocoder = Geocoder(context, Locale("vi", "VN"))
@@ -373,23 +507,29 @@ object WeatherClient {
                 if (addr != null) {
                     val province = addr.adminArea?.takeIf { it.isNotBlank() }
                         ?: addr.locality?.takeIf { it.isNotBlank() }
-                    val district = addr.subAdminArea?.takeIf { it.isNotBlank() }
+                    provinceHint = province
+
+                    val trueDistrict = addr.subAdminArea?.takeIf { it.isNotBlank() }
                         ?: addr.locality?.takeIf {
                             it.isNotBlank() && !it.equals(province, ignoreCase = true)
                         }
-                        ?: addr.subLocality?.takeIf { it.isNotBlank() }
-                    val formatted = WeatherParser.formatDistrictAndProvince(district, province)
-                    if (formatted.contains(",")) {
-                        return formatted
+                        ?: oemCityHint?.takeIf { it.isNotBlank() }
+
+                    if (!trueDistrict.isNullOrBlank()) {
+                        val formatted = WeatherParser.formatDistrictAndProvince(trueDistrict, province)
+                        if (formatted.contains(",")) return formatted
                     }
-                    if (formatted.isNotEmpty()) {
-                        partialFallback = formatted
+
+                    // Keep ward as last-resort fallback only
+                    val ward = addr.subLocality?.takeIf { it.isNotBlank() }
+                    if (!ward.isNullOrBlank() || !province.isNullOrBlank()) {
+                        wardFallback = WeatherParser.formatDistrictAndProvince(ward, province)
                     }
                 }
             }
         }
 
-        // 2. OpenStreetMap Nominatim reverse geocoder (accurate Vietnam district + province)
+        // 2. OpenStreetMap Nominatim reverse geocoder (returns accurate Vietnam Quận/Huyện + Tỉnh/TP)
         val nomUrl = String.format(
             Locale.US,
             "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=%.5f&lon=%.5f&accept-language=vi&zoom=12",
@@ -399,11 +539,17 @@ object WeatherClient {
         httpGet(nomUrl)?.let { nomRaw ->
             WeatherParser.parseNominatimDistrictProvince(nomRaw)?.let { formatted ->
                 if (formatted.contains(",")) return formatted
-                if (partialFallback == null) partialFallback = formatted
+                if (wardFallback == null) wardFallback = formatted
             }
         }
 
-        // 3. BigDataCloud free reverse geocoder fallback
+        // 3. Combine OEM Weather district hint + Geocoder province if available
+        if (!oemCityHint.isNullOrBlank()) {
+            val combined = WeatherParser.formatDistrictAndProvince(oemCityHint, provinceHint)
+            if (combined.isNotEmpty()) return combined
+        }
+
+        // 4. BigDataCloud fallback
         val bdcUrl = String.format(
             Locale.US,
             "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.4f&longitude=%.4f&localityLanguage=vi",
@@ -414,10 +560,10 @@ object WeatherClient {
             val locality = extractSimpleString(raw, "locality")
             val city = extractSimpleString(raw, "city") ?: extractSimpleString(raw, "principalSubdivision")
             val formatted = WeatherParser.formatDistrictAndProvince(locality, city)
-            if (formatted.isNotEmpty()) return formatted
+            if (formatted.contains(",")) return formatted
         }
 
-        return partialFallback
+        return wardFallback
     }
 
     private fun extractSimpleString(json: String, key: String): String? {
@@ -431,7 +577,7 @@ object WeatherClient {
                 connectTimeout = 7_000
                 readTimeout = 9_000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "DocThongBao-AndroidWidget/2.1 (Vietnamese Utility App)")
+                setRequestProperty("User-Agent", "DocThongBao-AndroidWidget/2.2 (Vietnamese Utility App)")
             }
             val code = conn.responseCode
             if (code != HttpURLConnection.HTTP_OK) {

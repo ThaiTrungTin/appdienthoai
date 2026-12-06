@@ -29,6 +29,11 @@ data class WeatherSnapshot(
     val currentTemp: Int,
     val currentCode: Int,
     val isDay: Boolean = true,
+    val humidity: Int = -1,
+    val feelsLike: Int = Int.MIN_VALUE,
+    val windSpeedKmh: Float = 0f,
+    val windDirectionDeg: Int = 0,
+    val sourceLabel: String = "Open-Meteo",
     val days: List<DailyForecast>,
     val updatedAtMs: Long
 )
@@ -70,10 +75,19 @@ class WidgetPrefs(context: Context) {
             .putInt(KEY_CUR_TEMP, snapshot.currentTemp)
             .putInt(KEY_CUR_CODE, snapshot.currentCode)
             .putBoolean(KEY_IS_DAY, snapshot.isDay)
+            .putInt(KEY_HUMIDITY, snapshot.humidity)
+            .putInt(KEY_FEELS_LIKE, snapshot.feelsLike)
+            .putFloat(KEY_WIND_SPEED, snapshot.windSpeedKmh)
+            .putInt(KEY_WIND_DIR, snapshot.windDirectionDeg)
+            .putString(KEY_SOURCE, snapshot.sourceLabel)
+            .putInt(KEY_SCHEMA_VER, CURRENT_WEATHER_SCHEMA)
             .putString(KEY_DAYS, encodedDays)
             .putLong(KEY_UPDATED_AT, snapshot.updatedAtMs)
             .apply()
     }
+
+    fun needsWeatherSchemaUpgrade(): Boolean =
+        prefs.getInt(KEY_SCHEMA_VER, 0) < CURRENT_WEATHER_SCHEMA
 
     fun loadWeather(): WeatherSnapshot? {
         val updated = prefs.getLong(KEY_UPDATED_AT, 0L)
@@ -87,6 +101,11 @@ class WidgetPrefs(context: Context) {
         } else {
             defaultIsDay
         }
+        val humidity = prefs.getInt(KEY_HUMIDITY, -1)
+        val feelsLike = prefs.getInt(KEY_FEELS_LIKE, Int.MIN_VALUE)
+        val windSpeed = prefs.getFloat(KEY_WIND_SPEED, 0f)
+        val windDir = prefs.getInt(KEY_WIND_DIR, 0)
+        val source = prefs.getString(KEY_SOURCE, "Open-Meteo").orEmpty().ifEmpty { "Open-Meteo" }
         val rawDays = prefs.getString(KEY_DAYS, "").orEmpty()
         val days = rawDays.split(';').mapNotNull { token ->
             val p = token.split(',')
@@ -103,6 +122,11 @@ class WidgetPrefs(context: Context) {
             currentTemp = curTemp,
             currentCode = curCode,
             isDay = isDay,
+            humidity = humidity,
+            feelsLike = feelsLike,
+            windSpeedKmh = windSpeed,
+            windDirectionDeg = windDir,
+            sourceLabel = source,
             days = days,
             updatedAtMs = updated
         )
@@ -156,6 +180,7 @@ class WidgetPrefs(context: Context) {
 
     companion object {
         const val KEY_BLE_LATEST = "ble_latest"
+        private const val CURRENT_WEATHER_SCHEMA = 2
 
         private const val PREF_NAME = "doc_thong_bao_widget_prefs"
         private const val KEY_THEME = "widget_theme"
@@ -166,12 +191,17 @@ class WidgetPrefs(context: Context) {
         private const val KEY_CUR_TEMP = "cur_temp"
         private const val KEY_CUR_CODE = "cur_code"
         private const val KEY_IS_DAY = "cur_is_day"
+        private const val KEY_HUMIDITY = "cur_humidity"
+        private const val KEY_FEELS_LIKE = "cur_feels_like"
+        private const val KEY_WIND_SPEED = "cur_wind_speed"
+        private const val KEY_WIND_DIR = "cur_wind_dir"
+        private const val KEY_SOURCE = "cur_source"
+        private const val KEY_SCHEMA_VER = "weather_schema_ver"
         private const val KEY_DAYS = "daily_forecasts"
         private const val KEY_UPDATED_AT = "updated_at_ms"
         private const val PREFIX_BT_BAT = "bt_bat_"
         private const val PREFIX_BT_DETAIL = "bt_detail_"
 
-        // Default fallback (TP. HCM) until GPS acquires user's live location
         private const val DEFAULT_LAT = 10.8231
         private const val DEFAULT_LON = 106.6297
     }

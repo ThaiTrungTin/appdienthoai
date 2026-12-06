@@ -44,6 +44,12 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <package android:name="com.miui.weather2" />
+        <package android:name="com.android.deskclock" />
+        <package android:name="com.google.android.deskclock" />
+        <package android:name="com.sec.android.daemonapp" />
+        <package android:name="com.coloros.weather2" />
+        <package android:name="com.oplus.weather" />
     </queries>
 
     <application

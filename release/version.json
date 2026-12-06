@@ -1,6 +1,6 @@
 {
-  "versionCode": 18,
-  "versionName": "2.1.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.1.0.apk",
-  "notes": "- Widget v2.1.0 gọn đẹp (4x2): Giờ phút xếp ngang 1 hàng (chạm đồng hồ mở thẳng app Đồng hồ), bỏ 2 hàng dự đoán thừa, chỉ giữ thời tiết & ngày Dương/Âm hôm nay.\n- Icon thời tiết ĐỘNG (chuyển động mượt) và đồng bộ chính xác Ngày / Đêm theo thời tiết thật (buổi tối hiện trăng sao / mây đêm, ban ngày hiện mặt trời).\n- Tự định vị chi tiết cả Quận/Huyện và Tỉnh/TP (ví dụ: Thủ Đức, TP. HCM · Bình Thạnh, TP. HCM).\n- Thêm hàng đo RAM & Bộ nhớ trong realtime, cập nhật liên tục khi sáng màn hình và tự dừng khi tắt màn hình để không hao pin.\n- Nâng cấp đọc pin tai nghe: hỗ trợ hiển thị riêng Tai trái (T) · Tai phải (P) · Hộp sạc (Hộp) cho tai nghe hỗ trợ Metadata / AirPods / Beats, và tự động rơi về % pin tổng cho mọi tai nghe Bluetooth khác."
+  "versionCode": 19,
+  "versionName": "2.2.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.2.0.apk",
+  "notes": "- Sửa triệt để lỗi bị ẩn thanh Pin & Tai nghe khi kết nối tai nghe Bluetooth; cố định ô Tai nghe riêng luôn hiển thị rõ (hiện 'Chưa KN' khi chưa đeo, hiện tên + % pin + thanh tiến độ ngay khi kết nối).\n- Thêm ô La bàn gió động (mặt chia độ B · Đ · N · T, mũi tên xoay theo hướng gió + tốc độ km/h), chạm vào la bàn mở thẳng app Thời tiết của máy.\n- Chuyển chỉ số % sang Độ ẩm thực (%), đồng bộ nhiệt độ/khoảng nhiệt/độ ẩm (ưu tiên đọc từ Thời tiết máy nếu HĐH mở quyền, tự bù Open-Meteo chuẩn) và sửa lỗi định vị để ưu tiên Quận/Huyện (ví dụ: Thủ Đức, TP. HCM) thay vì phường.\n- Đổi màu cảnh báo trực quan cho cả 4 ô (Pin, Nhiệt độ máy, RAM, Bộ nhớ + Tai nghe) kèm thanh tiến độ bo tròn dưới mỗi ô: Pin (Đỏ <=20%, Cam 21-45%, Xanh >=46%), Nhiệt độ (Xanh dương <34°C, Xanh lá 34-37.9°C, Cam 38-40.4°C, Đỏ >=40.5°C)."
 }

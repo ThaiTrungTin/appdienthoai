@@ -357,8 +357,8 @@ class MainActivity : AppCompatActivity() {
                         if (!isDestroyed && activeTab == Tab.WIDGET) refreshWidgetTabUi()
                     }
                 }
-                if (widgetPrefs.loadWeather() == null && !isRefreshingWidget) {
-                    HomeInfoWidgetProvider.refreshWeatherInBackground(this, forceNetwork = false) {
+                if ((widgetPrefs.loadWeather() == null || widgetPrefs.needsWeatherSchemaUpgrade()) && !isRefreshingWidget) {
+                    HomeInfoWidgetProvider.refreshWeatherInBackground(this, forceNetwork = true) {
                         runOnUiThread {
                             if (!isDestroyed) refreshWidgetTabUi()
                         }
@@ -1403,7 +1403,10 @@ class MainActivity : AppCompatActivity() {
             val timeStr = timeFormat.format(Date(weather.updatedAtMs))
             val isDay = HomeInfoWidgetProvider.resolveEffectiveIsDay(weather, Calendar.getInstance())
             val desc = WeatherParser.descriptionVi(weather.currentCode, isDay)
-            tvWidgetWeatherStatus.text = "${weather.locationName} · ${weather.currentTemp}° ($desc) · Lúc $timeStr"
+            val humPart = if (weather.humidity in 0..100) " · Ẩm ${weather.humidity}%" else ""
+            val windDir = WeatherParser.windDirectionVi(weather.windDirectionDeg)
+            val windPart = String.format(Locale.US, " · Gió %s %.1f km/h", windDir, weather.windSpeedKmh)
+            tvWidgetWeatherStatus.text = "${weather.locationName} · ${weather.currentTemp}° ($desc)$humPart$windPart · $timeStr"
         } else {
             tvWidgetWeatherStatus.text = "Chưa có dữ liệu thời tiết · Bấm Làm mới để tải"
         }
