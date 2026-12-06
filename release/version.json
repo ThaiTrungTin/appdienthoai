@@ -1,6 +1,6 @@
 {
-  "versionCode": 10,
-  "versionName": "1.5.1",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.5.1.apk",
-  "notes": "- Sửa lỗi MoMo dùng ký hiệu đồng Unicode '₫' (U+20AB) khiến chế độ Siêu gọn rơi về đọc cả lời nhắn\n- Từ v1.5.1, MoMo 'Số tiền 2.000 ₫, kèm lời nhắn...' đọc đúng gọn: 'Bạn đã nhận 2.000 đồng'"
+  "versionCode": 11,
+  "versionName": "1.6.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.6.0.apk",
+  "notes": "- Chuyển cài đặt từng ứng dụng sang màn hình toàn màn hình (không còn cửa sổ popup chật chội)\n- Bỏ slot 'Chung' thừa: hiển thị thẳng giá trị thật đang áp dụng kèm nhãn nhỏ 'Theo chung' / 'Riêng'\n- Chọn mức Tắt / Thường / Q.Trọng, đổi tên đọc và bấm 'Đọc thử' ngay bên cạnh từng chế độ"
 }

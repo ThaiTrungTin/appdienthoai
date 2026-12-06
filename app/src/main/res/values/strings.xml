@@ -111,16 +111,24 @@
     <string name="screen_on_short">Bật MH</string>
 
     <string name="dlg_alias_label">Tên đọc ngắn gọn (để trống nếu dùng mặc định)</string>
-    <string name="dlg_overrides_section">Ngoại lệ điều kiện riêng cho app này</string>
-    <string name="dlg_overrides_hint">Để "Chung" sẽ áp dụng theo tab Cài đặt chung</string>
     <string name="dlg_silent_label">Khi máy đang Im lặng / Rung</string>
     <string name="dlg_dnd_label">Khi bật Không làm phiền (DND)</string>
     <string name="dlg_headphones_label">Tai nghe / Bluetooth</string>
-    <string name="ov_inherit">Chung</string>
-    <string name="ov_respect">Tôn trọng</string>
     <string name="ov_always_speak">Vẫn đọc</string>
-    <string name="ov_any_speaker">Mọi loa</string>
-    <string name="ov_only_headphones">Tai nghe</string>
+    <string name="ov_respect_silent">Tôn trọng im lặng</string>
+    <string name="ov_respect_dnd">Tôn trọng DND</string>
+    <string name="ov_respect_quiet">Tôn trọng giờ yên lặng</string>
+    <string name="ov_any_speaker_full">Loa ngoài &amp; tai nghe</string>
+    <string name="ov_only_headphones_full">Chỉ khi đeo tai nghe</string>
+
+    <string name="btn_reset_global">Theo chung</string>
+    <string name="btn_try_short">Đọc thử</string>
+    <string name="btn_save">Lưu cấu hình</string>
+    <string name="cfg_section_basic">Mức ưu tiên &amp; Tên đọc</string>
+    <string name="cfg_priority_label">Mức thông báo</string>
+    <string name="cfg_section_read_mode">Kiểu đọc khi ở mức Q.Trọng</string>
+    <string name="cfg_section_read_mode_bank">Kiểu đọc biến động số dư</string>
+    <string name="cfg_section_conditions">Điều kiện đọc (mặc định đang theo cài đặt chung)</string>
     <string name="setting_only_headphones">Chỉ đọc khi đeo tai nghe / Bluetooth</string>
     <string name="setting_only_headphones_desc">Giữ riêng tư ở nơi đông người</string>
     <string name="setting_quiet_hours">Giờ yên lặng</string>
