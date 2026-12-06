@@ -65,3 +65,58 @@ enum class AudioChannelMode(val code: Int) {
             entries.firstOrNull { it.code == code } ?: MEDIA
     }
 }
+
+enum class ScreenCondition(val code: Int) {
+    /** Speak both when screen is ON and OFF. */
+    BOTH(0),
+
+    /** Speak only when screen is OFF. */
+    SCREEN_OFF_ONLY(1),
+
+    /** Speak only when screen is ON. */
+    SCREEN_ON_ONLY(2);
+
+    companion object {
+        fun fromCode(code: Int): ScreenCondition =
+            entries.firstOrNull { it.code == code } ?: BOTH
+    }
+}
+
+enum class TriStateOverride(val code: Int) {
+    /** Follow the global setting. */
+    INHERIT(0),
+
+    /** Override to ON/true for this app. */
+    FORCE_ON(1),
+
+    /** Override to OFF/false for this app. */
+    FORCE_OFF(2);
+
+    fun resolve(globalValue: Boolean): Boolean = when (this) {
+        INHERIT -> globalValue
+        FORCE_ON -> true
+        FORCE_OFF -> false
+    }
+
+    companion object {
+        fun fromCode(code: Int): TriStateOverride =
+            entries.firstOrNull { it.code == code } ?: INHERIT
+    }
+}
+
+data class AppConditionOverrides(
+    val screenCondition: ScreenCondition? = null,
+    val respectSilent: TriStateOverride = TriStateOverride.INHERIT,
+    val respectDnd: TriStateOverride = TriStateOverride.INHERIT,
+    val onlyHeadphones: TriStateOverride = TriStateOverride.INHERIT,
+    val respectQuietHours: TriStateOverride = TriStateOverride.INHERIT,
+    val delayMsOverride: Long? = null
+) {
+    fun hasAnyOverride(): Boolean =
+        screenCondition != null ||
+            respectSilent != TriStateOverride.INHERIT ||
+            respectDnd != TriStateOverride.INHERIT ||
+            onlyHeadphones != TriStateOverride.INHERIT ||
+            respectQuietHours != TriStateOverride.INHERIT ||
+            delayMsOverride != null
+}

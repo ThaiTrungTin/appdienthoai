@@ -57,9 +57,19 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_RESPECT_DND, true)
         set(value) = prefs.edit().putBoolean(KEY_RESPECT_DND, value).apply()
 
-    var skipWhenScreenOn: Boolean
-        get() = prefs.getBoolean(KEY_SKIP_SCREEN_ON, false)
-        set(value) = prefs.edit().putBoolean(KEY_SKIP_SCREEN_ON, value).apply()
+    var screenCondition: ScreenCondition
+        get() {
+            if (prefs.contains(KEY_SCREEN_CONDITION)) {
+                return ScreenCondition.fromCode(prefs.getInt(KEY_SCREEN_CONDITION, ScreenCondition.BOTH.code))
+            }
+            // Seamless migration from legacy boolean skipWhenScreenOn
+            return if (prefs.getBoolean(KEY_SKIP_SCREEN_ON, false)) {
+                ScreenCondition.SCREEN_OFF_ONLY
+            } else {
+                ScreenCondition.BOTH
+            }
+        }
+        set(value) = prefs.edit().putInt(KEY_SCREEN_CONDITION, value.code).apply()
 
     var onlyWhenHeadphonesConnected: Boolean
         get() = prefs.getBoolean(KEY_ONLY_HEADPHONES, false)
@@ -168,9 +178,88 @@ class AppSettings(context: Context) {
         editor.apply()
     }
 
+    fun getAppConditionOverrides(packageName: String): AppConditionOverrides {
+        val screenKey = appScreenKey(packageName)
+        val screen = if (prefs.contains(screenKey)) {
+            ScreenCondition.fromCode(prefs.getInt(screenKey, ScreenCondition.BOTH.code))
+        } else {
+            null
+        }
+        val silent = TriStateOverride.fromCode(
+            prefs.getInt(appSilentKey(packageName), TriStateOverride.INHERIT.code)
+        )
+        val dnd = TriStateOverride.fromCode(
+            prefs.getInt(appDndKey(packageName), TriStateOverride.INHERIT.code)
+        )
+        val headphones = TriStateOverride.fromCode(
+            prefs.getInt(appHeadphonesKey(packageName), TriStateOverride.INHERIT.code)
+        )
+        val quiet = TriStateOverride.fromCode(
+            prefs.getInt(appQuietKey(packageName), TriStateOverride.INHERIT.code)
+        )
+        val delayKey = appDelayKey(packageName)
+        val delay = if (prefs.contains(delayKey)) {
+            prefs.getLong(delayKey, delayAfterTingMs).coerceIn(0L, 3000L)
+        } else {
+            null
+        }
+        return AppConditionOverrides(
+            screenCondition = screen,
+            respectSilent = silent,
+            respectDnd = dnd,
+            onlyHeadphones = headphones,
+            respectQuietHours = quiet,
+            delayMsOverride = delay
+        )
+    }
+
+    fun setAppConditionOverrides(packageName: String, overrides: AppConditionOverrides) {
+        val editor = prefs.edit()
+        if (overrides.screenCondition == null) {
+            editor.remove(appScreenKey(packageName))
+        } else {
+            editor.putInt(appScreenKey(packageName), overrides.screenCondition.code)
+        }
+        putTriState(editor, appSilentKey(packageName), overrides.respectSilent)
+        putTriState(editor, appDndKey(packageName), overrides.respectDnd)
+        putTriState(editor, appHeadphonesKey(packageName), overrides.onlyHeadphones)
+        putTriState(editor, appQuietKey(packageName), overrides.respectQuietHours)
+        if (overrides.delayMsOverride == null) {
+            editor.remove(appDelayKey(packageName))
+        } else {
+            editor.putLong(appDelayKey(packageName), overrides.delayMsOverride.coerceIn(0L, 3000L))
+        }
+        editor.apply()
+    }
+
+    fun clearAppConditionOverrides(packageName: String) {
+        prefs.edit()
+            .remove(appScreenKey(packageName))
+            .remove(appSilentKey(packageName))
+            .remove(appDndKey(packageName))
+            .remove(appHeadphonesKey(packageName))
+            .remove(appQuietKey(packageName))
+            .remove(appDelayKey(packageName))
+            .apply()
+    }
+
+    private fun putTriState(
+        editor: SharedPreferences.Editor,
+        key: String,
+        value: TriStateOverride
+    ) {
+        if (value == TriStateOverride.INHERIT) editor.remove(key) else editor.putInt(key, value.code)
+    }
+
     private fun priorityKey(packageName: String) = "$PREFIX_PRIORITY$packageName"
     private fun aliasKey(packageName: String) = "$PREFIX_ALIAS$packageName"
     private fun readModeKey(packageName: String) = "$PREFIX_READ_MODE$packageName"
+    private fun appScreenKey(packageName: String) = "${PREFIX_APP_SCREEN}$packageName"
+    private fun appSilentKey(packageName: String) = "${PREFIX_APP_SILENT}$packageName"
+    private fun appDndKey(packageName: String) = "${PREFIX_APP_DND}$packageName"
+    private fun appHeadphonesKey(packageName: String) = "${PREFIX_APP_HEADPHONES}$packageName"
+    private fun appQuietKey(packageName: String) = "${PREFIX_APP_QUIET}$packageName"
+    private fun appDelayKey(packageName: String) = "${PREFIX_APP_DELAY}$packageName"
 
     companion object {
         private const val PREF_NAME = "doc_thong_bao_prefs"
@@ -186,6 +275,7 @@ class AppSettings(context: Context) {
         private const val KEY_RESPECT_SILENT = "respect_silent_vibrate"
         private const val KEY_RESPECT_DND = "respect_dnd"
         private const val KEY_SKIP_SCREEN_ON = "skip_when_screen_on"
+        private const val KEY_SCREEN_CONDITION = "screen_condition"
         private const val KEY_ONLY_HEADPHONES = "only_when_headphones"
         private const val KEY_QUIET_HOURS_ENABLED = "quiet_hours_enabled"
         private const val KEY_QUIET_START_MIN = "quiet_start_min"
@@ -198,5 +288,11 @@ class AppSettings(context: Context) {
         private const val PREFIX_PRIORITY = "prio_"
         private const val PREFIX_ALIAS = "alias_"
         private const val PREFIX_READ_MODE = "readmode_"
+        private const val PREFIX_APP_SCREEN = "appscr_"
+        private const val PREFIX_APP_SILENT = "appsil_"
+        private const val PREFIX_APP_DND = "appdnd_"
+        private const val PREFIX_APP_HEADPHONES = "apphp_"
+        private const val PREFIX_APP_QUIET = "appqt_"
+        private const val PREFIX_APP_DELAY = "appdly_"
     }
 }

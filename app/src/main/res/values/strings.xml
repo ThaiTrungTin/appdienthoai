@@ -48,7 +48,7 @@
     <string name="filter_important">Q.Trọng</string>
     <string name="filter_muted">Đã tắt</string>
     <string name="show_system_apps">Hệ thống</string>
-    <string name="apps_tip">Chạm tên ứng dụng để đặt tên đọc ngắn hoặc chọn kiểu đọc riêng.</string>
+    <string name="apps_tip">Chạm tên ứng dụng để chỉnh riêng tên đọc, kiểu đọc và điều kiện màn hình / im lặng.</string>
     <string name="apps_loading">Đang tải danh sách ứng dụng…</string>
     <string name="apps_empty">Không tìm thấy ứng dụng phù hợp.</string>
 
@@ -102,8 +102,25 @@
     <string name="setting_respect_silent_desc">Không đọc khi điện thoại đang tắt chuông</string>
     <string name="setting_respect_dnd">Tôn trọng Không làm phiền (DND)</string>
     <string name="setting_respect_dnd_desc">Không đọc khi đang bật chế độ DND</string>
-    <string name="setting_skip_screen_on">Không đọc khi màn hình đang bật</string>
-    <string name="setting_skip_screen_on_desc">Tránh đọc khi bạn đang trực tiếp dùng điện thoại</string>
+    <string name="setting_screen_condition">Điều kiện màn hình</string>
+    <string name="setting_screen_condition_desc">Chọn đọc khi tắt màn hình, bật màn hình, hay cả hai (có thể đặt ngoại lệ riêng cho từng app)</string>
+    <string name="screen_both">Cả 2</string>
+    <string name="screen_off_only">Chỉ tắt MH</string>
+    <string name="screen_on_only">Chỉ bật MH</string>
+    <string name="screen_off_short">Tắt MH</string>
+    <string name="screen_on_short">Bật MH</string>
+
+    <string name="dlg_alias_label">Tên đọc ngắn gọn (để trống nếu dùng mặc định)</string>
+    <string name="dlg_overrides_section">Ngoại lệ điều kiện riêng cho app này</string>
+    <string name="dlg_overrides_hint">Để "Chung" sẽ áp dụng theo tab Cài đặt chung</string>
+    <string name="dlg_silent_label">Khi máy đang Im lặng / Rung</string>
+    <string name="dlg_dnd_label">Khi bật Không làm phiền (DND)</string>
+    <string name="dlg_headphones_label">Tai nghe / Bluetooth</string>
+    <string name="ov_inherit">Chung</string>
+    <string name="ov_respect">Tôn trọng</string>
+    <string name="ov_always_speak">Vẫn đọc</string>
+    <string name="ov_any_speaker">Mọi loa</string>
+    <string name="ov_only_headphones">Tai nghe</string>
     <string name="setting_only_headphones">Chỉ đọc khi đeo tai nghe / Bluetooth</string>
     <string name="setting_only_headphones_desc">Giữ riêng tư ở nơi đông người</string>
     <string name="setting_quiet_hours">Giờ yên lặng</string>

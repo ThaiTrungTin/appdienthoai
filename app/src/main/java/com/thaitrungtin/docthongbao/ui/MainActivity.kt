@@ -41,12 +41,15 @@ import com.thaitrungtin.docthongbao.core.TtsVoiceState
 import com.thaitrungtin.docthongbao.core.UpdateCheckResult
 import com.thaitrungtin.docthongbao.core.UpdateInfo
 import com.thaitrungtin.docthongbao.core.VoiceSpeaker
+import com.thaitrungtin.docthongbao.data.AppConditionOverrides
 import com.thaitrungtin.docthongbao.data.AppPriority
 import com.thaitrungtin.docthongbao.data.AppSettings
 import com.thaitrungtin.docthongbao.data.AudioChannelMode
 import com.thaitrungtin.docthongbao.data.BankReadStyle
 import com.thaitrungtin.docthongbao.data.ImportantReadMode
+import com.thaitrungtin.docthongbao.data.ScreenCondition
 import com.thaitrungtin.docthongbao.data.SpeechLogStore
+import com.thaitrungtin.docthongbao.data.TriStateOverride
 import com.thaitrungtin.docthongbao.service.NotificationReaderService
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -130,7 +133,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swKeepAlive: SwitchCompat
     private lateinit var swRespectSilent: SwitchCompat
     private lateinit var swRespectDnd: SwitchCompat
-    private lateinit var swSkipScreenOn: SwitchCompat
+    private lateinit var optScreenBoth: TextView
+    private lateinit var optScreenOff: TextView
+    private lateinit var optScreenOn: TextView
     private lateinit var swOnlyHeadphones: SwitchCompat
     private lateinit var swQuietHours: SwitchCompat
     private lateinit var quietHoursRangeContainer: View
@@ -407,7 +412,9 @@ class MainActivity : AppCompatActivity() {
         swKeepAlive = findViewById(R.id.swKeepAlive)
         swRespectSilent = findViewById(R.id.swRespectSilent)
         swRespectDnd = findViewById(R.id.swRespectDnd)
-        swSkipScreenOn = findViewById(R.id.swSkipScreenOn)
+        optScreenBoth = findViewById(R.id.optScreenBoth)
+        optScreenOff = findViewById(R.id.optScreenOff)
+        optScreenOn = findViewById(R.id.optScreenOn)
         swOnlyHeadphones = findViewById(R.id.swOnlyHeadphones)
         swQuietHours = findViewById(R.id.swQuietHours)
         quietHoursRangeContainer = findViewById(R.id.quietHoursRangeContainer)
@@ -540,9 +547,18 @@ class MainActivity : AppCompatActivity() {
             settings.respectDnd = checked
         }
 
-        swSkipScreenOn.isChecked = settings.skipWhenScreenOn
-        swSkipScreenOn.setOnCheckedChangeListener { _, checked ->
-            settings.skipWhenScreenOn = checked
+        updateGlobalScreenConditionToggle()
+        optScreenBoth.setOnClickListener {
+            settings.screenCondition = ScreenCondition.BOTH
+            updateGlobalScreenConditionToggle()
+        }
+        optScreenOff.setOnClickListener {
+            settings.screenCondition = ScreenCondition.SCREEN_OFF_ONLY
+            updateGlobalScreenConditionToggle()
+        }
+        optScreenOn.setOnClickListener {
+            settings.screenCondition = ScreenCondition.SCREEN_ON_ONLY
+            updateGlobalScreenConditionToggle()
         }
 
         swOnlyHeadphones.isChecked = settings.onlyWhenHeadphonesConnected
@@ -805,6 +821,7 @@ class MainActivity : AppCompatActivity() {
                 val alias = settings.getCustomAlias(info.packageName)
                 val spoken = NotificationFormatter.resolveSpokenAppName(info.rawName, alias)
                 val readOverride = settings.getAppReadModeOverride(info.packageName)
+                val condOverrides = settings.getAppConditionOverrides(info.packageName)
                 val isBank = BankNotificationParser.isKnownBankPackage(info.packageName)
                 AppRowItem(
                     packageName = info.packageName,
@@ -813,6 +830,7 @@ class MainActivity : AppCompatActivity() {
                     customAlias = alias,
                     effectivePriority = effective,
                     readModeOverride = readOverride,
+                    conditionOverrides = condOverrides,
                     isBankApp = isBank,
                     bankSectionEnabled = settings.bankSectionEnabled,
                     hasExplicitRule = explicit != null,
@@ -850,48 +868,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAliasDialog(item: AppRowItem) {
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_app_config, null)
         val dp = resources.displayMetrics.density
-        val padH = (20 * dp).toInt()
-        val padV = (10 * dp).toInt()
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(padH, padV, padH, padV)
-        }
 
-        val lblAlias = TextView(this).apply {
-            text = "Tên đọc ngắn gọn (để trống nếu dùng mặc định)"
-            textSize = 12f
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
-        }
-        container.addView(lblAlias)
-
-        val input = EditText(this).apply {
+        val input = view.findViewById<EditText>(R.id.etDialogAlias).apply {
             hint = NotificationFormatter.cleanAppName(item.rawName)
             setText(item.customAlias ?: "")
-            setSingleLine(true)
-            setBackgroundResource(R.drawable.bg_input)
-            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = (6 * dp).toInt() }
         }
-        container.addView(input)
 
-        val lblMode = TextView(this).apply {
-            text = if (item.isBankApp) {
-                "Kiểu đọc riêng cho ngân hàng / ví này"
-            } else {
-                "Kiểu đọc riêng khi đặt mức Q.Trọng"
-            }
-            textSize = 12f
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = (14 * dp).toInt() }
+        val tvModeLabel = view.findViewById<TextView>(R.id.tvDialogModeLabel)
+        tvModeLabel.text = if (item.isBankApp) {
+            "Kiểu đọc riêng cho ngân hàng / ví này"
+        } else {
+            "Kiểu đọc riêng khi đặt mức Q.Trọng"
         }
-        container.addView(lblMode)
 
         val modeOptions: List<Pair<ImportantReadMode?, String>> = if (item.isBankApp) {
             listOf(
@@ -911,13 +901,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        val radioGroup = RadioGroup(this).apply {
-            orientation = RadioGroup.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = (4 * dp).toInt() }
-        }
+        val radioGroup = view.findViewById<RadioGroup>(R.id.rgDialogReadMode)
         val rbIds = IntArray(modeOptions.size)
         modeOptions.forEachIndexed { idx, (mode, label) ->
             val rb = RadioButton(this).apply {
@@ -925,7 +909,7 @@ class MainActivity : AppCompatActivity() {
                 text = label
                 textSize = 13f
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
-                setPadding((4 * dp).toInt(), (6 * dp).toInt(), 0, (6 * dp).toInt())
+                setPadding((4 * dp).toInt(), (5 * dp).toInt(), 0, (5 * dp).toInt())
             }
             rbIds[idx] = rb.id
             radioGroup.addView(rb)
@@ -933,18 +917,120 @@ class MainActivity : AppCompatActivity() {
                 radioGroup.check(rb.id)
             }
         }
-        container.addView(radioGroup)
+
+        // Per-app condition overrides state
+        var selScreen: ScreenCondition? = item.conditionOverrides.screenCondition
+        var selSilent: TriStateOverride = item.conditionOverrides.respectSilent
+        var selDnd: TriStateOverride = item.conditionOverrides.respectDnd
+        var selHp: TriStateOverride = item.conditionOverrides.onlyHeadphones
+        var selQuiet: TriStateOverride = item.conditionOverrides.respectQuietHours
+        var selDelay: Long? = item.conditionOverrides.delayMsOverride
+
+        // 1. Screen condition 4-way
+        val scrViews = listOf(
+            view.findViewById<TextView>(R.id.dlgScrInherit) to null,
+            view.findViewById<TextView>(R.id.dlgScrBoth) to ScreenCondition.BOTH,
+            view.findViewById<TextView>(R.id.dlgScrOff) to ScreenCondition.SCREEN_OFF_ONLY,
+            view.findViewById<TextView>(R.id.dlgScrOn) to ScreenCondition.SCREEN_ON_ONLY
+        )
+        fun renderScreen() {
+            scrViews.forEach { (tv, value) -> styleToggleOption(tv, selScreen == value) }
+        }
+        scrViews.forEach { (tv, value) ->
+            tv.setOnClickListener { selScreen = value; renderScreen() }
+        }
+        renderScreen()
+
+        // 2. Silent/Vibrate 3-way (INHERIT / FORCE_ON = Respect / FORCE_OFF = Always speak)
+        val silentViews = listOf(
+            view.findViewById<TextView>(R.id.dlgSilentInherit) to TriStateOverride.INHERIT,
+            view.findViewById<TextView>(R.id.dlgSilentRespect) to TriStateOverride.FORCE_ON,
+            view.findViewById<TextView>(R.id.dlgSilentAlways) to TriStateOverride.FORCE_OFF
+        )
+        fun renderSilent() {
+            silentViews.forEach { (tv, value) -> styleToggleOption(tv, selSilent == value) }
+        }
+        silentViews.forEach { (tv, value) ->
+            tv.setOnClickListener { selSilent = value; renderSilent() }
+        }
+        renderSilent()
+
+        // 3. DND 3-way
+        val dndViews = listOf(
+            view.findViewById<TextView>(R.id.dlgDndInherit) to TriStateOverride.INHERIT,
+            view.findViewById<TextView>(R.id.dlgDndRespect) to TriStateOverride.FORCE_ON,
+            view.findViewById<TextView>(R.id.dlgDndAlways) to TriStateOverride.FORCE_OFF
+        )
+        fun renderDnd() {
+            dndViews.forEach { (tv, value) -> styleToggleOption(tv, selDnd == value) }
+        }
+        dndViews.forEach { (tv, value) ->
+            tv.setOnClickListener { selDnd = value; renderDnd() }
+        }
+        renderDnd()
+
+        // 4. Headphones 3-way (INHERIT / FORCE_OFF = Any speaker / FORCE_ON = Headphones only)
+        val hpViews = listOf(
+            view.findViewById<TextView>(R.id.dlgHpInherit) to TriStateOverride.INHERIT,
+            view.findViewById<TextView>(R.id.dlgHpAnySpeaker) to TriStateOverride.FORCE_OFF,
+            view.findViewById<TextView>(R.id.dlgHpOnly) to TriStateOverride.FORCE_ON
+        )
+        fun renderHp() {
+            hpViews.forEach { (tv, value) -> styleToggleOption(tv, selHp == value) }
+        }
+        hpViews.forEach { (tv, value) ->
+            tv.setOnClickListener { selHp = value; renderHp() }
+        }
+        renderHp()
+
+        // 5. Quiet hours 3-way
+        val quietViews = listOf(
+            view.findViewById<TextView>(R.id.dlgQuietInherit) to TriStateOverride.INHERIT,
+            view.findViewById<TextView>(R.id.dlgQuietRespect) to TriStateOverride.FORCE_ON,
+            view.findViewById<TextView>(R.id.dlgQuietAlways) to TriStateOverride.FORCE_OFF
+        )
+        fun renderQuiet() {
+            quietViews.forEach { (tv, value) -> styleToggleOption(tv, selQuiet == value) }
+        }
+        quietViews.forEach { (tv, value) ->
+            tv.setOnClickListener { selQuiet = value; renderQuiet() }
+        }
+        renderQuiet()
+
+        // 6. Delay 5-way
+        val delayViews = listOf(
+            view.findViewById<TextView>(R.id.dlgDelayInherit) to null,
+            view.findViewById<TextView>(R.id.dlgDelay0) to 0L,
+            view.findViewById<TextView>(R.id.dlgDelay06) to 600L,
+            view.findViewById<TextView>(R.id.dlgDelay12) to 1200L,
+            view.findViewById<TextView>(R.id.dlgDelay20) to 2000L
+        )
+        fun renderDelay() {
+            delayViews.forEach { (tv, value) -> styleToggleOption(tv, selDelay == value) }
+        }
+        delayViews.forEach { (tv, value) ->
+            tv.setOnClickListener { selDelay = value; renderDelay() }
+        }
+        renderDelay()
 
         AlertDialog.Builder(this)
             .setTitle(item.rawName)
-            .setView(container)
+            .setView(view)
             .setPositiveButton("Lưu") { _, _ ->
                 settings.setCustomAlias(item.packageName, input.text.toString())
                 val checkedIdx = rbIds.indexOf(radioGroup.checkedRadioButtonId)
                 val selectedMode = if (checkedIdx >= 0) modeOptions[checkedIdx].first else null
                 settings.setAppReadModeOverride(item.packageName, selectedMode)
-                // If user picked a specialized Important mode (e.g. Bank or Full Body),
-                // automatically promote the app to Important so it works immediately.
+                val newOverrides = AppConditionOverrides(
+                    screenCondition = selScreen,
+                    respectSilent = selSilent,
+                    respectDnd = selDnd,
+                    onlyHeadphones = selHp,
+                    respectQuietHours = selQuiet,
+                    delayMsOverride = selDelay
+                )
+                settings.setAppConditionOverrides(item.packageName, newOverrides)
+                // If user picked a specialized read mode on a muted/normal app, promote it to Important.
                 if (selectedMode != null && item.effectivePriority != AppPriority.IMPORTANT) {
                     settings.setAppPriority(item.packageName, AppPriority.IMPORTANT)
                 }
@@ -954,6 +1040,7 @@ class MainActivity : AppCompatActivity() {
             .setNeutralButton("Mặc định") { _, _ ->
                 settings.setCustomAlias(item.packageName, null)
                 settings.setAppReadModeOverride(item.packageName, null)
+                settings.clearAppConditionOverrides(item.packageName)
                 refreshFilteredApps()
                 refreshStatusAndSummary()
             }
@@ -987,6 +1074,13 @@ class MainActivity : AppCompatActivity() {
         val isMedia = settings.audioChannelMode == AudioChannelMode.MEDIA
         styleToggleOption(optChannelMedia, isMedia)
         styleToggleOption(optChannelNotif, !isMedia)
+    }
+
+    private fun updateGlobalScreenConditionToggle() {
+        val cur = settings.screenCondition
+        styleToggleOption(optScreenBoth, cur == ScreenCondition.BOTH)
+        styleToggleOption(optScreenOff, cur == ScreenCondition.SCREEN_OFF_ONLY)
+        styleToggleOption(optScreenOn, cur == ScreenCondition.SCREEN_ON_ONLY)
     }
 
     private fun styleToggleOption(view: TextView, active: Boolean) {

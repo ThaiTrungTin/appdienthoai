@@ -24,12 +24,16 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.FilterInput
+import com.thaitrungtin.docthongbao.core.GlobalGuardConfig
 import com.thaitrungtin.docthongbao.core.NotificationDeduplicator
 import com.thaitrungtin.docthongbao.core.NotificationFilter
 import com.thaitrungtin.docthongbao.core.NotificationFormatter
+import com.thaitrungtin.docthongbao.core.NotificationGuardEvaluator
 import com.thaitrungtin.docthongbao.core.NotificationPayload
+import com.thaitrungtin.docthongbao.core.RuntimeEnvironment
 import com.thaitrungtin.docthongbao.core.SpeechOptions
 import com.thaitrungtin.docthongbao.core.VoiceSpeaker
+import com.thaitrungtin.docthongbao.data.AppConditionOverrides
 import com.thaitrungtin.docthongbao.data.AppPriority
 import com.thaitrungtin.docthongbao.data.AppSettings
 import com.thaitrungtin.docthongbao.data.SpeechLogEntry
@@ -197,14 +201,15 @@ class NotificationReaderService : NotificationListenerService() {
             return
         }
 
-        val earlyBlock = checkRuntimeGuardReason()
+        val appOverrides = settings.getAppConditionOverrides(pkg)
+        val earlyBlock = checkRuntimeGuardReason(appOverrides)
         if (earlyBlock != null) {
             SpeechLogStore.add(
                 SpeechLogEntry(
                     timestampMs = System.currentTimeMillis(),
                     appName = spokenAppName,
                     detail = "Bỏ qua ($earlyBlock)",
-                    priority = priority,
+                    priority = effectivePriorityForLog,
                     spoken = false,
                     packageName = pkg,
                     rawTitle = rawTitle.orEmpty(),
@@ -214,20 +219,20 @@ class NotificationReaderService : NotificationListenerService() {
             return
         }
 
-        val delayMs = settings.delayAfterTingMs
+        val delayMs = appOverrides.delayMsOverride ?: settings.delayAfterTingMs
         val task = object : Runnable {
             override fun run() {
                 pendingTasks.remove(this)
                 if (!settings.masterEnabled) return
 
-                val lateBlock = checkRuntimeGuardReason()
+                val lateBlock = checkRuntimeGuardReason(appOverrides)
                 if (lateBlock != null) {
                     SpeechLogStore.add(
                         SpeechLogEntry(
                             timestampMs = System.currentTimeMillis(),
                             appName = spokenAppName,
                             detail = "Bỏ qua ($lateBlock)",
-                            priority = priority,
+                            priority = effectivePriorityForLog,
                             spoken = false,
                             packageName = pkg,
                             rawTitle = rawTitle.orEmpty(),
@@ -392,59 +397,46 @@ class NotificationReaderService : NotificationListenerService() {
         }
     }
 
-    private fun checkRuntimeGuardReason(): String? {
+    private fun checkRuntimeGuardReason(appOverrides: AppConditionOverrides): String? {
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-
         val mode = audioManager.mode
-        if (mode == AudioManager.MODE_IN_CALL ||
+        val isInCall = mode == AudioManager.MODE_IN_CALL ||
             mode == AudioManager.MODE_IN_COMMUNICATION ||
             mode == AudioManager.MODE_RINGTONE
-        ) {
-            return "Đang có cuộc gọi"
-        }
 
-        if (settings.respectSilentVibrate &&
-            audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL
-        ) {
-            return "Chế độ Im lặng / Rung"
-        }
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val filter = runCatching { nm.currentInterruptionFilter }
+            .getOrDefault(NotificationManager.INTERRUPTION_FILTER_ALL)
+        val isDndActive = filter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+            filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
 
-        if (settings.respectDnd) {
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val filter = runCatching { nm.currentInterruptionFilter }
-                .getOrDefault(NotificationManager.INTERRUPTION_FILTER_ALL)
-            if (filter != NotificationManager.INTERRUPTION_FILTER_ALL &&
-                filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
-            ) {
-                return "Không làm phiền (DND)"
-            }
-        }
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val isScreenOn = pm.isInteractive
 
-        if (settings.skipWhenScreenOn) {
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            if (pm.isInteractive) {
-                return "Màn hình đang bật"
-            }
-        }
+        val cal = Calendar.getInstance()
+        val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val inQuiet = NotificationFilter.isWithinQuietHours(
+            nowMin,
+            settings.quietStartMinute,
+            settings.quietEndMinute
+        )
 
-        if (settings.onlyWhenHeadphonesConnected && !isHeadphoneOrBluetoothConnected(audioManager)) {
-            return "Chưa kết nối tai nghe"
-        }
-
-        if (settings.quietHoursEnabled) {
-            val cal = Calendar.getInstance()
-            val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-            if (NotificationFilter.isWithinQuietHours(
-                    nowMin,
-                    settings.quietStartMinute,
-                    settings.quietEndMinute
-                )
-            ) {
-                return "Trong giờ yên lặng"
-            }
-        }
-
-        return null
+        val globalConfig = GlobalGuardConfig(
+            screenCondition = settings.screenCondition,
+            respectSilentVibrate = settings.respectSilentVibrate,
+            respectDnd = settings.respectDnd,
+            onlyWhenHeadphonesConnected = settings.onlyWhenHeadphonesConnected,
+            quietHoursEnabled = settings.quietHoursEnabled
+        )
+        val env = RuntimeEnvironment(
+            isInCall = isInCall,
+            isRingerNormal = audioManager.ringerMode == AudioManager.RINGER_MODE_NORMAL,
+            isDndActive = isDndActive,
+            isScreenOn = isScreenOn,
+            isHeadphonesConnected = isHeadphoneOrBluetoothConnected(audioManager),
+            isWithinQuietHours = inQuiet
+        )
+        return NotificationGuardEvaluator.blockReason(globalConfig, appOverrides, env)
     }
 
     private fun isHeadphoneOrBluetoothConnected(audioManager: AudioManager): Boolean {

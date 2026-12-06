@@ -16,8 +16,11 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.thaitrungtin.docthongbao.R
+import com.thaitrungtin.docthongbao.data.AppConditionOverrides
 import com.thaitrungtin.docthongbao.data.AppPriority
 import com.thaitrungtin.docthongbao.data.ImportantReadMode
+import com.thaitrungtin.docthongbao.data.ScreenCondition
+import com.thaitrungtin.docthongbao.data.TriStateOverride
 import java.util.concurrent.ExecutorService
 
 data class AppRowItem(
@@ -27,6 +30,7 @@ data class AppRowItem(
     val customAlias: String?,
     val effectivePriority: AppPriority,
     val readModeOverride: ImportantReadMode?,
+    val conditionOverrides: AppConditionOverrides,
     val isBankApp: Boolean,
     val bankSectionEnabled: Boolean,
     val hasExplicitRule: Boolean,
@@ -81,10 +85,26 @@ class AppListAdapter(
                     null
                 }
             }
+            val screenTag = when (item.conditionOverrides.screenCondition) {
+                ScreenCondition.BOTH -> "Cả 2 MH"
+                ScreenCondition.SCREEN_OFF_ONLY -> "Chỉ tắt MH"
+                ScreenCondition.SCREEN_ON_ONLY -> "Chỉ bật MH"
+                null -> null
+            }
+            val otherOverrideCount = listOf(
+                item.conditionOverrides.respectSilent != TriStateOverride.INHERIT,
+                item.conditionOverrides.respectDnd != TriStateOverride.INHERIT,
+                item.conditionOverrides.onlyHeadphones != TriStateOverride.INHERIT,
+                item.conditionOverrides.respectQuietHours != TriStateOverride.INHERIT,
+                item.conditionOverrides.delayMsOverride != null
+            ).count { it }
+
             val parts = buildList {
                 if (modeBadge != null) add(modeBadge)
+                if (screenTag != null) add(screenTag)
+                if (otherOverrideCount > 0) add("+$otherOverrideCount ngoại lệ")
                 if (!item.customAlias.isNullOrEmpty()) add("Gốc: ${item.rawName}")
-                else if (!item.hasExplicitRule) add("Theo mặc định")
+                else if (!item.hasExplicitRule && !item.conditionOverrides.hasAnyOverride()) add("Theo mặc định")
             }
             val subtitle = parts.joinToString(" · ")
             if (subtitle.isEmpty()) {
