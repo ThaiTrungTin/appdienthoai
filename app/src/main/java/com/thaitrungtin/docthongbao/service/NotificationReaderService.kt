@@ -34,6 +34,7 @@ import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.FilterInput
 import com.thaitrungtin.docthongbao.core.GlobalGuardConfig
+import com.thaitrungtin.docthongbao.core.MediaSessionBridge
 import com.thaitrungtin.docthongbao.core.NotificationDeduplicator
 import com.thaitrungtin.docthongbao.core.NotificationFilter
 import com.thaitrungtin.docthongbao.core.NotificationFormatter
@@ -184,12 +185,20 @@ class NotificationReaderService : NotificationListenerService() {
         }
     }
 
+    private val mediaWidgetListener: () -> Unit = {
+        if (HomeInfoWidgetProvider.hasActiveWidgets(this)) {
+            HomeInfoWidgetProvider.updateNow(this)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         activeInstance = this
         settings = AppSettings(this)
         speaker = VoiceSpeaker.getInstance(this)
         registerWidgetSyncReceiver()
+        MediaSessionBridge.addListener(mediaWidgetListener)
+        MediaSessionBridge.startObserving(this)
         startRealtimeWidgetTickerIfInteractive()
     }
 
@@ -207,6 +216,10 @@ class NotificationReaderService : NotificationListenerService() {
         super.onListenerConnected()
         setConnected(true)
         syncKeepAliveState()
+        MediaSessionBridge.startObserving(this)
+        if (HomeInfoWidgetProvider.hasActiveWidgets(this)) {
+            HomeInfoWidgetProvider.updateNow(this)
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -237,6 +250,8 @@ class NotificationReaderService : NotificationListenerService() {
         cancelPendingTasks()
         mainHandler.removeCallbacks(delayedWidgetRefresh)
         stopRealtimeWidgetTicker()
+        MediaSessionBridge.removeListener(mediaWidgetListener)
+        MediaSessionBridge.stopObserving(this)
         unregisterWidgetSyncReceiver()
         stopKeepAliveForeground()
         speaker.shutdown()

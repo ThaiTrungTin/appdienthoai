@@ -1,6 +1,6 @@
 {
-  "versionCode": 21,
-  "versionName": "2.4.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.4.0.apk",
-  "notes": "- Thêm icon nhiệt kế trước nhiệt độ pin và icon tia sét trước công suất sạc (W) ở cả 3 chế độ bố cục; nới nhẹ phần vòng tròn cho rộng thoáng.\n- Icon tia sét & số W tự đổi màu theo công suất sạc (Vàng <15W · Xanh lá 15-29W · Xanh dương rực >=30W).\n- Thay chữ 'Chưa KN' ở ô Tai nghe bằng icon ngắt kết nối gọn đẹp (vòng tai nghe gạch chéo + icon Bluetooth tắt).\n- Gắn phím tắt 1 chạm trực tiếp cho từng ô trên Widget: Pin -> Cài đặt Pin, Tai nghe -> Cài đặt Bluetooth, RAM -> Xóa RAM / Tăng tốc của máy, Bộ nhớ -> Dọn dẹp của máy, Ngày/Âm lịch -> Tab Widget."
+  "versionCode": 22,
+  "versionName": "2.5.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.5.0.apk",
+  "notes": "- Thêm số giây nhỏ (:ss) phía sau giờ phút trên đồng hồ Widget (0% hao pin chờ).\n- Khi phát nhạc (YouTube, Spotify, Zing MP3, TikTok...), ô La bàn góc phải tự chuyển thành ô Nhạc kèm ảnh bìa bo góc và sóng nhạc nhảy lên xuống; giữ nguyên trạng thái đến khi bạn đóng hẳn app nhạc mới tự trả về La bàn gió.\n- Chạm vào ô Nhạc sẽ bung thẻ phát nhạc nổi ở mép trên (đồng bộ đúng theo màu nền cài đặt của Widget): có đầy đủ nút Trước / -10s / Phát-Dừng / +10s / Tiếp, thanh tua kéo trực tiếp, nút tai nghe Bluetooth, chạm ra ngoài là tự ẩn.\n- Đổi vị trí thanh Bộ nhớ lên trên, thanh RAM xuống dưới (kèm icon tên lửa); chạm vào ô RAM sẽ chạy tăng tốc làm sạch RAM ngay ngoài màn hình chính không cần mở app (vẫn giữ an toàn app nhạc đang phát)."
 }

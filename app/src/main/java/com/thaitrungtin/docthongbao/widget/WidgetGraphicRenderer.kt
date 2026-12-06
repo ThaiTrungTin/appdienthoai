@@ -1,11 +1,14 @@
 package com.thaitrungtin.docthongbao.widget
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import java.util.Locale
 import kotlin.math.cos
@@ -373,5 +376,59 @@ object WidgetGraphicRenderer {
         canvas.drawText("km/h", cx, cy + 14.5f, unitPaint)
 
         return bmp
+    }
+
+    /**
+     * Center-crops an album artwork bitmap into a sleek rounded square, or draws a minimalist
+     * rounded music-note placeholder when no artwork is published by the player app.
+     */
+    fun renderRoundedArtworkBitmap(
+        source: Bitmap?,
+        sizePx: Int = 112,
+        cornerRadiusPx: Float = 24f,
+        isDark: Boolean = true
+    ): Bitmap {
+        val out = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val rect = RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat())
+
+        if (source != null && source.width > 0 && source.height > 0 && !source.isRecycled) {
+            val shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            val scale = maxOf(sizePx.toFloat() / source.width, sizePx.toFloat() / source.height)
+            val dx = (sizePx - source.width * scale) * 0.5f
+            val dy = (sizePx - source.height * scale) * 0.5f
+            val matrix = Matrix().apply {
+                setScale(scale, scale)
+                postTranslate(dx, dy)
+            }
+            shader.setLocalMatrix(matrix)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader }
+            canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, paint)
+            return out
+        }
+
+        // Minimalist rounded fallback tile with centered music note
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) Color.parseColor("#1E293B") else Color.parseColor("#E2E8F0")
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(rect, cornerRadiusPx, cornerRadiusPx, bgPaint)
+
+        val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) Color.parseColor("#38BDF8") else Color.parseColor("#2563EB")
+            style = Paint.Style.FILL
+        }
+        val s = sizePx.toFloat()
+        canvas.drawCircle(s * 0.42f, s * 0.68f, s * 0.11f, notePaint)
+        canvas.drawRect(s * 0.49f, s * 0.28f, s * 0.56f, s * 0.68f, notePaint)
+        val flagPath = Path().apply {
+            moveTo(s * 0.54f, s * 0.28f)
+            lineTo(s * 0.74f, s * 0.36f)
+            lineTo(s * 0.74f, s * 0.46f)
+            lineTo(s * 0.54f, s * 0.38f)
+            close()
+        }
+        canvas.drawPath(flagPath, notePaint)
+        return out
     }
 }

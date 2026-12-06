@@ -964,4 +964,17 @@ class NotificationCoreTest {
         assertEquals(WidgetColorPalette.SKY_DARK, WidgetColorPalette.chargingPowerColor(67, true))
         assertEquals(WidgetColorPalette.AMBER_DARK, WidgetColorPalette.chargingPowerColor(null, true))
     }
+
+    @Test
+    fun mediaTimeFormatterAndRamBoostFormatterWorkAccurately() {
+        assertEquals("0:00", MediaTimeFormatter.formatDuration(0L))
+        assertEquals("0:05", MediaTimeFormatter.formatDuration(5_400L))
+        assertEquals("18:34", MediaTimeFormatter.formatDuration((18 * 60 + 34) * 1000L))
+        assertEquals("1:01:36", MediaTimeFormatter.formatDuration((3600 + 60 + 36) * 1000L))
+
+        assertEquals("", RamBoostHelper.formatFreedMemory(0L))
+        assertEquals("", RamBoostHelper.formatFreedMemory(500_000L))
+        assertEquals("420 MB", RamBoostHelper.formatFreedMemory(420L * 1024L * 1024L))
+        assertEquals("1.50 GB", RamBoostHelper.formatFreedMemory((1.5 * 1024 * 1024 * 1024).toLong()))
+    }
 }

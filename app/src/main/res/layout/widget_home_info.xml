@@ -10,24 +10,25 @@
     android:paddingHorizontal="12dp"
     android:paddingVertical="10dp">
 
-    <!-- TOP BAND: Clock + Today Date (Left) | Animated Weather + Humidity + District (Mid) | Wind Compass (Right) -->
+    <!-- TOP BAND: Clock + Seconds & Date (Left) | Animated Weather + Humidity + District (Mid) | Compass / Music Tile (Right) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <!-- Left: Horizontal Clock (tap -> Clock app) & Today Solar/Lunar Date (tap -> Widget tab) -->
+        <!-- Left: Horizontal Clock + Small Seconds (tap -> Clock app) & Today Solar/Lunar Date (tap -> Widget tab) -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1.05"
+            android:layout_weight="1.10"
             android:orientation="vertical">
 
             <LinearLayout
                 android:id="@+id/wClockArea"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:gravity="bottom"
                 android:orientation="horizontal">
 
                 <TextClock
@@ -39,7 +40,20 @@
                     android:includeFontPadding="false"
                     android:letterSpacing="-0.02"
                     android:textColor="#111827"
-                    android:textSize="31sp"
+                    android:textSize="30sp"
+                    android:textStyle="bold" />
+
+                <TextClock
+                    android:id="@+id/wClockSeconds"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:format12Hour=":ss"
+                    android:format24Hour=":ss"
+                    android:includeFontPadding="false"
+                    android:paddingBottom="3dp"
+                    android:textColor="#6B7280"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -80,7 +94,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginEnd="6dp"
-            android:layout_weight="1.35"
+            android:layout_weight="1.30"
             android:gravity="end"
             android:orientation="vertical">
 
@@ -204,7 +218,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Far-Right: Wind Compass Tile (tap -> System Weather App) -->
+        <!-- Far-Right Slot A: Wind Compass Tile (shown when no music session is alive) -->
         <LinearLayout
             android:id="@+id/wCompassPill"
             android:layout_width="64dp"
@@ -234,10 +248,79 @@
                 android:textSize="9sp"
                 android:textStyle="bold" />
         </LinearLayout>
+
+        <!-- Far-Right Slot B: Active Music Tile (replaces Compass whenever a music app session is alive; tap -> Floating Player!) -->
+        <LinearLayout
+            android:id="@+id/wMusicPill"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_widget_pill_light"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="5dp"
+            android:paddingVertical="5dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/wMusicArt"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter" />
+
+            <!-- Live animated bouncing waveform when playing -->
+            <ViewFlipper
+                android:id="@+id/wMusicEqFlipper"
+                android:layout_width="34dp"
+                android:layout_height="13dp"
+                android:layout_marginTop="3dp"
+                android:autoStart="true"
+                android:flipInterval="350">
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_eq_0" />
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_eq_1" />
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_eq_2" />
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_eq_3" />
+            </ViewFlipper>
+
+            <!-- Static flat waveform when paused (until user kills music app) -->
+            <ImageView
+                android:id="@+id/wMusicEqPaused"
+                android:layout_width="34dp"
+                android:layout_height="13dp"
+                android:layout_marginTop="3dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_w_eq_paused"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- ======================================================================= -->
-    <!-- BOTTOM MODE 1: HYBRID (Left: 2 Circular Gauges [Phone + Headset] | Right: 2 Bars [RAM + Storage]) -->
+    <!-- BOTTOM MODE 1: HYBRID (Left: 2 Rings [Phone + Headset] | Right: Storage TOP + RAM Boost BOTTOM) -->
     <!-- ======================================================================= -->
     <LinearLayout
         android:id="@+id/wSectionHybrid"
@@ -247,7 +330,7 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <!-- Left Card: 2 Circular Gauges (slightly wider so Temp icon + Charging W icon fit comfortably) -->
+        <!-- Left Card: 2 Circular Gauges -->
         <LinearLayout
             android:id="@+id/wHybridLeftCard"
             android:layout_width="0dp"
@@ -275,7 +358,6 @@
                     android:contentDescription="@null"
                     android:scaleType="fitCenter" />
 
-                <!-- Thermometer icon + Temp °C + Dynamic-colored Charge Bolt icon + W -->
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -346,7 +428,6 @@
                     android:contentDescription="@null"
                     android:scaleType="fitCenter" />
 
-                <!-- Disconnected pure icon OR Connected device name -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -381,67 +462,18 @@
             android:layout_width="6dp"
             android:layout_height="1dp" />
 
-        <!-- Right Stack: 2 Horizontal Bars (RAM -> Clear RAM | Storage -> Cleaner) -->
+        <!-- Right Stack: Storage ON TOP | Instant 1-Tap RAM Boost ON BOTTOM -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="0.98"
             android:orientation="vertical">
 
-            <!-- Hybrid RAM Pill (tap -> RAM Cleaner / Booster) -->
-            <LinearLayout
-                android:id="@+id/wHybRamPill"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_widget_pill_light"
-                android:orientation="vertical"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="6dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/wHybRamTitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="RAM --%"
-                        android:textColor="#111827"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/wHybRamDetail"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="3dp"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:gravity="end"
-                        android:maxLines="1"
-                        android:text="--/-- GB"
-                        android:textColor="#6B7280"
-                        android:textSize="9.2sp" />
-                </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/wHybRamBar"
-                    android:layout_width="match_parent"
-                    android:layout_height="5dp"
-                    android:layout_marginTop="5dp"
-                    android:contentDescription="@null"
-                    android:scaleType="fitXY" />
-            </LinearLayout>
-
-            <!-- Hybrid Storage Pill (tap -> Storage Cleaner) -->
+            <!-- Top: Storage Pill (tap -> Storage Cleaner) -->
             <LinearLayout
                 android:id="@+id/wHybStoragePill"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
                 android:background="@drawable/bg_widget_pill_light"
                 android:orientation="vertical"
                 android:paddingHorizontal="8dp"
@@ -484,11 +516,68 @@
                     android:contentDescription="@null"
                     android:scaleType="fitXY" />
             </LinearLayout>
+
+            <!-- Bottom: RAM Pill (tap -> Instant 1-Tap RAM Boost right on home screen!) -->
+            <LinearLayout
+                android:id="@+id/wHybRamPill"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_widget_pill_light"
+                android:orientation="vertical"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="6dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/wHybRamRocket"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_w_rocket" />
+
+                    <TextView
+                        android:id="@+id/wHybRamTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="3dp"
+                        android:text="RAM --%"
+                        android:textColor="#111827"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/wHybRamDetail"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="3dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:gravity="end"
+                        android:maxLines="1"
+                        android:text="--/-- GB"
+                        android:textColor="#6B7280"
+                        android:textSize="9.2sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/wHybRamBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="5dp"
+                    android:layout_marginTop="5dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
     <!-- ======================================================================= -->
-    <!-- BOTTOM MODE 2: 4 CIRCULAR GAUGES IN 1 ROW (Phone · Headset · RAM · ROM) -->
+    <!-- BOTTOM MODE 2: 4 CIRCULAR GAUGES IN 1 ROW (Phone · Headset · ROM · RAM) -->
     <!-- ======================================================================= -->
     <LinearLayout
         android:id="@+id/wSectionRings"
@@ -502,7 +591,7 @@
         android:paddingVertical="5dp"
         android:visibility="gone">
 
-        <!-- Ring 1: Phone Battery (tap -> Battery Settings) -->
+        <!-- Ring 1: Phone Battery -->
         <LinearLayout
             android:id="@+id/wRingBatArea"
             android:layout_width="0dp"
@@ -572,7 +661,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Ring 2: Headset (tap -> Bluetooth Settings) -->
+        <!-- Ring 2: Headset -->
         <LinearLayout
             android:id="@+id/wRingHsArea"
             android:layout_width="0dp"
@@ -617,36 +706,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Ring 3: RAM (tap -> RAM Cleaner) -->
-        <LinearLayout
-            android:id="@+id/wRingRamArea"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="0.95"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:id="@+id/wRingRam"
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:contentDescription="@null"
-                android:scaleType="fitCenter" />
-
-            <TextView
-                android:id="@+id/wRingRamSub"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="1"
-                android:text="--/--G"
-                android:textColor="#6B7280"
-                android:textSize="9sp" />
-        </LinearLayout>
-
-        <!-- Ring 4: Storage (tap -> Storage Cleaner) -->
+        <!-- Ring 3: Storage -->
         <LinearLayout
             android:id="@+id/wRingStorageArea"
             android:layout_width="0dp"
@@ -674,10 +734,39 @@
                 android:textColor="#6B7280"
                 android:textSize="9sp" />
         </LinearLayout>
+
+        <!-- Ring 4: RAM (tap -> Instant 1-Tap RAM Boost) -->
+        <LinearLayout
+            android:id="@+id/wRingRamArea"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="0.95"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/wRingRam"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter" />
+
+            <TextView
+                android:id="@+id/wRingRamSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="--/--G"
+                android:textColor="#6B7280"
+                android:textSize="9sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- ======================================================================= -->
-    <!-- BOTTOM MODE 3: 2x2 HORIZONTAL BARS (Battery + Headset / RAM + Storage)  -->
+    <!-- BOTTOM MODE 3: 2x2 HORIZONTAL BARS (Battery + Headset / Storage + RAM)  -->
     <!-- ======================================================================= -->
     <LinearLayout
         android:id="@+id/wSectionBars"
@@ -692,7 +781,7 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
-            <!-- Left Pill: Phone Battery + Bolt W + Thermometer Temp (tap -> Battery Settings) -->
+            <!-- Left Pill: Phone Battery + Bolt W + Thermometer Temp -->
             <LinearLayout
                 android:id="@+id/wBatteryPill"
                 android:layout_width="0dp"
@@ -789,7 +878,7 @@
                 android:layout_width="6dp"
                 android:layout_height="1dp" />
 
-            <!-- Right Pill: Dedicated Headset Slot (tap -> Bluetooth Settings) -->
+            <!-- Right Pill: Dedicated Headset Slot -->
             <LinearLayout
                 android:id="@+id/wHeadsetPill"
                 android:layout_width="0dp"
@@ -863,60 +952,7 @@
             android:layout_marginTop="6dp"
             android:orientation="horizontal">
 
-            <!-- RAM Pill (tap -> RAM Cleaner) -->
-            <LinearLayout
-                android:id="@+id/wRamPill"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/bg_widget_pill_light"
-                android:orientation="vertical"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="6dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/wRamTitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="RAM --%"
-                        android:textColor="#111827"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/wRamDetail"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="3dp"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:gravity="end"
-                        android:maxLines="1"
-                        android:text="--/-- GB"
-                        android:textColor="#6B7280"
-                        android:textSize="9.2sp" />
-                </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/wRamBar"
-                    android:layout_width="match_parent"
-                    android:layout_height="5dp"
-                    android:layout_marginTop="5dp"
-                    android:contentDescription="@null"
-                    android:scaleType="fitXY" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="6dp"
-                android:layout_height="1dp" />
-
-            <!-- Storage Pill (tap -> Storage Cleaner) -->
+            <!-- Left Pill: Storage (tap -> Storage Cleaner) -->
             <LinearLayout
                 android:id="@+id/wStoragePill"
                 android:layout_width="0dp"
@@ -958,6 +994,67 @@
 
                 <ImageView
                     android:id="@+id/wStorageBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="5dp"
+                    android:layout_marginTop="5dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="6dp"
+                android:layout_height="1dp" />
+
+            <!-- Right Pill: RAM (tap -> Instant 1-Tap RAM Boost) -->
+            <LinearLayout
+                android:id="@+id/wRamPill"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_widget_pill_light"
+                android:orientation="vertical"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="6dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/wBarRamRocket"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_w_rocket" />
+
+                    <TextView
+                        android:id="@+id/wRamTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="3dp"
+                        android:text="RAM --%"
+                        android:textColor="#111827"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/wRamDetail"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="3dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:gravity="end"
+                        android:maxLines="1"
+                        android:text="--/-- GB"
+                        android:textColor="#6B7280"
+                        android:textSize="9.2sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/wRamBar"
                     android:layout_width="match_parent"
                     android:layout_height="5dp"
                     android:layout_marginTop="5dp"
