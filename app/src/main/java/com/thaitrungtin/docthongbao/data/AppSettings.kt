@@ -77,6 +77,10 @@ class AppSettings(context: Context) {
         get() = prefs.getInt(KEY_QUIET_END_MIN, 7 * 60).coerceIn(0, 23 * 60 + 59)
         set(value) = prefs.edit().putInt(KEY_QUIET_END_MIN, value.coerceIn(0, 23 * 60 + 59)).apply()
 
+    var keepAliveForeground: Boolean
+        get() = prefs.getBoolean(KEY_KEEP_ALIVE_FGS, true)
+        set(value) = prefs.edit().putBoolean(KEY_KEEP_ALIVE_FGS, value).apply()
+
     /**
      * Seeds sensible initial defaults once (e.g., pre-marks Zalo as Important if installed)
      * without ever overwriting user choices later.
@@ -146,6 +150,7 @@ class AppSettings(context: Context) {
         private const val KEY_QUIET_HOURS_ENABLED = "quiet_hours_enabled"
         private const val KEY_QUIET_START_MIN = "quiet_start_min"
         private const val KEY_QUIET_END_MIN = "quiet_end_min"
+        private const val KEY_KEEP_ALIVE_FGS = "keep_alive_foreground"
         private const val PREFIX_PRIORITY = "prio_"
         private const val PREFIX_ALIAS = "alias_"
     }

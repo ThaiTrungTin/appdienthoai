@@ -1,0 +1,6 @@
+{
+  "versionCode": 2,
+  "versionName": "1.1.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-latest.apk",
+  "notes": "- Tự khởi chạy sau khi khởi động lại máy hoặc nâng cấp app\n- Chế độ giữ dịch vụ bền bỉ (chống Oppo/Xiaomi giết khi vuốt tắt hoặc dọn RAM)\n- Nút Kiểm tra cập nhật trực tiếp từ GitHub ngay trong app\n- Đổi nhãn góc trên thành trạng thái thật (Đang bật / Đang tắt)"
+}

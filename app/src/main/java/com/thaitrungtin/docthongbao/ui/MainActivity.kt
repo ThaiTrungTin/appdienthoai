@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
@@ -26,11 +27,16 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.thaitrungtin.docthongbao.BuildConfig
 import com.thaitrungtin.docthongbao.R
+import com.thaitrungtin.docthongbao.core.AppUpdater
 import com.thaitrungtin.docthongbao.core.NotificationFormatter
 import com.thaitrungtin.docthongbao.core.NotificationPayload
+import com.thaitrungtin.docthongbao.core.OemSettingsHelper
 import com.thaitrungtin.docthongbao.core.SpeechOptions
 import com.thaitrungtin.docthongbao.core.TtsVoiceState
+import com.thaitrungtin.docthongbao.core.UpdateCheckResult
+import com.thaitrungtin.docthongbao.core.UpdateInfo
 import com.thaitrungtin.docthongbao.core.VoiceSpeaker
 import com.thaitrungtin.docthongbao.data.AppPriority
 import com.thaitrungtin.docthongbao.data.AppSettings
@@ -52,7 +58,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var speaker: VoiceSpeaker
 
     private val bgExecutor = Executors.newSingleThreadExecutor()
+    private val updateExecutor = Executors.newSingleThreadExecutor()
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+    private var isCheckingUpdate = false
+    private var pendingUpdateInfo: UpdateInfo? = null
 
     private var activeTab = Tab.HOME
     private var appFilter = AppFilter.ALL
@@ -63,7 +73,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var appAdapter: AppListAdapter
 
-    // Tabs
+    // Tabs & Header
+    private lateinit var tvHeaderBadge: TextView
     private lateinit var tvTabHome: TextView
     private lateinit var tvTabApps: TextView
     private lateinit var tvTabSettings: TextView
@@ -105,6 +116,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sbPitch: SeekBar
     private lateinit var optChannelMedia: TextView
     private lateinit var optChannelNotif: TextView
+    private lateinit var swKeepAlive: SwitchCompat
     private lateinit var swRespectSilent: SwitchCompat
     private lateinit var swRespectDnd: SwitchCompat
     private lateinit var swSkipScreenOn: SwitchCompat
@@ -115,6 +127,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnQuietEnd: TextView
     private lateinit var tvPermSettingsStatus: TextView
     private lateinit var tvBatteryStatus: TextView
+    private lateinit var tvUpdateStatus: TextView
 
     private val logListener: () -> Unit = {
         runOnUiThread { renderRecentLogs() }
@@ -153,14 +166,23 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        NotificationReaderService.syncServiceFromUi(this)
         refreshStatusAndSummary()
         renderRecentLogs()
+
+        // If the user just returned from granting "Install unknown apps", continue downloading/installing.
+        val pending = pendingUpdateInfo
+        if (pending != null && AppUpdater.canInstallApks(this)) {
+            pendingUpdateInfo = null
+            startUpdateDownloadAndInstall(pending)
+        }
     }
 
     override fun onDestroy() {
         SpeechLogStore.removeListener(logListener)
         NotificationReaderService.removeConnectionListener(connectionListener)
         bgExecutor.shutdownNow()
+        updateExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -174,6 +196,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindTabs() {
+        tvHeaderBadge = findViewById(R.id.tvHeaderBadge)
         tvTabHome = findViewById(R.id.tvTabHome)
         tvTabApps = findViewById(R.id.tvTabApps)
         tvTabSettings = findViewById(R.id.tvTabSettings)
@@ -233,6 +256,7 @@ class MainActivity : AppCompatActivity() {
             if (!isChecked) {
                 speaker.stop()
             }
+            NotificationReaderService.syncServiceFromUi(this)
             refreshStatusAndSummary()
         }
 
@@ -341,6 +365,7 @@ class MainActivity : AppCompatActivity() {
         sbPitch = findViewById(R.id.sbPitch)
         optChannelMedia = findViewById(R.id.optChannelMedia)
         optChannelNotif = findViewById(R.id.optChannelNotif)
+        swKeepAlive = findViewById(R.id.swKeepAlive)
         swRespectSilent = findViewById(R.id.swRespectSilent)
         swRespectDnd = findViewById(R.id.swRespectDnd)
         swSkipScreenOn = findViewById(R.id.swSkipScreenOn)
@@ -351,6 +376,7 @@ class MainActivity : AppCompatActivity() {
         btnQuietEnd = findViewById(R.id.btnQuietEnd)
         tvPermSettingsStatus = findViewById(R.id.tvPermSettingsStatus)
         tvBatteryStatus = findViewById(R.id.tvBatteryStatus)
+        tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
 
         // Default unlisted rule
         updateDefaultRuleToggle()
@@ -424,6 +450,12 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.rowSystemTts).setOnClickListener { openTtsSettings() }
 
         // Smart switches
+        swKeepAlive.isChecked = settings.keepAliveForeground
+        swKeepAlive.setOnCheckedChangeListener { _, checked ->
+            settings.keepAliveForeground = checked
+            NotificationReaderService.syncServiceFromUi(this)
+        }
+
         swRespectSilent.isChecked = settings.respectSilentVibrate
         swRespectSilent.setOnCheckedChangeListener { _, checked ->
             settings.respectSilentVibrate = checked
@@ -462,8 +494,18 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.rowPermSettings).setOnClickListener {
             openNotificationListenerSettings()
         }
+        findViewById<View>(R.id.rowAutoStart).setOnClickListener {
+            OemSettingsHelper.openAutoStartSettings(this)
+        }
         findViewById<View>(R.id.rowBatteryOpt).setOnClickListener {
             requestBatteryOptimizationExemption()
+        }
+        findViewById<View>(R.id.rowKeepAliveNotif).setOnClickListener {
+            OemSettingsHelper.openChannelSettings(this, NotificationReaderService.KEEP_ALIVE_CHANNEL_ID)
+        }
+        tvUpdateStatus.text = "Phiên bản hiện tại: v${BuildConfig.VERSION_NAME} · Chạm để kiểm tra"
+        findViewById<View>(R.id.rowCheckUpdate).setOnClickListener {
+            checkForAppUpdate()
         }
     }
 
@@ -507,6 +549,22 @@ class MainActivity : AppCompatActivity() {
         val connected = NotificationReaderService.isConnected
         val okColor = ContextCompat.getColor(this, R.color.status_ok)
         val warnColor = ContextCompat.getColor(this, R.color.status_warn)
+        val mutedColor = ContextCompat.getColor(this, R.color.text_muted)
+
+        when {
+            !hasAccess -> {
+                tvHeaderBadge.text = getString(R.string.badge_no_perm)
+                tvHeaderBadge.setTextColor(warnColor)
+            }
+            !settings.masterEnabled -> {
+                tvHeaderBadge.text = getString(R.string.badge_paused)
+                tvHeaderBadge.setTextColor(mutedColor)
+            }
+            else -> {
+                tvHeaderBadge.text = getString(R.string.badge_active)
+                tvHeaderBadge.setTextColor(okColor)
+            }
+        }
 
         when {
             hasAccess && connected -> {
@@ -851,6 +909,93 @@ class MainActivity : AppCompatActivity() {
                     startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }
             }
+    }
+
+    private fun checkForAppUpdate() {
+        if (isCheckingUpdate) return
+        isCheckingUpdate = true
+        tvUpdateStatus.text = "Đang kiểm tra bản mới từ GitHub…"
+
+        updateExecutor.execute {
+            val result = AppUpdater.checkForUpdate()
+            runOnUiThread {
+                isCheckingUpdate = false
+                when (result) {
+                    is UpdateCheckResult.UpToDate -> {
+                        tvUpdateStatus.text = "Đang dùng bản mới nhất (v${result.currentVersion})"
+                        Toast.makeText(this, "Bạn đang dùng bản mới nhất v${result.currentVersion}", Toast.LENGTH_SHORT).show()
+                    }
+                    is UpdateCheckResult.Failed -> {
+                        tvUpdateStatus.text = result.message
+                        Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show()
+                    }
+                    is UpdateCheckResult.Available -> {
+                        tvUpdateStatus.text = "Có bản mới v${result.info.versionName} · Chạm để cài đặt"
+                        showUpdateAvailableDialog(result.info)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showUpdateAvailableDialog(info: UpdateInfo) {
+        val message = buildString {
+            append("Phiên bản hiện tại: v${BuildConfig.VERSION_NAME}\n")
+            append("Phiên bản mới: v${info.versionName}\n")
+            if (info.notes.isNotEmpty()) {
+                append("\nThay đổi:\n${info.notes}\n")
+            }
+            append("\nCài đè trực tiếp, giữ nguyên mọi cài đặt cũ.")
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Có phiên bản mới v${info.versionName}")
+            .setMessage(message)
+            .setPositiveButton("Tải & cập nhật") { _, _ ->
+                if (!AppUpdater.canInstallApks(this)) {
+                    pendingUpdateInfo = info
+                    AlertDialog.Builder(this)
+                        .setTitle("Cấp quyền cài bản cập nhật")
+                        .setMessage("Bật 'Cho phép từ nguồn này' cho Đọc Thông Báo 1 lần để cập nhật trực tiếp trong app.")
+                        .setPositiveButton("Mở cài đặt") { _, _ ->
+                            AppUpdater.openInstallPermissionSettings(this)
+                        }
+                        .setNegativeButton("Hủy") { _, _ -> pendingUpdateInfo = null }
+                        .show()
+                } else {
+                    startUpdateDownloadAndInstall(info)
+                }
+            }
+            .setNegativeButton("Để sau", null)
+            .show()
+    }
+
+    private fun startUpdateDownloadAndInstall(info: UpdateInfo) {
+        if (isCheckingUpdate) return
+        isCheckingUpdate = true
+        tvUpdateStatus.text = "Đang tải v${info.versionName} (0%)…"
+
+        updateExecutor.execute {
+            val result = AppUpdater.downloadApk(this, info.apkUrl) { percent ->
+                runOnUiThread {
+                    tvUpdateStatus.text = "Đang tải v${info.versionName} ($percent%)…"
+                }
+            }
+            runOnUiThread {
+                isCheckingUpdate = false
+                result.onSuccess { apkFile ->
+                    tvUpdateStatus.text = "Đã tải xong v${info.versionName} · Đang mở trình cài đặt"
+                    val launched = AppUpdater.launchInstaller(this, apkFile)
+                    if (!launched) {
+                        Toast.makeText(this, "Không mở được trình cài đặt APK", Toast.LENGTH_SHORT).show()
+                    }
+                }.onFailure { err ->
+                    val msg = err.message ?: "Tải bản cập nhật thất bại"
+                    tvUpdateStatus.text = msg
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun simpleSeekListener(onChanged: (Int) -> Unit): SeekBar.OnSeekBarChangeListener {

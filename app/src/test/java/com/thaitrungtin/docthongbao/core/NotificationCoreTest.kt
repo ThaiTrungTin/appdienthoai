@@ -233,4 +233,26 @@ class NotificationCoreTest {
         assertFalse(dedup.shouldAllow("com.fpt.app", "Tin 2", AppPriority.NORMAL, cooldown, 23_000L))
         assertTrue(dedup.shouldAllow("com.fpt.app", "Tin 3", AppPriority.NORMAL, cooldown, 29_000L))
     }
+
+    @Test
+    fun updateParserReadsValidVersionJsonAndRejectsInvalid() {
+        val json = """
+            {
+              "versionCode": 2,
+              "versionName": "1.1.0",
+              "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-latest.apk",
+              "notes": "Tu khoi chay\nGiu dich vu ben bi"
+            }
+        """.trimIndent()
+
+        val parsed = UpdateParser.parseVersionJson(json)
+        assertNotNull(parsed)
+        assertEquals(2, parsed!!.versionCode)
+        assertEquals("1.1.0", parsed.versionName)
+        assertTrue(parsed.apkUrl.startsWith("https://"))
+        assertTrue(parsed.notes.contains("Giu dich vu ben bi"))
+
+        assertNull(UpdateParser.parseVersionJson("""{"versionCode": 2}"""))
+        assertNull(UpdateParser.parseVersionJson("""{"versionCode": 2, "versionName": "1.1", "apkUrl": "http://insecure"}"""))
+    }
 }

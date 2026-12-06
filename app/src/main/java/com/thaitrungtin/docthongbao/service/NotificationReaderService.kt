@@ -1,10 +1,14 @@
 package com.thaitrungtin.docthongbao.service
 
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
@@ -16,6 +20,9 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.FilterInput
 import com.thaitrungtin.docthongbao.core.NotificationDeduplicator
 import com.thaitrungtin.docthongbao.core.NotificationFilter
@@ -27,6 +34,7 @@ import com.thaitrungtin.docthongbao.data.AppPriority
 import com.thaitrungtin.docthongbao.data.AppSettings
 import com.thaitrungtin.docthongbao.data.SpeechLogEntry
 import com.thaitrungtin.docthongbao.data.SpeechLogStore
+import com.thaitrungtin.docthongbao.ui.MainActivity
 import java.util.Calendar
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -47,20 +55,43 @@ class NotificationReaderService : NotificationListenerService() {
         speaker = VoiceSpeaker.getInstance(this)
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        syncKeepAliveState()
+        return START_STICKY
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         setConnected(true)
+        syncKeepAliveState()
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         setConnected(false)
         cancelPendingTasks()
+        if (settings.masterEnabled && hasNotificationAccess(this)) {
+            runCatching {
+                requestRebind(ComponentName(this, NotificationReaderService::class.java))
+            }
+        }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        // When user swipes the app away from Recents, ask Android to keep/rebind the listener.
+        if (settings.masterEnabled && hasNotificationAccess(this)) {
+            syncKeepAliveState()
+            runCatching {
+                requestRebind(ComponentName(this, NotificationReaderService::class.java))
+            }
+        }
     }
 
     override fun onDestroy() {
         setConnected(false)
         cancelPendingTasks()
+        stopKeepAliveForeground()
         speaker.shutdown()
         super.onDestroy()
     }
@@ -134,7 +165,6 @@ class NotificationReaderService : NotificationListenerService() {
             return
         }
 
-        // Check runtime audio/screen/quiet-hour conditions before scheduling.
         val earlyBlock = checkRuntimeGuardReason()
         if (earlyBlock != null) {
             SpeechLogStore.add(
@@ -199,6 +229,73 @@ class NotificationReaderService : NotificationListenerService() {
         }
     }
 
+    private fun syncKeepAliveState() {
+        val shouldKeepAlive = settings.masterEnabled &&
+            settings.keepAliveForeground &&
+            hasNotificationAccess(this)
+
+        if (shouldKeepAlive) {
+            startKeepAliveForeground()
+        } else {
+            stopKeepAliveForeground()
+        }
+    }
+
+    private fun startKeepAliveForeground() {
+        ensureKeepAliveChannel()
+        val openAppIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val pendingIntent = PendingIntent.getActivity(this, 0, openAppIntent, piFlags)
+
+        val notification = NotificationCompat.Builder(this, KEEP_ALIVE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notif_small)
+            .setContentTitle(getString(R.string.keep_alive_notif_title))
+            .setContentText(getString(R.string.keep_alive_notif_text))
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .setSilent(true)
+            .setShowWhen(false)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
+
+        runCatching {
+            ServiceCompat.startForeground(this, KEEP_ALIVE_NOTIF_ID, notification, fgsType)
+        }
+    }
+
+    private fun stopKeepAliveForeground() {
+        runCatching {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        }
+    }
+
+    private fun ensureKeepAliveChannel() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(KEEP_ALIVE_CHANNEL_ID) != null) return
+
+        val channel = NotificationChannel(
+            KEEP_ALIVE_CHANNEL_ID,
+            getString(R.string.keep_alive_channel_name),
+            NotificationManager.IMPORTANCE_MIN
+        ).apply {
+            description = getString(R.string.keep_alive_channel_desc)
+            setShowBadge(false)
+            enableLights(false)
+            enableVibration(false)
+            setSound(null, null)
+        }
+        nm.createNotificationChannel(channel)
+    }
+
     private fun extractImportance(key: String, rankingMap: RankingMap?): Int? {
         if (rankingMap == null) return null
         val ranking = Ranking()
@@ -245,7 +342,6 @@ class NotificationReaderService : NotificationListenerService() {
     private fun checkRuntimeGuardReason(): String? {
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
-        // Never talk over a phone call or VoIP call.
         val mode = audioManager.mode
         if (mode == AudioManager.MODE_IN_CALL ||
             mode == AudioManager.MODE_IN_COMMUNICATION ||
@@ -323,6 +419,9 @@ class NotificationReaderService : NotificationListenerService() {
     }
 
     companion object {
+        const val KEEP_ALIVE_CHANNEL_ID = "doc_thong_bao_keep_alive"
+        private const val KEEP_ALIVE_NOTIF_ID = 1001
+
         @Volatile
         var isConnected: Boolean = false
             private set
@@ -352,6 +451,28 @@ class NotificationReaderService : NotificationListenerService() {
             val target = ComponentName(context, NotificationReaderService::class.java)
             return enabled.split(':').any { entry ->
                 ComponentName.unflattenFromString(entry) == target
+            }
+        }
+
+        /**
+         * Called from MainActivity (foreground) to apply keep-alive / master toggle immediately
+         * and prompt Android to rebind the listener if needed.
+         */
+        fun syncServiceFromUi(context: Context) {
+            val settings = AppSettings(context)
+            val hasAccess = hasNotificationAccess(context)
+            val intent = Intent(context, NotificationReaderService::class.java)
+
+            if (settings.masterEnabled && settings.keepAliveForeground && hasAccess) {
+                runCatching { ContextCompat.startForegroundService(context, intent) }
+            } else {
+                runCatching { context.startService(intent) }
+            }
+
+            if (settings.masterEnabled && hasAccess && !isConnected) {
+                runCatching {
+                    requestRebind(ComponentName(context, NotificationReaderService::class.java))
+                }
             }
         }
     }

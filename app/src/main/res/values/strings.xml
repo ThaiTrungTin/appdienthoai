@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Đọc Thông Báo</string>
-    <string name="offline_badge">Ngoại tuyến</string>
+    <string name="badge_active">Đang bật</string>
+    <string name="badge_paused">Đang tắt</string>
+    <string name="badge_no_perm">Chưa cấp quyền</string>
+
+    <string name="keep_alive_channel_name">Giữ kết nối nền</string>
+    <string name="keep_alive_channel_desc">Giữ dịch vụ đọc thông báo không bị hệ thống tắt khi dọn RAM</string>
+    <string name="keep_alive_notif_title">Đọc Thông Báo đang sẵn sàng</string>
+    <string name="keep_alive_notif_text">Giữ kết nối nền ổn định · Có thể ẩn trong cài đặt thông báo</string>
 
     <string name="tab_home">Chính</string>
     <string name="tab_apps">Ứng dụng</string>
@@ -75,6 +82,8 @@
     <string name="setting_open_tts_desc">Chọn Google Speech hoặc tải gói giọng Tiếng Việt</string>
 
     <string name="section_smart">Điều kiện &amp; Tiết kiệm pin</string>
+    <string name="setting_keep_alive">Giữ dịch vụ bền bỉ (chống dọn RAM)</string>
+    <string name="setting_keep_alive_desc">Tránh bị Oppo/Xiaomi tắt app khi vuốt đa nhiệm hoặc dọn bộ nhớ đệm</string>
     <string name="setting_respect_silent">Tôn trọng chế độ Im lặng / Rung</string>
     <string name="setting_respect_silent_desc">Không đọc khi điện thoại đang tắt chuông</string>
     <string name="setting_respect_dnd">Tôn trọng Không làm phiền (DND)</string>
@@ -89,8 +98,13 @@
     <string name="quiet_end_label">Kết thúc</string>
 
     <string name="section_system">Hệ thống</string>
+    <string name="setting_autostart">Cho phép tự khởi chạy (Oppo / Xiaomi / Vivo)</string>
+    <string name="setting_autostart_desc">Bật 1 lần để tắt app hoặc khởi động lại máy vẫn tự đọc bình thường</string>
+    <string name="setting_hide_keepalive_notif">Ẩn biểu tượng thông báo nền</string>
+    <string name="setting_hide_keepalive_notif_desc">Tắt hiển thị dòng trạng thái nền nhưng vẫn giữ dịch vụ chạy</string>
     <string name="setting_battery">Miễn trừ giới hạn pin</string>
     <string name="battery_exempt">Đã miễn trừ (ổn định khi chạy nền)</string>
     <string name="battery_restricted">Nên bật để tránh bị hệ điều hành tắt ngầm</string>
-    <string name="footer_note">Đọc Thông Báo · 100% ngoại tuyến · Không dùng mạng · Không thu thập dữ liệu</string>
+    <string name="setting_update">Kiểm tra cập nhật (GitHub)</string>
+    <string name="footer_note">Đọc Thông Báo · Xử lý 100% trên máy · Chỉ dùng mạng khi bạn tự bấm Kiểm tra cập nhật</string>
 </resources>
