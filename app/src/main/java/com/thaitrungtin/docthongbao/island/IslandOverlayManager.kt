@@ -53,6 +53,8 @@ import com.thaitrungtin.docthongbao.core.UnreadAppGroup
 import com.thaitrungtin.docthongbao.core.UnreadNotifStore
 import com.thaitrungtin.docthongbao.core.WidgetColorPalette
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
+import com.thaitrungtin.docthongbao.data.WidgetThemeStyle
+import com.thaitrungtin.docthongbao.service.IslandAccessibilityService
 import com.thaitrungtin.docthongbao.service.NotificationReaderService
 import com.thaitrungtin.docthongbao.ui.AudioOutputPopupActivity
 import com.thaitrungtin.docthongbao.ui.MediaPopupActivity
@@ -537,9 +539,9 @@ object IslandOverlayManager {
         }
 
         sbY.max = 68 // maps 0..68 -> 4%..72%
-        sbAlpha.max = 95
+        sbAlpha.max = 100
         sbY.progress = (curYPercent - 4).coerceIn(0, 68)
-        sbAlpha.progress = curAlpha.coerceIn(0, 95)
+        sbAlpha.progress = curAlpha.coerceIn(0, 100)
 
         val sampleGrab = TrackedOrder(
             key = "preview_grab",
@@ -603,7 +605,7 @@ object IslandOverlayManager {
             applyPreview()
         })
         sbAlpha.setOnSeekBarChangeListener(simpleSeekListener { p ->
-            curAlpha = p.coerceIn(0, 95)
+            curAlpha = p.coerceIn(0, 100)
             applyPreview()
         })
 
@@ -1366,13 +1368,23 @@ object IslandOverlayManager {
         val now = Calendar.getInstance()
         val theme = HomeInfoWidgetProvider.resolveLockscreenTheme(context, prefs.themeStyle, now)
 
-        val glassDrawable = createLockscreenGlassDrawable(context, theme.isDark, bgAlphaPercent)
+        val glassDrawable = createLockscreenGlassDrawable(
+            context = context,
+            isDark = theme.isDark,
+            alphaPercent = bgAlphaPercent,
+            pureBlack = prefs.themeStyle == WidgetThemeStyle.DARK
+        )
 
         // 1. Live Delivery / Ride Card (Grab, Xanh SM, Be, ShopeeFood, Shopee...)
         val deliveryCard = root.findViewById<View>(R.id.lockDeliveryCard)
         if (order != null) {
             deliveryCard.visibility = View.VISIBLE
-            deliveryCard.background = createLockscreenGlassDrawable(context, theme.isDark, bgAlphaPercent.coerceAtLeast(52))
+            deliveryCard.background = createLockscreenGlassDrawable(
+                context = context,
+                isDark = theme.isDark,
+                alphaPercent = bgAlphaPercent.coerceAtLeast(52),
+                pureBlack = prefs.themeStyle == WidgetThemeStyle.DARK
+            )
 
             val ivIcon = root.findViewById<ImageView>(R.id.ivLockDeliveryIcon)
             val appBmp = loadRoundedAppIcon(context, order.packageName, 72)
@@ -1445,7 +1457,12 @@ object IslandOverlayManager {
         if (musicOpen && mediaSnap != null) {
             widgetCard.visibility = View.GONE
             musicCard.visibility = View.VISIBLE
-            musicCard.background = createLockscreenGlassDrawable(context, theme.isDark, bgAlphaPercent.coerceAtLeast(62))
+            musicCard.background = createLockscreenGlassDrawable(
+                context = context,
+                isDark = theme.isDark,
+                alphaPercent = bgAlphaPercent.coerceAtLeast(62),
+                pureBlack = prefs.themeStyle == WidgetThemeStyle.DARK
+            )
             bindLockscreenMusicCard(context, root, mediaSnap, theme)
         } else {
             musicCard.visibility = View.GONE
@@ -1532,10 +1549,20 @@ object IslandOverlayManager {
         }
     }
 
-    private fun createLockscreenGlassDrawable(context: Context, isDark: Boolean, alphaPercent: Int): GradientDrawable {
-        val alpha = ((alphaPercent.coerceIn(0, 95) * 255) / 100).coerceIn(0, 242)
-        val fill = if (isDark) Color.argb(alpha, 11, 18, 32) else Color.argb(alpha, 248, 250, 252)
-        val strokeAlpha = if (alphaPercent <= 10) 45 else 68
+    private fun createLockscreenGlassDrawable(
+        context: Context,
+        isDark: Boolean,
+        alphaPercent: Int,
+        pureBlack: Boolean = false
+    ): GradientDrawable {
+        val effectivePercent = if (pureBlack) 100 else alphaPercent.coerceIn(0, 100)
+        val alpha = ((effectivePercent * 255) / 100).coerceIn(0, 255)
+        val fill = when {
+            pureBlack -> Color.argb(255, 0, 0, 0)
+            isDark -> Color.argb(alpha, 0, 0, 0)
+            else -> Color.argb(alpha, 248, 250, 252)
+        }
+        val strokeAlpha = if (effectivePercent <= 10) 45 else 68
         val stroke = if (isDark) Color.argb(strokeAlpha, 255, 255, 255) else Color.argb(strokeAlpha, 15, 23, 42)
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -1587,7 +1614,10 @@ object IslandOverlayManager {
         if (isKeyguardLocked(context)) {
             return prefs.lockscreenWidgetEnabled
         }
-        if (isOnHomeLauncher && HomeInfoWidgetProvider.hasActiveWidgets(context)) {
+        val liveOnHome = (accessibilityHost as? IslandAccessibilityService)?.isCurrentlyOnHomeScreen()
+            ?: isOnHomeLauncher
+        isOnHomeLauncher = liveOnHome
+        if (liveOnHome && HomeInfoWidgetProvider.hasActiveWidgets(context)) {
             return true
         }
         return false

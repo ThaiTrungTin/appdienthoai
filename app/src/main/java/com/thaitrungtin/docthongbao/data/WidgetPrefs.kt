@@ -102,13 +102,13 @@ class WidgetPrefs(context: Context) {
         set(value) = prefs.edit().putInt(KEY_LOCKSCREEN_Y_PERCENT, value.coerceIn(4, 72)).apply()
 
     var lockscreenBgAlpha: Int
-        get() = prefs.getInt(KEY_LOCKSCREEN_BG_ALPHA, 74).coerceIn(0, 95)
-        set(value) = prefs.edit().putInt(KEY_LOCKSCREEN_BG_ALPHA, value.coerceIn(0, 95)).apply()
+        get() = prefs.getInt(KEY_LOCKSCREEN_BG_ALPHA, 74).coerceIn(0, 100)
+        set(value) = prefs.edit().putInt(KEY_LOCKSCREEN_BG_ALPHA, value.coerceIn(0, 100)).apply()
 
     fun saveLockscreenConfig(yPercent: Int, bgAlpha: Int) {
         prefs.edit()
             .putInt(KEY_LOCKSCREEN_Y_PERCENT, yPercent.coerceIn(4, 72))
-            .putInt(KEY_LOCKSCREEN_BG_ALPHA, bgAlpha.coerceIn(0, 95))
+            .putInt(KEY_LOCKSCREEN_BG_ALPHA, bgAlpha.coerceIn(0, 100))
             .apply()
     }
 

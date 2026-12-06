@@ -1,6 +1,6 @@
 {
-  "versionCode": 34,
-  "versionName": "2.16.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.16.0.apk",
-  "notes": "- Sửa chuẩn logic mở Widget từ Đảo thông minh: chỉ ẩn Widget & 2 nút chuyển phía trên khi bạn đang ở Màn hình khóa hoặc Màn hình chính (nơi Widget đã hiện sẵn); còn khi đang ở TRONG APP khác (Facebook, YouTube, TikTok, Chrome, Game…), bấm vào Nhiệt độ / Tai nghe trên viên thuốc sẽ mở ngay bảng Widget đầy đủ!\n- Sửa triệt để 3 lỗi tương thích khiến Poco X3 Pro (MIUI 13/14 · POCO Launcher) không hiện hoặc không thêm được Widget ra màn hình chính: gỡ thuộc tính @anim trên ViewFlipper trong RemoteViews (vẫn tự lật lịch Dương/Âm/Sự kiện mỗi 4 giây mượt mà), chuẩn hóa kích thước lưới 4×2 (240×110dp) kèm ảnh xem trước vector + previewLayout, và tách riêng intent-filter APPWIDGET_UPDATE chuẩn Android."
+  "versionCode": 35,
+  "versionName": "2.16.1",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.16.1.apk",
+  "notes": "- Sửa triệt để lỗi ở Màn hình chính vẫn bung trùng Widget đè lên nhau: kiểm tra trực tiếp cửa sổ ứng dụng đang hoạt động ngay thời điểm bấm viên thuốc (hỗ trợ cả cử chỉ vuốt về Home & mở khóa thẳng ra Home trên HyperOS 3) nên ngoài Màn hình chính và Màn hình khóa tuyệt đối không bung đè Widget, còn vào Facebook/YouTube/TikTok bấm vẫn mở Widget ngay!\n- Chế độ Tối thành ĐEN HOÀN TOÀN (#FF000000, đặc 100% không nhìn xuyên phía sau) cho cả Widget màn hình chính, thẻ Đảo bung ra khi mở trong app, và hỗ trợ kéo độ đậm nền Màn hình khóa lên tới 100% đen tuyệt đối."
 }
