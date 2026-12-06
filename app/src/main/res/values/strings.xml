@@ -66,7 +66,8 @@
     <string name="mode_sender">Người gửi ("Zalo: Nguyễn Văn A vừa gửi tin nhắn")</string>
     <string name="mode_title">Tiêu đề ngắn ("Zalo: Nguyễn Văn A")</string>
     <string name="mode_body">Đọc đầy đủ nội dung (tối đa 450 ký tự)</string>
-    <string name="mode_bank">Chế độ Ngân hàng (số tiền + nội dung, ẩn số dư)</string>
+    <string name="mode_bank_short">Ngân hàng siêu gọn ("Bạn đã nhận 10.000 đồng")</string>
+    <string name="mode_bank">Ngân hàng + nội dung ("VCB: Bạn đã nhận 10.000 đồng. Nội dung: ...")</string>
 
     <string name="setting_delay">Độ trễ sau tiếng "ting"</string>
     <string name="setting_delay_desc">Đợi chuông thông báo xong rồi mới đọc</string>

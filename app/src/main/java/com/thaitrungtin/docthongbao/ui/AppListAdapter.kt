@@ -67,7 +67,9 @@ class AppListAdapter(
             tvName.text = item.spokenName
 
             val modeBadge = when (item.readModeOverride) {
-                ImportantReadMode.BANK_SMART -> "Ngân hàng (ẩn số dư)"
+                ImportantReadMode.BANK_AMOUNT_ONLY -> "Chỉ số tiền"
+                ImportantReadMode.BANK_AMOUNT_WITH_APP -> "Ngân hàng + số tiền"
+                ImportantReadMode.BANK_SMART -> "Ngân hàng + nội dung"
                 ImportantReadMode.TITLE_AND_BODY -> "Đọc đầy đủ"
                 ImportantReadMode.SENDER_MESSAGE -> "Chỉ người gửi"
                 ImportantReadMode.TITLE_ONLY -> "Tiêu đề ngắn"

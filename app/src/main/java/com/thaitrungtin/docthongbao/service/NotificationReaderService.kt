@@ -163,13 +163,18 @@ class NotificationReaderService : NotificationListenerService() {
             importantReadMode = effectiveReadMode
         ) ?: return
 
+        val isBankLike = effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_SMART ||
+            effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_AMOUNT_ONLY ||
+            effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_AMOUNT_WITH_APP ||
+            com.thaitrungtin.docthongbao.core.BankNotificationParser.looksLikeBankTransaction(
+                pkg, rawTitle, rawText
+            )
+
         val dedupKey = when {
+            priority == AppPriority.IMPORTANT && isBankLike ->
+                "${rawTitle.orEmpty()}|${rawText.orEmpty()}"
             priority == AppPriority.IMPORTANT &&
-                (effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_SMART ||
-                    effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.TITLE_AND_BODY ||
-                    com.thaitrungtin.docthongbao.core.BankNotificationParser.looksLikeBankTransaction(
-                        pkg, rawTitle, rawText
-                    )) ->
+                effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.TITLE_AND_BODY ->
                 speechText
             else -> cleanTitle
         }
@@ -188,7 +193,10 @@ class NotificationReaderService : NotificationListenerService() {
                     appName = spokenAppName,
                     detail = "Bỏ qua ($earlyBlock)",
                     priority = priority,
-                    spoken = false
+                    spoken = false,
+                    packageName = pkg,
+                    rawTitle = rawTitle.orEmpty(),
+                    rawBody = rawText.orEmpty()
                 )
             )
             return
@@ -208,7 +216,10 @@ class NotificationReaderService : NotificationListenerService() {
                             appName = spokenAppName,
                             detail = "Bỏ qua ($lateBlock)",
                             priority = priority,
-                            spoken = false
+                            spoken = false,
+                            packageName = pkg,
+                            rawTitle = rawTitle.orEmpty(),
+                            rawBody = rawText.orEmpty()
                         )
                     )
                     return
@@ -220,7 +231,10 @@ class NotificationReaderService : NotificationListenerService() {
                         appName = spokenAppName,
                         detail = speechText,
                         priority = priority,
-                        spoken = true
+                        spoken = true,
+                        packageName = pkg,
+                        rawTitle = rawTitle.orEmpty(),
+                        rawBody = rawText.orEmpty()
                     )
                 )
 
@@ -349,6 +363,9 @@ class NotificationReaderService : NotificationListenerService() {
             ?.mapNotNull { it?.toString()?.trim()?.takeIf { line -> line.isNotEmpty() } }
             ?.joinToString(". ")
         if (!textLines.isNullOrEmpty()) return textLines
+
+        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim()
+        if (!subText.isNullOrEmpty()) return subText
 
         val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification)
         return style?.messages?.lastOrNull()?.text?.toString()?.trim()

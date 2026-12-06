@@ -84,19 +84,23 @@ object NotificationFormatter {
         return when (importantReadMode) {
             ImportantReadMode.SENDER_MESSAGE -> {
                 // Auto-detect bank/e-wallet balance notifications on any Important app so the user
-                // hears the transfer amount immediately without extra per-app configuration.
+                // hears a short, clean money alert immediately (no long transfer text, no balance leak).
                 if (BankNotificationParser.looksLikeBankTransaction(
                         payload.packageName,
                         payload.title,
                         payload.text
                     )
                 ) {
-                    BankNotificationParser.formatBankSpeech(appName, payload.title, payload.text)
-                        ?: formatImportantSender(
-                            appName = appName,
-                            cleanTitle = cleanTitle,
-                            isMessaging = isMessagingNotification(payload)
-                        )
+                    BankNotificationParser.formatBankSpeech(
+                        appName = appName,
+                        rawTitle = payload.title,
+                        rawBody = payload.text,
+                        style = BankNotificationParser.BankStyle.AMOUNT_WITH_APP
+                    ) ?: formatImportantSender(
+                        appName = appName,
+                        cleanTitle = cleanTitle,
+                        isMessaging = isMessagingNotification(payload)
+                    )
                 } else {
                     formatImportantSender(
                         appName = appName,
@@ -114,12 +118,29 @@ object NotificationFormatter {
                 cleanTitle = cleanTitle,
                 cleanBody = BankNotificationParser.normalizeCurrencyForTts(cleanBody)
             )
-            ImportantReadMode.BANK_SMART -> formatBankSmart(
+            ImportantReadMode.BANK_SMART -> formatBankMode(
                 appName = appName,
                 rawTitle = payload.title,
                 rawBody = payload.text,
                 cleanTitle = cleanTitle,
-                cleanBody = cleanBody
+                cleanBody = cleanBody,
+                style = BankNotificationParser.BankStyle.AMOUNT_AND_NOTE
+            )
+            ImportantReadMode.BANK_AMOUNT_ONLY -> formatBankMode(
+                appName = appName,
+                rawTitle = payload.title,
+                rawBody = payload.text,
+                cleanTitle = cleanTitle,
+                cleanBody = cleanBody,
+                style = BankNotificationParser.BankStyle.AMOUNT_ONLY
+            )
+            ImportantReadMode.BANK_AMOUNT_WITH_APP -> formatBankMode(
+                appName = appName,
+                rawTitle = payload.title,
+                rawBody = payload.text,
+                cleanTitle = cleanTitle,
+                cleanBody = cleanBody,
+                style = BankNotificationParser.BankStyle.AMOUNT_WITH_APP
             )
         }
     }
@@ -207,14 +228,15 @@ object NotificationFormatter {
         }
     }
 
-    private fun formatBankSmart(
+    private fun formatBankMode(
         appName: String,
         rawTitle: String?,
         rawBody: String?,
         cleanTitle: String,
-        cleanBody: String
+        cleanBody: String,
+        style: BankNotificationParser.BankStyle
     ): String {
-        val parsed = BankNotificationParser.formatBankSpeech(appName, rawTitle, rawBody)
+        val parsed = BankNotificationParser.formatBankSpeech(appName, rawTitle, rawBody, style)
         if (parsed != null) return parsed
 
         // Fallback if this bank alert has no monetary amount: still strip total balance & normalize currency.

@@ -298,17 +298,23 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btnTestBank).setOnClickListener {
+            val previewMode = when (settings.importantReadMode) {
+                ImportantReadMode.BANK_AMOUNT_ONLY,
+                ImportantReadMode.BANK_AMOUNT_WITH_APP,
+                ImportantReadMode.BANK_SMART -> settings.importantReadMode
+                else -> ImportantReadMode.BANK_AMOUNT_ONLY
+            }
             val sample = NotificationFormatter.formatSpeech(
                 payload = NotificationPayload(
-                    packageName = "com.mbmobile",
-                    rawAppName = "MB Bank",
+                    packageName = "com.VCB",
+                    rawAppName = "VCB",
                     customAlias = null,
-                    title = "Thông báo biến động số dư",
-                    text = "TK 0987654321|GD: +250,000VND 06/12/26 19:05 |SD: 15,000,000VND|ND: NGUYEN VAN A chuyen khoan",
+                    title = "Thông báo VCB",
+                    text = "Số dư TK VCB 1018006758 +10,000 VND lúc 19:45. Số dư 15,000,000 VND. ND: NGUYEN VAN A chuyen khoan",
                     category = null
                 ),
                 priority = AppPriority.IMPORTANT,
-                importantReadMode = ImportantReadMode.BANK_SMART
+                importantReadMode = previewMode
             ) ?: return@setOnClickListener
             speakPreview(sample)
         }
@@ -415,12 +421,15 @@ class MainActivity : AppCompatActivity() {
             ImportantReadMode.SENDER_MESSAGE -> rgImportantMode.check(R.id.rbModeSender)
             ImportantReadMode.TITLE_ONLY -> rgImportantMode.check(R.id.rbModeTitle)
             ImportantReadMode.TITLE_AND_BODY -> rgImportantMode.check(R.id.rbModeBody)
+            ImportantReadMode.BANK_AMOUNT_ONLY,
+            ImportantReadMode.BANK_AMOUNT_WITH_APP -> rgImportantMode.check(R.id.rbModeBankShort)
             ImportantReadMode.BANK_SMART -> rgImportantMode.check(R.id.rbModeBank)
         }
         rgImportantMode.setOnCheckedChangeListener { _, checkedId ->
             settings.importantReadMode = when (checkedId) {
                 R.id.rbModeTitle -> ImportantReadMode.TITLE_ONLY
                 R.id.rbModeBody -> ImportantReadMode.TITLE_AND_BODY
+                R.id.rbModeBankShort -> ImportantReadMode.BANK_AMOUNT_ONLY
                 R.id.rbModeBank -> ImportantReadMode.BANK_SMART
                 else -> ImportantReadMode.SENDER_MESSAGE
             }
@@ -654,8 +663,24 @@ class MainActivity : AppCompatActivity() {
             row.findViewById<TextView>(R.id.tvLogDetail).text = entry.detail
             row.findViewById<View>(R.id.logDivider).visibility =
                 if (index == logs.lastIndex) View.GONE else View.VISIBLE
+            row.setOnClickListener { showLogDetailDialog(entry) }
             recentLogList.addView(row)
         }
+    }
+
+    private fun showLogDetailDialog(entry: com.thaitrungtin.docthongbao.data.SpeechLogEntry) {
+        val msg = buildString {
+            append("Ứng dụng: ${entry.appName}")
+            if (entry.packageName.isNotEmpty()) append(" (${entry.packageName})")
+            append("\n\nCâu đã đọc:\n${entry.detail}")
+            if (entry.rawTitle.isNotEmpty()) append("\n\nTiêu đề gốc:\n${entry.rawTitle}")
+            if (entry.rawBody.isNotEmpty()) append("\n\nNội dung gốc:\n${entry.rawBody}")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Chi tiết thông báo")
+            .setMessage(msg)
+            .setPositiveButton("Đóng", null)
+            .show()
     }
 
     private fun loadInstalledAppsAsync() {
@@ -816,8 +841,10 @@ class MainActivity : AppCompatActivity() {
 
         val modeOptions: List<Pair<ImportantReadMode?, String>> = listOf(
             null to "Theo cài đặt chung",
-            ImportantReadMode.BANK_SMART to "Chế độ Ngân hàng (số tiền + nội dung, ẩn số dư)",
-            ImportantReadMode.TITLE_AND_BODY to "Đọc đầy đủ nội dung (không cắt ngắn)",
+            ImportantReadMode.BANK_AMOUNT_ONLY to "Chỉ đọc số tiền (\"Bạn đã nhận 10.000 đồng\")",
+            ImportantReadMode.BANK_AMOUNT_WITH_APP to "Tên ngân hàng + số tiền (\"VCB: Bạn đã nhận 10.000 đồng\")",
+            ImportantReadMode.BANK_SMART to "Ngân hàng + nội dung chuyển khoản (ẩn số dư)",
+            ImportantReadMode.TITLE_AND_BODY to "Đọc đầy đủ toàn bộ nội dung (tối đa 450 ký tự)",
             ImportantReadMode.SENDER_MESSAGE to "Chỉ đọc người gửi (Zalo, Messenger)",
             ImportantReadMode.TITLE_ONLY to "Chỉ đọc tiêu đề ngắn"
         )

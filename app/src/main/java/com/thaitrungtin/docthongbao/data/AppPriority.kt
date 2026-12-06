@@ -11,7 +11,7 @@ enum class AppPriority(val code: Int) {
 }
 
 enum class ImportantReadMode(val code: Int) {
-    /** Example: "Zalo: Nguyễn Văn A vừa gửi tin nhắn" (or "App: Tiêu đề" for non-chat apps). */
+    /** Example: "Zalo: Nguyễn Văn A vừa gửi tin nhắn" (and auto-short bank alert for bank apps). */
     SENDER_MESSAGE(0),
 
     /** Example: "Zalo: Nguyễn Văn A". */
@@ -20,8 +20,14 @@ enum class ImportantReadMode(val code: Int) {
     /** Full notification text (up to 450 chars, reads EXTRA_BIG_TEXT completely). */
     TITLE_AND_BODY(2),
 
-    /** Smart bank/transfer mode: reads +amount/-amount and transfer note while hiding total balance & account number. */
-    BANK_SMART(3);
+    /** Bank amount + transfer note while hiding total balance & account number. */
+    BANK_SMART(3),
+
+    /** Ultra-short bank alert: "Bạn đã nhận 10.000 đồng" / "Đã trừ 10.000 đồng". */
+    BANK_AMOUNT_ONLY(4),
+
+    /** Short bank alert with bank name: "VCB: Bạn đã nhận 10.000 đồng". */
+    BANK_AMOUNT_WITH_APP(5);
 
     companion object {
         fun fromCode(code: Int): ImportantReadMode =

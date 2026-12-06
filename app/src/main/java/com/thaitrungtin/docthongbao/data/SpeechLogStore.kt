@@ -7,7 +7,10 @@ data class SpeechLogEntry(
     val appName: String,
     val detail: String,
     val priority: AppPriority,
-    val spoken: Boolean
+    val spoken: Boolean,
+    val packageName: String = "",
+    val rawTitle: String = "",
+    val rawBody: String = ""
 )
 
 /**

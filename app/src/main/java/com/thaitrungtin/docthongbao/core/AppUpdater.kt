@@ -67,6 +67,8 @@ sealed class UpdateCheckResult {
 
 object AppUpdater {
 
+    const val VERSION_API_URL =
+        "https://api.github.com/repos/ThaiTrungTin/appdienthoai/contents/release/version.json"
     const val VERSION_JSON_URL =
         "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/version.json"
 
@@ -74,19 +76,9 @@ object AppUpdater {
 
     fun checkForUpdate(): UpdateCheckResult {
         return try {
-            val conn = (URL(VERSION_JSON_URL).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10_000
-                readTimeout = 15_000
-                instanceFollowRedirects = true
-                setRequestProperty("Cache-Control", "no-cache")
-            }
-            val code = conn.responseCode
-            if (code != HttpURLConnection.HTTP_OK) {
-                conn.disconnect()
-                return UpdateCheckResult.Failed("Không kết nối được GitHub (HTTP $code)")
-            }
-            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            conn.disconnect()
+            val body = fetchVersionText(VERSION_API_URL, acceptHeader = "application/vnd.github.raw")
+                ?: fetchVersionText(VERSION_JSON_URL, acceptHeader = null)
+                ?: return UpdateCheckResult.Failed("Không kết nối được GitHub")
 
             val info = UpdateParser.parseVersionJson(body)
                 ?: return UpdateCheckResult.Failed("Dữ liệu phiên bản không hợp lệ")
@@ -98,6 +90,31 @@ object AppUpdater {
             }
         } catch (e: Exception) {
             UpdateCheckResult.Failed("Không kiểm tra được cập nhật (${e.javaClass.simpleName})")
+        }
+    }
+
+    private fun fetchVersionText(url: String, acceptHeader: String?): String? {
+        return try {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 15_000
+                instanceFollowRedirects = true
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("User-Agent", "DocThongBao-Android")
+                if (acceptHeader != null) {
+                    setRequestProperty("Accept", acceptHeader)
+                }
+            }
+            val code = conn.responseCode
+            if (code != HttpURLConnection.HTTP_OK) {
+                conn.disconnect()
+                return null
+            }
+            val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            conn.disconnect()
+            text
+        } catch (_: Exception) {
+            null
         }
     }
 

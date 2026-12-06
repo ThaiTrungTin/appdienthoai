@@ -141,7 +141,7 @@ class NotificationCoreTest {
         )
 
         assertEquals(
-            "Vietcombank: Cộng 500.000 đồng",
+            "Vietcombank: Bạn đã nhận 500.000 đồng",
             NotificationFormatter.formatSpeech(
                 payload = bank,
                 priority = AppPriority.IMPORTANT,
@@ -293,7 +293,7 @@ class NotificationCoreTest {
         )
 
         assertEquals(
-            "MB Bank: Cộng 1.500.000 đồng. Nội dung: TRAN THI B thanh toan don hang",
+            "MB Bank: Bạn đã nhận 1.500.000 đồng. Nội dung: TRAN THI B thanh toan don hang",
             spoken
         )
     }
@@ -316,7 +316,7 @@ class NotificationCoreTest {
         )
 
         assertEquals(
-            "VCB: Cộng 250.000 đồng. Nội dung: NGUYEN VAN A chuyen khoan",
+            "VCB: Bạn đã nhận 250.000 đồng. Nội dung: NGUYEN VAN A chuyen khoan",
             spoken
         )
     }
@@ -332,7 +332,7 @@ class NotificationCoreTest {
             category = null
         )
         assertEquals(
-            "Techcombank: Cộng 350.000 đồng. Nội dung: NGUYEN VAN A chuyen tien cafe",
+            "Techcombank: Bạn đã nhận 350.000 đồng. Nội dung: NGUYEN VAN A chuyen tien cafe",
             NotificationFormatter.formatSpeech(tcb, AppPriority.IMPORTANT, ImportantReadMode.BANK_SMART)
         )
 
@@ -345,7 +345,7 @@ class NotificationCoreTest {
             category = null
         )
         assertEquals(
-            "BIDV: Trừ 120.000 đồng. Nội dung: Thanh toan dien",
+            "BIDV: Đã trừ 120.000 đồng. Nội dung: Thanh toan dien",
             NotificationFormatter.formatSpeech(bidv, AppPriority.IMPORTANT, ImportantReadMode.BANK_SMART)
         )
     }
@@ -361,7 +361,7 @@ class NotificationCoreTest {
             category = null
         )
         assertEquals(
-            "MoMo: Cộng 200.000 đồng từ Nguyễn Văn A. Nội dung: Tiền ăn trưa",
+            "MoMo: Bạn đã nhận 200.000 đồng từ Nguyễn Văn A. Nội dung: Tiền ăn trưa",
             NotificationFormatter.formatSpeech(momo, AppPriority.IMPORTANT, ImportantReadMode.BANK_SMART)
         )
     }
@@ -389,7 +389,7 @@ class NotificationCoreTest {
     }
 
     @Test
-    fun vcbRealScreenshotNotificationAutoReadsAmountUnderDefaultSenderMode() {
+    fun vcbRealScreenshotNotificationAutoReadsShortAmountWithoutFullMemo() {
         val payload = NotificationPayload(
             packageName = "com.VCB",
             rawAppName = "VCB Digibank",
@@ -399,36 +399,61 @@ class NotificationCoreTest {
             category = null
         )
 
-        val spoken = NotificationFormatter.formatSpeech(
-            payload = payload,
-            priority = AppPriority.IMPORTANT,
-            importantReadMode = ImportantReadMode.SENDER_MESSAGE
+        // Default Important mode -> concise with bank name (no long memo)
+        assertEquals(
+            "Vietcombank: Bạn đã nhận 2.000 đồng",
+            NotificationFormatter.formatSpeech(payload, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE)
         )
 
+        // Ultra-short per-bank mode -> exact Ting Ting style
         assertEquals(
-            "Vietcombank: Cộng 2.000 đồng. Nội dung: NGUYEN VAN A chuyen tien",
-            spoken
+            "Bạn đã nhận 2.000 đồng",
+            NotificationFormatter.formatSpeech(payload, AppPriority.IMPORTANT, ImportantReadMode.BANK_AMOUNT_ONLY)
         )
     }
 
     @Test
-    fun vcbShortPreviewWithoutMemoStillReadsAmountAutomatically() {
-        val payload = NotificationPayload(
-            packageName = "com.VCB",
-            rawAppName = "VCB Digibank",
-            customAlias = "Vietcombank",
-            title = "Thông báo VCB",
-            text = "Số dư TK VCB 1018006758 +2,000 VND lúc 06-12-2026 19:20",
+    fun vibMyVib2FormatsAreParsedAutomaticallyIncludingTangGiamAndGhiCo() {
+        val vibCredit = NotificationPayload(
+            packageName = "com.vib.myvib2",
+            rawAppName = "MyVIB",
+            customAlias = "VIB",
+            title = "Thông báo biến động số dư",
+            text = "Tài khoản 012345678 vừa tăng 10,000 VND lúc 19:45 06/12/2026. Số dư: 5,000,000 VND.",
             category = null
         )
-
-        val spoken = NotificationFormatter.formatSpeech(
-            payload = payload,
-            priority = AppPriority.IMPORTANT,
-            importantReadMode = ImportantReadMode.SENDER_MESSAGE
+        assertEquals(
+            "VIB: Bạn đã nhận 10.000 đồng",
+            NotificationFormatter.formatSpeech(vibCredit, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE)
+        )
+        assertEquals(
+            "Bạn đã nhận 10.000 đồng",
+            NotificationFormatter.formatSpeech(vibCredit, AppPriority.IMPORTANT, ImportantReadMode.BANK_AMOUNT_ONLY)
         )
 
-        assertEquals("Vietcombank: Cộng 2.000 đồng", spoken)
+        val vibDebit = vibCredit.copy(
+            text = "Tài khoản 012345678 vừa giảm 50,000 VND lúc 19:45. Số dư: 4,950,000 VND."
+        )
+        assertEquals(
+            "VIB: Đã trừ 50.000 đồng",
+            NotificationFormatter.formatSpeech(vibDebit, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE)
+        )
+
+        val vibGhiCo = vibCredit.copy(
+            text = "Tài khoản 012345678 ghi có VND 250,000 lúc 19:45. Số dư: 5,200,000 VND."
+        )
+        assertEquals(
+            "VIB: Bạn đã nhận 250.000 đồng",
+            NotificationFormatter.formatSpeech(vibGhiCo, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE)
+        )
+
+        val vibLabelled = vibCredit.copy(
+            text = "Số tiền giao dịch: 150,000 VND. Số dư khả dụng: 3,000,000 VND."
+        )
+        assertEquals(
+            "VIB: Biến động 150.000 đồng",
+            NotificationFormatter.formatSpeech(vibLabelled, AppPriority.IMPORTANT, ImportantReadMode.SENDER_MESSAGE)
+        )
         assertTrue(NotificationFilter.isNoisyStatusTitle("Bong bóng chat đang bật"))
     }
 }
