@@ -93,7 +93,12 @@ class MediaPopupActivity : AppCompatActivity() {
         }
 
         btnOutput.setOnClickListener {
-            runCatching { startActivity(HomeInfoWidgetProvider.resolveBluetoothSettingsIntent()) }
+            runCatching {
+                startActivity(
+                    android.content.Intent(this, AudioOutputPopupActivity::class.java)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
             finishWithoutAnim()
         }
 

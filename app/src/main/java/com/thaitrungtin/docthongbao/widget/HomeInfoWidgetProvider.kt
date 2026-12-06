@@ -19,6 +19,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.provider.Settings
 import android.view.View
 import android.widget.ImageView
@@ -45,7 +46,7 @@ import com.thaitrungtin.docthongbao.data.WeatherSnapshot
 import com.thaitrungtin.docthongbao.data.WidgetLayoutStyle
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
 import com.thaitrungtin.docthongbao.data.WidgetThemeStyle
-import com.thaitrungtin.docthongbao.ui.MainActivity
+import com.thaitrungtin.docthongbao.ui.AudioOutputPopupActivity
 import com.thaitrungtin.docthongbao.ui.MediaPopupActivity
 import java.util.Calendar
 import java.util.Locale
@@ -194,6 +195,17 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             "com.google.android.apps.weather"
         )
 
+        private val KNOWN_CALENDAR_PACKAGES = arrayOf(
+            "com.android.calendar",
+            "com.xiaomi.calendar",
+            "com.google.android.calendar",
+            "com.samsung.android.calendar",
+            "com.coloros.calendar",
+            "com.oplus.calendar",
+            "com.bbk.calendar",
+            "com.huawei.calendar"
+        )
+
         fun hasActiveWidgets(context: Context): Boolean {
             val mgr = AppWidgetManager.getInstance(context)
             val ids = mgr.getAppWidgetIds(ComponentName(context, HomeInfoWidgetProvider::class.java))
@@ -264,6 +276,22 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                 }
             }
             return null
+        }
+
+        fun resolveCalendarAppIntent(context: Context): Intent {
+            val pm = context.packageManager
+            for (pkg in KNOWN_CALENDAR_PACKAGES) {
+                val launch = runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull()
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    return launch
+                }
+            }
+            val uri = CalendarContract.CONTENT_URI.buildUpon()
+                .appendPath("time")
+                .appendPath(System.currentTimeMillis().toString())
+                .build()
+            return Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
         fun resolveBatterySettingsIntent(context: Context): Intent {
@@ -426,29 +454,29 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                 WidgetLayoutStyle.BARS -> bindBarsRemoteViews(views, theme, bat, hs, mem, boostBadge)
             }
 
-            // 4. Dedicated 1-tap actions
+            // 4. Dedicated 1-tap actions (NEVER opens MainActivity of Đọc Thông Báo from any widget tap!)
             val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
+            // Clock -> Clock App
             views.setOnClickPendingIntent(
                 R.id.wClockArea,
                 PendingIntent.getActivity(context, 3003, resolveClockAppIntent(context), piFlags)
             )
 
-            val openWidgetTabIntent = Intent(context, MainActivity::class.java).apply {
-                putExtra(MainActivity.EXTRA_OPEN_TAB, "widget")
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
+            // Solar/Lunar Date -> Calendar App
             views.setOnClickPendingIntent(
                 R.id.wDateArea,
-                PendingIntent.getActivity(context, 3001, openWidgetTabIntent, piFlags)
+                PendingIntent.getActivity(context, 3006, resolveCalendarAppIntent(context), piFlags)
             )
 
+            // Weather -> Refresh now
             val refreshIntent = Intent(context, HomeInfoWidgetProvider::class.java).apply {
                 action = ACTION_REFRESH_WEATHER
             }
             val refreshPi = PendingIntent.getBroadcast(context, 3002, refreshIntent, piFlags)
             views.setOnClickPendingIntent(R.id.wWeatherArea, refreshPi)
 
+            // Compass -> Weather App
             val weatherAppIntent = resolveWeatherAppIntent(context)
             views.setOnClickPendingIntent(
                 R.id.wCompassPill,
@@ -459,7 +487,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                 }
             )
 
-            // Music Tile -> Floating Dynamic-Island-style Media Controller Popup
+            // Music Tile -> Floating Media Controller Popup
             val mediaPopupIntent = Intent(context, MediaPopupActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
@@ -468,9 +496,12 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                 PendingIntent.getActivity(context, 3005, mediaPopupIntent, piFlags)
             )
 
-            // Pin -> Battery Settings | Tai nghe -> Bluetooth | Bộ nhớ -> Storage Cleaner | RAM -> 1-Tap Instant RAM Boost!
+            // Pin -> Battery Settings | Tai nghe -> Audio Output Switcher Popup | Bộ nhớ -> Storage Cleaner | RAM -> 1-Tap Boost
             val batPi = PendingIntent.getActivity(context, 3011, resolveBatterySettingsIntent(context), piFlags)
-            val btPi = PendingIntent.getActivity(context, 3012, resolveBluetoothSettingsIntent(), piFlags)
+            val audioOutputIntent = Intent(context, AudioOutputPopupActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val audioOutputPi = PendingIntent.getActivity(context, 3012, audioOutputIntent, piFlags)
             val ramBoostIntent = Intent(context, HomeInfoWidgetProvider::class.java).apply {
                 action = ACTION_BOOST_RAM
             }
@@ -480,19 +511,19 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             when (layoutStyle) {
                 WidgetLayoutStyle.HYBRID -> {
                     views.setOnClickPendingIntent(R.id.wHybBatArea, batPi)
-                    views.setOnClickPendingIntent(R.id.wHybHsArea, btPi)
+                    views.setOnClickPendingIntent(R.id.wHybHsArea, audioOutputPi)
                     views.setOnClickPendingIntent(R.id.wHybStoragePill, storagePi)
                     views.setOnClickPendingIntent(R.id.wHybRamPill, ramBoostPi)
                 }
                 WidgetLayoutStyle.RINGS -> {
                     views.setOnClickPendingIntent(R.id.wRingBatArea, batPi)
-                    views.setOnClickPendingIntent(R.id.wRingHsArea, btPi)
+                    views.setOnClickPendingIntent(R.id.wRingHsArea, audioOutputPi)
                     views.setOnClickPendingIntent(R.id.wRingStorageArea, storagePi)
                     views.setOnClickPendingIntent(R.id.wRingRamArea, ramBoostPi)
                 }
                 WidgetLayoutStyle.BARS -> {
                     views.setOnClickPendingIntent(R.id.wBatteryPill, batPi)
-                    views.setOnClickPendingIntent(R.id.wHeadsetPill, btPi)
+                    views.setOnClickPendingIntent(R.id.wHeadsetPill, audioOutputPi)
                     views.setOnClickPendingIntent(R.id.wStoragePill, storagePi)
                     views.setOnClickPendingIntent(R.id.wRamPill, ramBoostPi)
                 }
@@ -666,7 +697,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.wHybRamTitle, ramColor)
             views.setTextViewText(
                 R.id.wHybRamTitle,
-                if (boostBadge != null) "Đã dọn" else "RAM ${mem.ramPercent}%"
+                if (boostBadge != null) "Tăng tốc" else "RAM ${mem.ramPercent}%"
             )
             views.setTextColor(R.id.wHybRamDetail, if (boostBadge != null) ramColor else theme.secondaryColor)
             views.setTextViewText(R.id.wHybRamDetail, boostBadge ?: mem.formatRamDetail())
@@ -869,7 +900,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.wRamTitle, ramColor)
             views.setTextViewText(
                 R.id.wRamTitle,
-                if (boostBadge != null) "Đã dọn" else "RAM ${mem.ramPercent}%"
+                if (boostBadge != null) "Tăng tốc" else "RAM ${mem.ramPercent}%"
             )
             views.setTextColor(R.id.wRamDetail, if (boostBadge != null) ramColor else theme.secondaryColor)
             views.setTextViewText(R.id.wRamDetail, boostBadge ?: mem.formatRamDetail())

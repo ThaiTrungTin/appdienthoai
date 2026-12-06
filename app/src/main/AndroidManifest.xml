@@ -67,6 +67,12 @@
         <package android:name="com.coloros.weather2" />
         <package android:name="com.coloros.phonemanager" />
         <package android:name="com.oplus.weather" />
+        <package android:name="com.android.calendar" />
+        <package android:name="com.xiaomi.calendar" />
+        <package android:name="com.google.android.calendar" />
+        <package android:name="com.samsung.android.calendar" />
+        <package android:name="com.coloros.calendar" />
+        <package android:name="com.oplus.calendar" />
     </queries>
 
     <application
@@ -95,6 +101,14 @@
 
         <activity
             android:name=".ui.MediaPopupActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.DocThongBao.FloatingMedia" />
+
+        <activity
+            android:name=".ui.AudioOutputPopupActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTop"

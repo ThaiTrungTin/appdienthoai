@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="14dp"
+    android:viewportWidth="36"
+    android:viewportHeight="14">
+    <!-- Phase 6/8 -->
+    <path android:pathData="M4,5.8V8.2" android:strokeWidth="2.3" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
+    <path android:pathData="M11,4.8V9.2" android:strokeWidth="2.3" android:strokeColor="#60A5FA" android:strokeLineCap="round" />
+    <path android:pathData="M18,2.0V12.0" android:strokeWidth="2.3" android:strokeColor="#818CF8" android:strokeLineCap="round" />
+    <path android:pathData="M25,2.4V11.6" android:strokeWidth="2.3" android:strokeColor="#A78BFA" android:strokeLineCap="round" />
+    <path android:pathData="M32,5.8V8.2" android:strokeWidth="2.3" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
+</vector>

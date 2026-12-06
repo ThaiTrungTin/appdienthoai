@@ -59,6 +59,11 @@ object RamBoostHelper {
             if (!homePkg.isNullOrBlank()) add(homePkg)
         }
 
+        // Attempt optional MIUI/HyperOS system quick-boost broadcast if ROM permits
+        runCatching {
+            appCtx.sendBroadcast(Intent("com.android.systemui.taskmanager.Clear"))
+        }
+
         // Clean background cached processes safely using standard Android API
         val installed = runCatching { appCtx.packageManager.getInstalledApplications(0) }
             .getOrNull().orEmpty()

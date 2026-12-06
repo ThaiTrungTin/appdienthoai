@@ -1,6 +1,6 @@
 {
-  "versionCode": 22,
-  "versionName": "2.5.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.5.0.apk",
-  "notes": "- Thêm số giây nhỏ (:ss) phía sau giờ phút trên đồng hồ Widget (0% hao pin chờ).\n- Khi phát nhạc (YouTube, Spotify, Zing MP3, TikTok...), ô La bàn góc phải tự chuyển thành ô Nhạc kèm ảnh bìa bo góc và sóng nhạc nhảy lên xuống; giữ nguyên trạng thái đến khi bạn đóng hẳn app nhạc mới tự trả về La bàn gió.\n- Chạm vào ô Nhạc sẽ bung thẻ phát nhạc nổi ở mép trên (đồng bộ đúng theo màu nền cài đặt của Widget): có đầy đủ nút Trước / -10s / Phát-Dừng / +10s / Tiếp, thanh tua kéo trực tiếp, nút tai nghe Bluetooth, chạm ra ngoài là tự ẩn.\n- Đổi vị trí thanh Bộ nhớ lên trên, thanh RAM xuống dưới (kèm icon tên lửa); chạm vào ô RAM sẽ chạy tăng tốc làm sạch RAM ngay ngoài màn hình chính không cần mở app (vẫn giữ an toàn app nhạc đang phát)."
+  "versionCode": 23,
+  "versionName": "2.6.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.6.0.apk",
+  "notes": "- Nâng cấp sóng nhạc trên ô Nhạc lên 8 khung hình nhịp sin ở tốc độ 140ms — chuyển động lên xuống mượt mà gấp gần 3 lần.\n- Chạm vào ô Tai nghe (cả trên Widget lẫn trong thẻ Nhạc nổi) mở thẻ chọn đầu ra âm thanh nhanh (Tai nghe / Loa điện thoại / Thanh âm lượng / nút Cài đặt Bluetooth).\n- Chạm vào Thứ / Ngày / Âm lịch sẽ mở thẳng ứng dụng Lịch của máy; gỡ bỏ hoàn toàn mọi vùng chạm mở vào trung tâm app Đọc Thông Báo.\n- Chỉnh rõ nhãn 'Tăng tốc' khi chạm ô RAM (nằm dưới) và giữ riêng ô Bộ nhớ (nằm trên) cho trình Dọn dẹp bộ nhớ của máy."
 }

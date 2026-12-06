@@ -3,9 +3,10 @@
     android:height="14dp"
     android:viewportWidth="36"
     android:viewportHeight="14">
-    <path android:pathData="M4,5.5V8.5" android:strokeWidth="2.4" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
-    <path android:pathData="M11,1.5V12.5" android:strokeWidth="2.4" android:strokeColor="#60A5FA" android:strokeLineCap="round" />
-    <path android:pathData="M18,5V9" android:strokeWidth="2.4" android:strokeColor="#818CF8" android:strokeLineCap="round" />
-    <path android:pathData="M25,2.5V11.5" android:strokeWidth="2.4" android:strokeColor="#A78BFA" android:strokeLineCap="round" />
-    <path android:pathData="M32,4V10" android:strokeWidth="2.4" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
+    <!-- Phase 2/8 -->
+    <path android:pathData="M4,2.8V11.2" android:strokeWidth="2.3" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
+    <path android:pathData="M11,3.2V10.8" android:strokeWidth="2.3" android:strokeColor="#60A5FA" android:strokeLineCap="round" />
+    <path android:pathData="M18,4.8V9.2" android:strokeWidth="2.3" android:strokeColor="#818CF8" android:strokeLineCap="round" />
+    <path android:pathData="M25,5.8V8.2" android:strokeWidth="2.3" android:strokeColor="#A78BFA" android:strokeLineCap="round" />
+    <path android:pathData="M32,3.0V11.0" android:strokeWidth="2.3" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
 </vector>

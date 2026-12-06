@@ -3,9 +3,10 @@
     android:height="14dp"
     android:viewportWidth="36"
     android:viewportHeight="14">
-    <path android:pathData="M4,5V9" android:strokeWidth="2.4" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
-    <path android:pathData="M11,2V12" android:strokeWidth="2.4" android:strokeColor="#60A5FA" android:strokeLineCap="round" />
-    <path android:pathData="M18,4V10" android:strokeWidth="2.4" android:strokeColor="#818CF8" android:strokeLineCap="round" />
-    <path android:pathData="M25,1.5V12.5" android:strokeWidth="2.4" android:strokeColor="#A78BFA" android:strokeLineCap="round" />
-    <path android:pathData="M32,5.5V8.5" android:strokeWidth="2.4" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
+    <!-- Phase 0/8: smooth harmonic wave across 5 bars -->
+    <path android:pathData="M4,5.5V8.5" android:strokeWidth="2.3" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
+    <path android:pathData="M11,3.5V10.5" android:strokeWidth="2.3" android:strokeColor="#60A5FA" android:strokeLineCap="round" />
+    <path android:pathData="M18,2.0V12.0" android:strokeWidth="2.3" android:strokeColor="#818CF8" android:strokeLineCap="round" />
+    <path android:pathData="M25,3.5V10.5" android:strokeWidth="2.3" android:strokeColor="#A78BFA" android:strokeLineCap="round" />
+    <path android:pathData="M32,5.5V8.5" android:strokeWidth="2.3" android:strokeColor="#38BDF8" android:strokeLineCap="round" />
 </vector>

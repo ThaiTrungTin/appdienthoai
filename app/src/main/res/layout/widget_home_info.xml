@@ -268,14 +268,14 @@
                 android:contentDescription="@null"
                 android:scaleType="fitCenter" />
 
-            <!-- Live animated bouncing waveform when playing -->
+            <!-- Live smooth 8-frame harmonic waveform when playing -->
             <ViewFlipper
                 android:id="@+id/wMusicEqFlipper"
                 android:layout_width="34dp"
                 android:layout_height="13dp"
                 android:layout_marginTop="3dp"
                 android:autoStart="true"
-                android:flipInterval="350">
+                android:flipInterval="140">
 
                 <ImageView
                     android:layout_width="match_parent"
@@ -304,6 +304,34 @@
                     android:contentDescription="@null"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_w_eq_3" />
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_eq_4" />
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_eq_5" />
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_eq_6" />
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_w_eq_7" />
             </ViewFlipper>
 
             <!-- Static flat waveform when paused (until user kills music app) -->
