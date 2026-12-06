@@ -94,26 +94,28 @@ object BankNotificationParser {
     // Real Vietnamese currency amounts never start with '0' (prevents matching phone numbers like 0364605514).
     private const val NUM_GROUP = """[1-9]\d{0,2}(?:[.,]\d{3})+|[1-9]\d*"""
     private const val NUM_GROUP_4PLUS = """[1-9]\d{0,2}(?:[.,]\d{3})+|[1-9]\d{3,}"""
+    // Includes BOTH keyboard 'đ' (U+0111) AND currency sign '₫' (U+20AB used by MoMo / Java vi-VN NumberFormat)
+    private const val CURRENCY_UNIT = """VND|VNĐ|đồng|đ|₫"""
 
-    // 1. Signed amount WITH explicit currency unit: "+2,000 VND", "- 120.000đ", "VND +10,000"
+    // 1. Signed amount WITH explicit currency unit: "+2,000 VND", "- 120.000₫", "VND +10,000"
     private val SIGNED_AMOUNT_UNIT_AFTER_REGEX = Regex(
-        """([+-])\s*($NUM_GROUP)\s*(?:VND|VNĐ|đồng|đ|d(?![\p{L}\p{N}]))""",
+        """([+-])\s*($NUM_GROUP)\s*(?:$CURRENCY_UNIT|d(?![\p{L}\p{N}]))""",
         RegexOption.IGNORE_CASE
     )
     private val SIGNED_AMOUNT_UNIT_BEFORE_REGEX = Regex(
-        """(?:VND|VNĐ|đ)\s*([+-])\s*($NUM_GROUP)(?![\p{L}\p{N}])""",
+        """(?:VND|VNĐ|đ|₫)\s*([+-])\s*($NUM_GROUP)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE
     )
 
-    // 2. Verb before amount: "vừa tăng 10,000 VND", "nhận được 200.000đ", "ghi có VND 250,000", "vừa giảm 20,000 VND"
+    // 2. Verb before amount: "vừa tăng 10,000 VND", "nhận được 200.000₫", "ghi có VND 250,000", "vừa giảm 20,000 VND"
     private val VERB_AMOUNT_REGEX = Regex(
-        """(nhận được|vừa nhận|đã nhận|nhận tiền|nhận|được cộng|cộng thêm|cộng|vừa tăng|tăng thêm|tăng|ghi có|chuyển vào|nạp thành công|nạp tiền|vừa giảm|giảm|ghi nợ|bị trừ|đã trừ|trừ|thanh toán|đã chuyển|chuyển đi|rút tiền|rút|chi tiêu)\s+(?:(?:số tiền|khoản tiền|tiền|chuyển khoản|thêm|vào|tài khoản|tk)\s+){0,3}(?:(?:VND|VNĐ)\s*)?($NUM_GROUP)(?:\s*(?:VND|VNĐ|đồng|đ|d(?![\p{L}\p{N}])))?""",
+        """(nhận được|vừa nhận|đã nhận|nhận tiền|nhận|được cộng|cộng thêm|cộng|vừa tăng|tăng thêm|tăng|ghi có|chuyển vào|nạp thành công|nạp tiền|vừa giảm|giảm|ghi nợ|bị trừ|đã trừ|trừ|thanh toán|đã chuyển|chuyển đi|rút tiền|rút|chi tiêu)\s+(?:(?:số tiền|khoản tiền|tiền|chuyển khoản|thêm|vào|tài khoản|tk)\s+){0,3}(?:(?:VND|VNĐ|₫)\s*)?($NUM_GROUP)(?:\s*(?:$CURRENCY_UNIT|d(?![\p{L}\p{N}])))?""",
         RegexOption.IGNORE_CASE
     )
 
-    // 3. Labelled amount (colon optional, e.g. MoMo "Số tiền 2.000 đ", VIB "Số tiền giao dịch: 150,000 VND")
+    // 3. Labelled amount (colon optional, e.g. MoMo "Số tiền 2.000 ₫", VIB "Số tiền giao dịch: 150,000 VND")
     private val LABELLED_AMOUNT_REGEX = Regex(
-        """(?:số tiền(?:\s+giao dịch|\s+chuyển)?|giá trị(?:\s+giao dịch)?|biến động|giao dịch|gd|ps|amount)\s*[:\-]?\s*(?:(?:VND|VNĐ)\s*)?([+-])?\s*($NUM_GROUP)\s*(?:VND|VNĐ|đồng|đ)(?![\p{L}\p{N}])""",
+        """(?:số tiền(?:\s+giao dịch|\s+chuyển)?|giá trị(?:\s+giao dịch)?|biến động|giao dịch|gd|ps|amount)\s*[:\-]?\s*(?:(?:VND|VNĐ|₫)\s*)?([+-])?\s*($NUM_GROUP)\s*(?:$CURRENCY_UNIT)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE
     )
     private val LABELLED_AMOUNT_COLON_REGEX = Regex(
@@ -127,13 +129,13 @@ object BankNotificationParser {
         """(?<![\p{L}\p{N}])([+-])($NUM_GROUP_4PLUS)(?![\p{L}\p{N}])"""
     )
 
-    // 5. Last-resort explicit currency token after stripping memos & balance clauses: "2.000 đ", "10,000 VND", "VND 10,000"
+    // 5. Last-resort explicit currency token after stripping memos & balance clauses: "2.000 ₫", "10,000 VND", "VND 10,000"
     private val ANY_CURRENCY_AFTER_REGEX = Regex(
-        """($NUM_GROUP)\s*(?:VND|VNĐ|đồng|đ)(?![\p{L}\p{N}])""",
+        """($NUM_GROUP)\s*(?:$CURRENCY_UNIT)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE
     )
     private val ANY_CURRENCY_BEFORE_REGEX = Regex(
-        """(?:VND|VNĐ)\s*($NUM_GROUP)(?![\p{L}\p{N}])""",
+        """(?:VND|VNĐ|₫)\s*($NUM_GROUP)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE
     )
 
@@ -159,7 +161,7 @@ object BankNotificationParser {
 
     // Matches plain memo placed right after the "Số dư ... VND." segment
     private val AFTER_BALANCE_MEMO_REGEX = Regex(
-        """(?:số dư(?:\s+hiện tại|\s+mới|\s+khả dụng|\s+cuối)?|sd)\s*[:\-]?\s*[+-]?\s*(?:(?:VND|VNĐ)\s*)?\d[\d.,]*\s*(?:VND|VNĐ|đ|đồng)?\s*[.|;:\-]\s*(.+)""",
+        """(?:số dư(?:\s+hiện tại|\s+mới|\s+khả dụng|\s+cuối)?|sd)\s*[:\-]?\s*[+-]?\s*(?:(?:VND|VNĐ|₫)\s*)?\d[\d.,]*\s*(?:$CURRENCY_UNIT)?\s*[.|;:\-]\s*(.+)""",
         RegexOption.IGNORE_CASE
     )
 
@@ -181,13 +183,13 @@ object BankNotificationParser {
     // Strips balance clauses like "Số dư hiện tại 15,000,000 VND", "SD: 25,000,000VND"
     // without touching "Số dư TK VCB 1018006758 +2,000 VND".
     private val BALANCE_CLAUSE_REGEX = Regex(
-        """(?:số dư(?:\s+hiện tại|\s+mới|\s+khả dụng|\s+cuối|\s+sau gd)?|sd|balance)\s*[:\-]?\s*[+-]?\s*(?:(?:VND|VNĐ)\s*)?\d[\d.,]*\s*(?:VND|VNĐ|đ|đồng)?""",
+        """(?:số dư(?:\s+hiện tại|\s+mới|\s+khả dụng|\s+cuối|\s+sau gd)?|sd|balance)\s*[:\-]?\s*[+-]?\s*(?:(?:VND|VNĐ|₫)\s*)?\d[\d.,]*\s*(?:$CURRENCY_UNIT)?""",
         RegexOption.IGNORE_CASE
     )
 
     // Normalizes currency for natural Vietnamese TTS pronunciation
     private val CURRENCY_TOKEN_REGEX = Regex(
-        """([+-])?\s*($NUM_GROUP)\s*(VND|VNĐ|đ)(?![\p{L}\p{N}])""",
+        """([+-])?\s*($NUM_GROUP)\s*(VND|VNĐ|đ|₫)(?![\p{L}\p{N}])""",
         RegexOption.IGNORE_CASE
     )
 
@@ -246,7 +248,8 @@ object BankNotificationParser {
             val lower = "$title $body".lowercase()
             BANK_KEYWORDS.any { lower.contains(it) } ||
                 lower.contains("vnd") ||
-                lower.contains("vnđ")
+                lower.contains("vnđ") ||
+                lower.contains("₫")
         }
         if (!isBank) return false
         return extractAmount(

@@ -555,34 +555,38 @@ class NotificationCoreTest {
 
     @Test
     fun momoRealScreenshotDoesNotMisparsePhoneNumberAfterHyphenAsDebit() {
-        val momoReal = NotificationPayload(
-            packageName = "com.mservice.momotransfer",
-            rawAppName = "MoMo",
-            customAlias = null,
-            title = "Nhận tiền chuyển khoản từ THAI TRUNG TIN",
-            text = "Số tiền 2.000 đ, kèm lời nhắn: \"THAI TRUNG TIN chuyen tien den THAI TRUNG TIN - 0364605514\".",
-            category = null
-        )
-
-        assertEquals(
-            "Bạn đã nhận 2.000 đồng",
-            NotificationFormatter.formatSpeech(
-                momoReal,
-                AppPriority.IMPORTANT,
-                ImportantReadMode.SENDER_MESSAGE,
-                bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_ONLY)
+        // Test BOTH keyboard 'đ' (U+0111) AND real MoMo Dong sign '₫' (U+20AB)
+        for (symbol in listOf("đ", "\u20AB")) {
+            val momoReal = NotificationPayload(
+                packageName = "com.mservice.momotransfer",
+                rawAppName = "MoMo",
+                customAlias = null,
+                title = "Nhận tiền chuyển khoản từ THAI TRUNG TIN",
+                text = "Số tiền 2.000 $symbol, kèm lời nhắn: \"THAI TRUNG TIN chuyen tien den THAI TRUNG TIN - 0364605514\".",
+                category = null
             )
-        )
 
-        assertEquals(
-            "MoMo: Bạn đã nhận 2.000 đồng",
-            NotificationFormatter.formatSpeech(
-                momoReal,
-                AppPriority.IMPORTANT,
-                ImportantReadMode.SENDER_MESSAGE,
-                bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_WITH_APP)
+            assertEquals(
+                "Bạn đã nhận 2.000 đồng",
+                NotificationFormatter.formatSpeech(
+                    momoReal,
+                    AppPriority.IMPORTANT,
+                    ImportantReadMode.SENDER_MESSAGE,
+                    perAppReadOverride = ImportantReadMode.BANK_AMOUNT_ONLY,
+                    bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_WITH_APP)
+                )
             )
-        )
+
+            assertEquals(
+                "MoMo: Bạn đã nhận 2.000 đồng",
+                NotificationFormatter.formatSpeech(
+                    momoReal,
+                    AppPriority.IMPORTANT,
+                    ImportantReadMode.SENDER_MESSAGE,
+                    bankConfig = BankSpeechConfig(enabled = true, style = BankReadStyle.AMOUNT_WITH_APP)
+                )
+            )
+        }
     }
 
     @Test

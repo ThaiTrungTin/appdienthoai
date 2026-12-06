@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "1.5.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.5.0.apk",
-  "notes": "- Thêm điều kiện màn hình 3 chế độ (Cả 2 / Chỉ tắt màn hình / Chỉ bật màn hình) ở cả Cài đặt chung lẫn riêng từng ứng dụng\n- Cho phép đặt ngoại lệ riêng trong từng app con: màn hình, im lặng/rung, DND, tai nghe, giờ yên lặng, độ trễ sau tiếng ting (mặc định để 'Chung' theo cài đặt tổng)"
+  "versionCode": 10,
+  "versionName": "1.5.1",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.5.1.apk",
+  "notes": "- Sửa lỗi MoMo dùng ký hiệu đồng Unicode '₫' (U+20AB) khiến chế độ Siêu gọn rơi về đọc cả lời nhắn\n- Từ v1.5.1, MoMo 'Số tiền 2.000 ₫, kèm lời nhắn...' đọc đúng gọn: 'Bạn đã nhận 2.000 đồng'"
 }
