@@ -798,6 +798,13 @@ class NotificationReaderService : NotificationListenerService() {
         var isConnected: Boolean = false
             private set
 
+        fun cancelNotificationsByKeys(keys: Collection<String>) {
+            val svc = activeInstance ?: return
+            for (key in keys) {
+                runCatching { svc.cancelNotification(key) }
+            }
+        }
+
         fun cancelAllPendingAndStop(context: Context) {
             activeInstance?.let { svc ->
                 svc.cancelPendingTasks()

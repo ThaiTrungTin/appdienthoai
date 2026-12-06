@@ -129,12 +129,13 @@ object UnreadNotifStore {
         }
     }
 
-    fun dismissApp(packageName: String) {
+    fun dismissApp(packageName: String): List<String> {
         val keys = entries.values.filter { it.packageName == packageName }.map { it.key }
         if (keys.isNotEmpty()) {
             keys.forEach { entries.remove(it) }
             notifyListeners()
         }
+        return keys
     }
 
     fun groupedApps(maxApps: Int = 8): List<UnreadAppGroup> =

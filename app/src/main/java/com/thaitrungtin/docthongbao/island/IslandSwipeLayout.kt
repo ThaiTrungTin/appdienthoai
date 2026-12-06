@@ -24,7 +24,7 @@ class IslandSwipeLayout @JvmOverloads constructor(
     var onSwipeRight: (() -> Unit)? = null
     var onSwipeUp: (() -> Unit)? = null
     var onBackRequested: (() -> Unit)? = null
-    var ignoredSwipeView: View? = null
+    var ignoredSwipeViews: List<View> = emptyList()
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val swipeTriggerPx = (36f * resources.displayMetrics.density)
@@ -110,11 +110,12 @@ class IslandSwipeLayout @JvmOverloads constructor(
     }
 
     private fun isInsideIgnoredView(rawX: Float, rawY: Float): Boolean {
-        val target = ignoredSwipeView ?: return false
-        if (!target.isShown) return false
-        target.getGlobalVisibleRect(tmpRect)
-        // Expand vertical tolerance slightly for comfortable thumb scrubbing
-        tmpRect.inset(-16, -24)
-        return tmpRect.contains(rawX.toInt(), rawY.toInt())
+        for (target in ignoredSwipeViews) {
+            if (!target.isShown) continue
+            target.getGlobalVisibleRect(tmpRect)
+            tmpRect.inset(-12, -12)
+            if (tmpRect.contains(rawX.toInt(), rawY.toInt())) return true
+        }
+        return false
     }
 }

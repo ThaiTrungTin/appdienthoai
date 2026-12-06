@@ -2,6 +2,8 @@ package com.thaitrungtin.docthongbao.island
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.app.ActivityOptions
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -48,6 +50,7 @@ import com.thaitrungtin.docthongbao.core.UnreadAppGroup
 import com.thaitrungtin.docthongbao.core.UnreadNotifStore
 import com.thaitrungtin.docthongbao.core.WidgetColorPalette
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
+import com.thaitrungtin.docthongbao.service.NotificationReaderService
 import com.thaitrungtin.docthongbao.ui.AudioOutputPopupActivity
 import com.thaitrungtin.docthongbao.ui.MediaPopupActivity
 import com.thaitrungtin.docthongbao.widget.HomeInfoWidgetProvider
@@ -121,6 +124,7 @@ object IslandOverlayManager {
     private var isScreenInteractive = true
     private var isLandscape = false
     private var isDraggingMediaSeek = false
+    private var isDraggingNotifCard = false
 
     private val cycleState = IslandCycleState()
     private var pillTabs: List<PillTab> = emptyList()
@@ -129,6 +133,7 @@ object IslandOverlayManager {
 
     private var unreadCarouselIndex = 0
     private var selectedUnreadPkg: String? = null
+    private var activeUnreadGroup: UnreadAppGroup? = null
     private var lastUnreadLatestMs = 0L
     private var lastHeadsetConnected = false
     private var lastKnownDeliveryKeys: Set<String> = emptySet()
@@ -1189,6 +1194,7 @@ object IslandOverlayManager {
         val scrim = root.findViewById<View>(R.id.islandExpandedScrim)
         val card = root.findViewById<IslandSwipeLayout>(R.id.islandExpandedCard)
         val sbProgress = root.findViewById<SeekBar>(R.id.sbIslandMediaProgress)
+        val notifMsgBox = root.findViewById<View>(R.id.islandNotifMessageTap)
 
         val statusTop = resolveStatusBarHeightPx(hostCtx)
         (card.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { clp ->
@@ -1199,11 +1205,16 @@ object IslandOverlayManager {
         scrim.setOnClickListener { collapseLocked() }
         root.findViewById<View>(R.id.btnIslandCollapse).setOnClickListener { collapseLocked() }
 
-        card.ignoredSwipeView = sbProgress
+        // Exclude SeekBar and Message Box from tab-switch swipe:
+        // - Swiping horizontally on Message Box dismisses/hides that message (left OR right!)
+        // - Swiping horizontally on top header / bar above Message Box switches between Thông báo <-> Widget!
+        card.ignoredSwipeViews = listOf(sbProgress, notifMsgBox)
         card.onSwipeLeft = { cycleExpandedTab(1) }
         card.onSwipeRight = { cycleExpandedTab(-1) }
         card.onSwipeUp = { collapseLocked() }
         card.onBackRequested = { collapseLocked() }
+
+        attachNotifMessageTouchHandler(hostCtx, notifMsgBox)
 
         root.findViewById<View>(R.id.islandMediaHeaderTap).setOnClickListener {
             MediaSessionBridge.openActivePlayerApp(hostCtx)
@@ -1361,6 +1372,7 @@ object IslandOverlayManager {
         if (groups.isEmpty()) return
         val activeGroup = groups.firstOrNull { it.packageName == selectedUnreadPkg } ?: groups.first()
         selectedUnreadPkg = activeGroup.packageName
+        activeUnreadGroup = activeGroup
 
         // App icon switcher strip when 2+ apps have unread messages
         val appsScroll = root.findViewById<View>(R.id.islandNotifAppsScroll)
@@ -1404,6 +1416,10 @@ object IslandOverlayManager {
         }
 
         val msgBox = root.findViewById<View>(R.id.islandNotifMessageTap)
+        if (!isDraggingNotifCard) {
+            msgBox.translationX = 0f
+            msgBox.alpha = 1f
+        }
         msgBox.setBackgroundResource(theme.pillBgRes)
 
         val ivIcon = root.findViewById<ImageView>(R.id.ivNotifAppIcon)
@@ -1456,34 +1472,136 @@ object IslandOverlayManager {
             extraView.visibility = View.GONE
         }
 
-        root.findViewById<TextView>(R.id.tvNotifOpenHint).apply {
-            text = "Chạm vào tin nhắn để mở trong ${activeGroup.appName} →"
-            setTextColor(accentColor)
-        }
-
         root.findViewById<TextView>(R.id.btnNotifDismiss).apply {
             setTextColor(theme.secondaryColor)
             setOnClickListener {
-                UnreadNotifStore.dismissApp(activeGroup.packageName)
+                dismissUnreadGroupAndClearShade(activeGroup)
             }
         }
+    }
 
-        // 2nd Tap on message box -> jump straight into THAT exact conversation/message in the app!
-        msgBox.setOnClickListener {
-            val fired = runCatching {
-                activeGroup.latestContentIntent?.send()
-                activeGroup.latestContentIntent != null
-            }.getOrDefault(false)
-            if (!fired) {
-                val launch = runCatching {
-                    context.packageManager.getLaunchIntentForPackage(activeGroup.packageName)
-                }.getOrNull()
-                if (launch != null) {
-                    launchActivityFromOverlay(context, launch)
+    @SuppressLint("ClickableViewAccessibility")
+    private fun attachNotifMessageTouchHandler(hostCtx: Context, msgBox: View) {
+        val touchSlop = dp(hostCtx, 12).toFloat()
+        val dismissThreshold = dp(hostCtx, 56).toFloat()
+        val swipeUpThreshold = dp(hostCtx, 36).toFloat()
+        var downX = 0f
+        var downY = 0f
+        var draggingHorizontal = false
+
+        msgBox.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = ev.rawX
+                    downY = ev.rawY
+                    draggingHorizontal = false
+                    isDraggingNotifCard = false
+                    v.animate().cancel()
+                    true
                 }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = ev.rawX - downX
+                    val dy = ev.rawY - downY
+                    if (!draggingHorizontal && abs(dx) > touchSlop && abs(dx) > abs(dy) * 1.15f) {
+                        draggingHorizontal = true
+                        isDraggingNotifCard = true
+                    }
+                    if (draggingHorizontal) {
+                        v.translationX = dx
+                        val progress = (abs(dx) / (dismissThreshold * 1.8f)).coerceIn(0f, 1f)
+                        v.alpha = 1f - progress * 0.75f
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val dx = ev.rawX - downX
+                    val dy = ev.rawY - downY
+                    if (draggingHorizontal) {
+                        if (abs(dx) >= dismissThreshold) {
+                            val group = activeUnreadGroup
+                            val flyX = if (dx >= 0f) dp(hostCtx, 240).toFloat() else -dp(hostCtx, 240).toFloat()
+                            v.animate()
+                                .translationX(flyX)
+                                .alpha(0f)
+                                .setDuration(150L)
+                                .withEndAction {
+                                    isDraggingNotifCard = false
+                                    v.translationX = 0f
+                                    v.alpha = 1f
+                                    if (group != null) {
+                                        dismissUnreadGroupAndClearShade(group)
+                                    }
+                                }
+                                .start()
+                        } else {
+                            isDraggingNotifCard = false
+                            v.animate()
+                                .translationX(0f)
+                                .alpha(1f)
+                                .setDuration(150L)
+                                .start()
+                        }
+                    } else if (dy <= -swipeUpThreshold && abs(dy) > abs(dx) * 1.2f) {
+                        collapseLocked()
+                    } else if (abs(dx) <= touchSlop && abs(dy) <= touchSlop) {
+                        // Clean tap on message box -> launch Messenger / Zalo / App IMMEDIATELY!
+                        activeUnreadGroup?.let { group ->
+                            openUnreadGroupMessage(hostCtx, group)
+                        }
+                    }
+                    draggingHorizontal = false
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    isDraggingNotifCard = false
+                    draggingHorizontal = false
+                    v.animate().translationX(0f).alpha(1f).setDuration(120L).start()
+                    true
+                }
+                else -> false
             }
-            collapseLocked()
         }
+    }
+
+    private fun dismissUnreadGroupAndClearShade(group: UnreadAppGroup) {
+        val dismissedKeys = UnreadNotifStore.dismissApp(group.packageName)
+        NotificationReaderService.cancelNotificationsByKeys(dismissedKeys)
+        val remaining = UnreadNotifStore.groupedApps()
+        if (remaining.isEmpty()) {
+            collapseLocked()
+        } else {
+            selectedUnreadPkg = remaining.first().packageName
+            renderExpandedContent()
+        }
+    }
+
+    private fun openUnreadGroupMessage(context: Context, group: UnreadAppGroup) {
+        val pi = group.latestContentIntent ?: group.entries.firstNotNullOfOrNull { it.contentIntent }
+        val sent = if (pi != null) sendPendingIntentWithBalOptIn(context, pi) else false
+        if (!sent) {
+            val launch = runCatching {
+                context.packageManager.getLaunchIntentForPackage(group.packageName)
+            }.getOrNull()
+            if (launch != null) {
+                launchActivityFromOverlay(context, launch)
+            }
+        }
+        collapseLocked()
+    }
+
+    private fun sendPendingIntentWithBalOptIn(context: Context, pendingIntent: PendingIntent): Boolean {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val opts = ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                pendingIntent.send(context, 0, null, null, null, null, opts.toBundle())
+            } else {
+                pendingIntent.send()
+            }
+            true
+        }.getOrDefault(false)
     }
 
     private fun bindDeliveryPage(
@@ -1564,10 +1682,8 @@ object IslandOverlayManager {
             setBackgroundResource(theme.pillBgRes)
             setTextColor(theme.primaryColor)
             setOnClickListener {
-                val fired = runCatching {
-                    order.contentIntent?.send()
-                    order.contentIntent != null
-                }.getOrDefault(false)
+                val pi = order.contentIntent
+                val fired = if (pi != null) sendPendingIntentWithBalOptIn(context, pi) else false
                 if (!fired) {
                     val launch = runCatching {
                         context.packageManager.getLaunchIntentForPackage(order.packageName)
@@ -1757,7 +1873,7 @@ object IslandOverlayManager {
     }
 
     private fun launchActivityFromOverlay(context: Context, intent: Intent) {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         runCatching { context.startActivity(intent) }
     }
 
