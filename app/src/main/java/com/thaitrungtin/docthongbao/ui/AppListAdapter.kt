@@ -90,9 +90,9 @@ class AppListAdapter(
                 }
             }
             val screenTag = when (item.conditionOverrides.screenCondition) {
-                ScreenCondition.BOTH -> "Cả 2 MH"
-                ScreenCondition.SCREEN_OFF_ONLY -> "Chỉ tắt MH"
-                ScreenCondition.SCREEN_ON_ONLY -> "Chỉ bật MH"
+                ScreenCondition.BOTH -> "Cả 2"
+                ScreenCondition.SCREEN_OFF_ONLY -> "Khi khóa MH"
+                ScreenCondition.SCREEN_ON_ONLY -> "Khi mở khóa"
                 null -> null
             }
             val otherOverrideCount = listOf(

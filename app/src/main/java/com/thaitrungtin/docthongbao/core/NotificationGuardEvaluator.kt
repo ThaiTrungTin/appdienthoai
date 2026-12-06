@@ -15,7 +15,8 @@ data class RuntimeEnvironment(
     val isInCall: Boolean,
     val isRingerNormal: Boolean,
     val isDndActive: Boolean,
-    val isScreenOn: Boolean,
+    /** True only when the device is awake AND unlocked (lock screen dismissed). */
+    val isPhoneUnlocked: Boolean,
     val isHeadphonesConnected: Boolean,
     val isWithinQuietHours: Boolean
 )
@@ -37,8 +38,8 @@ object NotificationGuardEvaluator {
 
         val screenRule = appOverrides.screenCondition ?: globalConfig.screenCondition
         when (screenRule) {
-            ScreenCondition.SCREEN_OFF_ONLY -> if (env.isScreenOn) return "Chỉ đọc khi tắt màn hình"
-            ScreenCondition.SCREEN_ON_ONLY -> if (!env.isScreenOn) return "Chỉ đọc khi bật màn hình"
+            ScreenCondition.SCREEN_OFF_ONLY -> if (env.isPhoneUnlocked) return "Chỉ đọc khi khóa màn hình"
+            ScreenCondition.SCREEN_ON_ONLY -> if (!env.isPhoneUnlocked) return "Chỉ đọc khi đã mở khóa"
             ScreenCondition.BOTH -> Unit
         }
 

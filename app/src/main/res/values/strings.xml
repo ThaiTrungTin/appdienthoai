@@ -103,13 +103,13 @@
     <string name="setting_respect_silent_desc">Không đọc khi điện thoại đang tắt chuông</string>
     <string name="setting_respect_dnd">Tôn trọng Không làm phiền (DND)</string>
     <string name="setting_respect_dnd_desc">Không đọc khi đang bật chế độ DND</string>
-    <string name="setting_screen_condition">Điều kiện màn hình</string>
-    <string name="setting_screen_condition_desc">Chọn đọc khi tắt màn hình, bật màn hình, hay cả hai (có thể đặt ngoại lệ riêng cho từng app)</string>
+    <string name="setting_screen_condition">Điều kiện khóa màn hình</string>
+    <string name="setting_screen_condition_desc">Đọc khi đang khóa màn hình (kể cả lúc màn hình khóa tự sáng), khi đã mở khóa, hoặc cả hai</string>
     <string name="screen_both">Cả 2</string>
-    <string name="screen_off_only">Chỉ tắt MH</string>
-    <string name="screen_on_only">Chỉ bật MH</string>
-    <string name="screen_off_short">Tắt MH</string>
-    <string name="screen_on_short">Bật MH</string>
+    <string name="screen_off_only">Khi khóa MH</string>
+    <string name="screen_on_only">Khi mở khóa</string>
+    <string name="screen_off_short">Khóa MH</string>
+    <string name="screen_on_short">Mở khóa</string>
 
     <string name="dlg_alias_label">Tên đọc ngắn gọn (để trống nếu dùng mặc định)</string>
     <string name="dlg_silent_label">Khi máy đang Im lặng / Rung</string>

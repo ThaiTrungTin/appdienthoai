@@ -1,5 +1,6 @@
 package com.thaitrungtin.docthongbao.service
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -442,7 +443,9 @@ class NotificationReaderService : NotificationListenerService() {
             filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
 
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        val isScreenOn = pm.isInteractive
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        // Treat lit lock screen (e.g. woken by a call or notification) as LOCKED, not unlocked.
+        val isPhoneUnlocked = pm.isInteractive && !km.isKeyguardLocked
 
         val cal = Calendar.getInstance()
         val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
@@ -463,7 +466,7 @@ class NotificationReaderService : NotificationListenerService() {
             isInCall = isInCall,
             isRingerNormal = audioManager.ringerMode == AudioManager.RINGER_MODE_NORMAL,
             isDndActive = isDndActive,
-            isScreenOn = isScreenOn,
+            isPhoneUnlocked = isPhoneUnlocked,
             isHeadphonesConnected = isHeadphoneOrBluetoothConnected(audioManager),
             isWithinQuietHours = inQuiet
         )

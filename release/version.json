@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "1.8.1",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.8.1.apk",
-  "notes": "- Sửa lỗi cuộc gọi nhỡ Zalo/Messenger bị đọc thành 'vừa gửi tin nhắn': nay tự phân biệt đọc rõ 'đã nhỡ cuộc gọi thoại' hoặc 'đã nhỡ cuộc gọi video'"
+  "versionCode": 16,
+  "versionName": "1.8.2",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.8.2.apk",
+  "notes": "- Đổi điều kiện màn hình sang kiểm tra trạng thái KHÓA / MỞ KHÓA thực tế (KeyguardManager): chọn 'Khi khóa MH' vẫn đọc chuẩn ngay cả khi cuộc gọi nhỡ hay thông báo tự bật sáng màn hình khóa"
 }

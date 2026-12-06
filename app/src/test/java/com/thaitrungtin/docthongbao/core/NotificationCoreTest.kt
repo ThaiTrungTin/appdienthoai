@@ -616,17 +616,17 @@ class NotificationCoreTest {
             onlyWhenHeadphonesConnected = false,
             quietHoursEnabled = true
         )
-        val envScreenOnSilent = RuntimeEnvironment(
+        val envUnlockedSilent = RuntimeEnvironment(
             isInCall = false,
             isRingerNormal = false,
             isDndActive = true,
-            isScreenOn = true,
+            isPhoneUnlocked = true,
             isHeadphonesConnected = false,
             isWithinQuietHours = true
         )
 
-        // App inheriting global rules -> blocked because screen is ON
-        assertNotNull(NotificationGuardEvaluator.blockReason(global, AppConditionOverrides(), envScreenOnSilent))
+        // App inheriting global rules -> blocked because phone is UNLOCKED
+        assertNotNull(NotificationGuardEvaluator.blockReason(global, AppConditionOverrides(), envUnlockedSilent))
 
         // Bank app overriding screen=BOTH, silent=FORCE_OFF, dnd=FORCE_OFF, quiet=FORCE_OFF -> allowed!
         val bankExceptions = AppConditionOverrides(
@@ -635,18 +635,21 @@ class NotificationCoreTest {
             respectDnd = TriStateOverride.FORCE_OFF,
             respectQuietHours = TriStateOverride.FORCE_OFF
         )
-        assertNull(NotificationGuardEvaluator.blockReason(global, bankExceptions, envScreenOnSilent))
+        assertNull(NotificationGuardEvaluator.blockReason(global, bankExceptions, envUnlockedSilent))
 
-        // App overriding screen=SCREEN_ON_ONLY -> allowed when screen ON, blocked when screen OFF
-        val screenOnOnlyApp = AppConditionOverrides(screenCondition = ScreenCondition.SCREEN_ON_ONLY)
-        val normalEnvScreenOn = envScreenOnSilent.copy(isRingerNormal = true, isDndActive = false, isWithinQuietHours = false, isScreenOn = true)
-        val normalEnvScreenOff = normalEnvScreenOn.copy(isScreenOn = false)
-        assertNull(NotificationGuardEvaluator.blockReason(global, screenOnOnlyApp, normalEnvScreenOn))
-        assertNotNull(NotificationGuardEvaluator.blockReason(global, screenOnOnlyApp, normalEnvScreenOff))
+        // App overriding screen=SCREEN_ON_ONLY ("Khi mở khóa") -> allowed when unlocked, blocked when locked
+        val unlockedOnlyApp = AppConditionOverrides(screenCondition = ScreenCondition.SCREEN_ON_ONLY)
+        val normalEnvUnlocked = envUnlockedSilent.copy(isRingerNormal = true, isDndActive = false, isWithinQuietHours = false, isPhoneUnlocked = true)
+        val normalEnvLocked = normalEnvUnlocked.copy(isPhoneUnlocked = false)
+        assertNull(NotificationGuardEvaluator.blockReason(global, unlockedOnlyApp, normalEnvUnlocked))
+        assertNotNull(NotificationGuardEvaluator.blockReason(global, unlockedOnlyApp, normalEnvLocked))
+
+        // Locked screen (even if woken up by call/notification) allows SCREEN_OFF_ONLY ("Khi khóa MH")
+        assertNull(NotificationGuardEvaluator.blockReason(global, AppConditionOverrides(), normalEnvLocked))
 
         // Active phone call ALWAYS blocks even with overrides
         assertNotNull(
-            NotificationGuardEvaluator.blockReason(global, bankExceptions, envScreenOnSilent.copy(isInCall = true))
+            NotificationGuardEvaluator.blockReason(global, bankExceptions, envUnlockedSilent.copy(isInCall = true))
         )
     }
 
