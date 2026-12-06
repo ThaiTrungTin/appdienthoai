@@ -22,18 +22,32 @@ import android.widget.TextView
 import android.widget.ViewFlipper
 import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
+import com.thaitrungtin.docthongbao.core.HeadsetStatus
+import com.thaitrungtin.docthongbao.core.PhoneBatteryStatus
+import com.thaitrungtin.docthongbao.core.SystemMemoryStatus
+import com.thaitrungtin.docthongbao.core.TimeOfDaySlot
 import com.thaitrungtin.docthongbao.core.VietnameseLunarCalendar
 import com.thaitrungtin.docthongbao.core.WeatherClient
 import com.thaitrungtin.docthongbao.core.WeatherIconType
 import com.thaitrungtin.docthongbao.core.WeatherParser
 import com.thaitrungtin.docthongbao.core.WidgetColorPalette
 import com.thaitrungtin.docthongbao.data.WeatherSnapshot
+import com.thaitrungtin.docthongbao.data.WidgetLayoutStyle
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
 import com.thaitrungtin.docthongbao.data.WidgetThemeStyle
 import com.thaitrungtin.docthongbao.ui.MainActivity
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.Executors
+
+private data class ResolvedWidgetTheme(
+    val isDark: Boolean,
+    val rootBgRes: Int,
+    val pillBgRes: Int,
+    val primaryColor: Int,
+    val secondaryColor: Int,
+    val trackColor: Int
+)
 
 class HomeInfoWidgetProvider : AppWidgetProvider() {
 
@@ -121,13 +135,13 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
         )
 
         private val KNOWN_WEATHER_PACKAGES = arrayOf(
-            "com.miui.weather2",              // Xiaomi / Poco HyperOS & MIUI Weather
-            "com.sec.android.daemonapp",      // Samsung Weather
-            "com.coloros.weather2",           // Oppo / Realme
-            "com.oplus.weather",              // ColorOS / OxygenOS
-            "com.vivo.weather",               // Vivo
-            "com.huawei.android.totemweather", // Huawei
-            "com.google.android.apps.weather" // Pixel Weather
+            "com.miui.weather2",
+            "com.sec.android.daemonapp",
+            "com.coloros.weather2",
+            "com.oplus.weather",
+            "com.vivo.weather",
+            "com.huawei.android.totemweather",
+            "com.google.android.apps.weather"
         )
 
         fun hasActiveWidgets(context: Context): Boolean {
@@ -207,43 +221,72 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        private fun resolveTheme(context: Context, style: WidgetThemeStyle, now: Calendar): ResolvedWidgetTheme {
+            val sysDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            val (isDark, rootBgRes, pillBgRes) = when (style) {
+                WidgetThemeStyle.LIGHT -> Triple(
+                    false, R.drawable.bg_widget_light, R.drawable.bg_widget_pill_light
+                )
+                WidgetThemeStyle.DARK -> Triple(
+                    true, R.drawable.bg_widget_dark, R.drawable.bg_widget_pill_dark
+                )
+                WidgetThemeStyle.TRANSLUCENT -> Triple(
+                    false, R.drawable.bg_widget_translucent, R.drawable.bg_widget_pill_tint_light
+                )
+                WidgetThemeStyle.AUTO -> if (sysDark) {
+                    Triple(true, R.drawable.bg_widget_dark, R.drawable.bg_widget_pill_dark)
+                } else {
+                    Triple(false, R.drawable.bg_widget_light, R.drawable.bg_widget_pill_light)
+                }
+                WidgetThemeStyle.TIME_OF_DAY -> {
+                    when (WidgetColorPalette.timeOfDaySlot(now.get(Calendar.HOUR_OF_DAY))) {
+                        TimeOfDaySlot.DAWN -> Triple(
+                            false, R.drawable.bg_widget_dawn, R.drawable.bg_widget_pill_tint_light
+                        )
+                        TimeOfDaySlot.DAY -> Triple(
+                            false, R.drawable.bg_widget_day, R.drawable.bg_widget_pill_tint_light
+                        )
+                        TimeOfDaySlot.DUSK -> Triple(
+                            true, R.drawable.bg_widget_dusk, R.drawable.bg_widget_pill_tint_dark
+                        )
+                        TimeOfDaySlot.NIGHT -> Triple(
+                            true, R.drawable.bg_widget_night, R.drawable.bg_widget_pill_tint_dark
+                        )
+                    }
+                }
+            }
+            val primary = if (isDark) Color.parseColor("#F3F4F6") else Color.parseColor("#111827")
+            val secondary = if (isDark) Color.parseColor("#CBD5E1") else Color.parseColor("#4B5563")
+            val track = WidgetColorPalette.trackColor(isDark)
+            return ResolvedWidgetTheme(isDark, rootBgRes, pillBgRes, primary, secondary, track)
+        }
+
         private fun buildRemoteViews(context: Context): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_home_info)
             val prefs = WidgetPrefs(context)
-
-            val isDark = resolveIsDark(context, prefs.themeStyle)
-            val rootBgRes = resolveRootBgRes(prefs.themeStyle, isDark)
-            val primaryColor = if (isDark) Color.parseColor("#F3F4F6") else Color.parseColor("#111827")
-            val secondaryColor = if (isDark) Color.parseColor("#9CA3AF") else Color.parseColor("#6B7280")
-            val pillBgRes = if (isDark) R.drawable.bg_widget_pill_dark else R.drawable.bg_widget_pill_light
-            val trackColor = WidgetColorPalette.trackColor(isDark)
-
-            views.setInt(R.id.wRoot, "setBackgroundResource", rootBgRes)
-            views.setInt(R.id.wCompassPill, "setBackgroundResource", pillBgRes)
-            views.setInt(R.id.wBatteryPill, "setBackgroundResource", pillBgRes)
-            views.setInt(R.id.wHeadsetPill, "setBackgroundResource", pillBgRes)
-            views.setInt(R.id.wRamPill, "setBackgroundResource", pillBgRes)
-            views.setInt(R.id.wStoragePill, "setBackgroundResource", pillBgRes)
-
-            views.setTextColor(R.id.wClockTime, primaryColor)
-            views.setTextColor(R.id.wSolarDate, primaryColor)
-            views.setTextColor(R.id.wLunarDate, secondaryColor)
-            views.setTextColor(R.id.wCurTemp, primaryColor)
-            views.setTextColor(R.id.wWeatherDesc, primaryColor)
-            views.setTextColor(R.id.wTempMinMax, secondaryColor)
-            views.setTextColor(R.id.wHumidity, secondaryColor)
-            views.setTextColor(R.id.wLocation, primaryColor)
-            views.setTextColor(R.id.wCompassDir, secondaryColor)
-            views.setTextColor(R.id.wRamDetail, secondaryColor)
-            views.setTextColor(R.id.wStorageDetail, secondaryColor)
-
-            // 1. Today Solar + Vietnamese Lunar Date
             val today = Calendar.getInstance()
+            val theme = resolveTheme(context, prefs.themeStyle, today)
+            val layoutStyle = prefs.layoutStyle
+
+            views.setInt(R.id.wRoot, "setBackgroundResource", theme.rootBgRes)
+            views.setInt(R.id.wCompassPill, "setBackgroundResource", theme.pillBgRes)
+
+            views.setTextColor(R.id.wClockTime, theme.primaryColor)
+            views.setTextColor(R.id.wSolarDate, theme.primaryColor)
+            views.setTextColor(R.id.wLunarDate, theme.secondaryColor)
+            views.setTextColor(R.id.wCurTemp, theme.primaryColor)
+            views.setTextColor(R.id.wWeatherDesc, theme.primaryColor)
+            views.setTextColor(R.id.wTempMinMax, theme.secondaryColor)
+            views.setTextColor(R.id.wHumidity, theme.secondaryColor)
+            views.setTextColor(R.id.wLocation, theme.primaryColor)
+            views.setTextColor(R.id.wCompassDir, theme.secondaryColor)
+
+            // 1. Today Solar + Lunar Date
             val todayDay = today.get(Calendar.DAY_OF_MONTH)
             val todayMonth = today.get(Calendar.MONTH) + 1
             val todayYear = today.get(Calendar.YEAR)
             val todayLunar = VietnameseLunarCalendar.solarToLunar(todayDay, todayMonth, todayYear)
-
             views.setTextViewText(
                 R.id.wSolarDate,
                 String.format(
@@ -257,77 +300,24 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.wLunarDate, "Âm lịch: ${todayLunar.formatShort()}")
 
             // 2. Animated Day/Night Weather + Humidity + Wind Compass
-            val weather = prefs.loadWeather()
-            bindWeatherRemoteViews(views, weather, today, isDark)
+            bindWeatherRemoteViews(views, prefs.loadWeather(), today, theme.isDark)
 
-            // 3. Phone Battery & Temperature (semantic dynamic alert colors + Canvas rounded bar)
+            // 3. Bottom Metrics (render ONLY the active layout style -> minimal memory & instant speed)
             val bat = DeviceStatusReader.readPhoneBattery(context)
-            val batColor = WidgetColorPalette.batteryColor(bat.percent, isDark)
-            val tempColor = WidgetColorPalette.temperatureColor(bat.tempCelsius, isDark)
-            val chargeSuffix = if (bat.isCharging) " ⚡" else ""
-
-            views.setInt(R.id.wBatIcon, "setColorFilter", batColor)
-            views.setTextColor(R.id.wBatPercent, batColor)
-            views.setTextViewText(R.id.wBatPercent, "${bat.percent}%$chargeSuffix")
-
-            views.setInt(R.id.wTempIcon, "setColorFilter", tempColor)
-            views.setTextColor(R.id.wBatTemp, tempColor)
-            views.setTextViewText(R.id.wBatTemp, String.format(Locale.US, "%.1f°C", bat.tempCelsius))
-
-            views.setImageViewBitmap(
-                R.id.wBatBar,
-                WidgetGraphicRenderer.renderProgressBarBitmap(bat.percent, batColor, trackColor)
-            )
-
-            // 4. Dedicated Always-Visible Headset Slot (dynamic color + bar)
             val hs = DeviceStatusReader.readHeadsetStatus(context)
-            val hsPct = hs.effectivePercent()
-            val hsColor = WidgetColorPalette.headsetColor(hs.connected, hsPct, isDark)
+            val mem = DeviceStatusReader.readSystemMemory(context)
 
-            views.setInt(R.id.wHeadsetIcon, "setColorFilter", hsColor)
-            if (hs.connected) {
-                views.setTextColor(R.id.wHeadsetName, primaryColor)
-                views.setTextViewText(R.id.wHeadsetName, hs.name)
-                views.setTextColor(R.id.wHeadsetBadge, hsColor)
-                views.setTextViewText(R.id.wHeadsetBadge, hs.formatWidgetBadge())
-                val barFill = hsPct ?: 100
-                views.setImageViewBitmap(
-                    R.id.wHeadsetBar,
-                    WidgetGraphicRenderer.renderProgressBarBitmap(barFill, hsColor, trackColor)
-                )
-            } else {
-                views.setTextColor(R.id.wHeadsetName, secondaryColor)
-                views.setTextViewText(R.id.wHeadsetName, "Tai nghe")
-                views.setTextColor(R.id.wHeadsetBadge, secondaryColor)
-                views.setTextViewText(R.id.wHeadsetBadge, "Chưa KN")
-                views.setImageViewBitmap(
-                    R.id.wHeadsetBar,
-                    WidgetGraphicRenderer.renderProgressBarBitmap(0, hsColor, trackColor)
-                )
+            views.setViewVisibility(R.id.wSectionHybrid, if (layoutStyle == WidgetLayoutStyle.HYBRID) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.wSectionRings, if (layoutStyle == WidgetLayoutStyle.RINGS) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.wSectionBars, if (layoutStyle == WidgetLayoutStyle.BARS) View.VISIBLE else View.GONE)
+
+            when (layoutStyle) {
+                WidgetLayoutStyle.HYBRID -> bindHybridRemoteViews(views, theme, bat, hs, mem)
+                WidgetLayoutStyle.RINGS -> bindRingsRemoteViews(views, theme, bat, hs, mem)
+                WidgetLayoutStyle.BARS -> bindBarsRemoteViews(views, theme, bat, hs, mem)
             }
 
-            // 5. Real-time RAM & Internal Storage (dynamic load colors + rounded bars)
-            val mem = DeviceStatusReader.readSystemMemory(context)
-            val ramColor = WidgetColorPalette.ramColor(mem.ramPercent, isDark)
-            val storageColor = WidgetColorPalette.storageColor(mem.storagePercent, isDark)
-
-            views.setTextColor(R.id.wRamTitle, ramColor)
-            views.setTextViewText(R.id.wRamTitle, "RAM ${mem.ramPercent}%")
-            views.setTextViewText(R.id.wRamDetail, mem.formatRamDetail())
-            views.setImageViewBitmap(
-                R.id.wRamBar,
-                WidgetGraphicRenderer.renderProgressBarBitmap(mem.ramPercent, ramColor, trackColor)
-            )
-
-            views.setTextColor(R.id.wStorageTitle, storageColor)
-            views.setTextViewText(R.id.wStorageTitle, "Bộ nhớ ${mem.storagePercent}%")
-            views.setTextViewText(R.id.wStorageDetail, mem.formatStorageDetail())
-            views.setImageViewBitmap(
-                R.id.wStorageBar,
-                WidgetGraphicRenderer.renderProgressBarBitmap(mem.storagePercent, storageColor, trackColor)
-            )
-
-            // 6. Tap actions
+            // 4. Tap actions
             val clockPi = PendingIntent.getActivity(
                 context,
                 3003,
@@ -347,8 +337,9 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.wDateArea, openPi)
-            views.setOnClickPendingIntent(R.id.wDeviceRow, openPi)
-            views.setOnClickPendingIntent(R.id.wMemoryRow, openPi)
+            views.setOnClickPendingIntent(R.id.wSectionHybrid, openPi)
+            views.setOnClickPendingIntent(R.id.wSectionRings, openPi)
+            views.setOnClickPendingIntent(R.id.wSectionBars, openPi)
 
             val refreshIntent = Intent(context, HomeInfoWidgetProvider::class.java).apply {
                 action = ACTION_REFRESH_WEATHER
@@ -361,7 +352,6 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.wWeatherArea, refreshPi)
 
-            // Tap Compass -> Open device's built-in Weather app (fallback: refresh weather)
             val weatherAppIntent = resolveWeatherAppIntent(context)
             if (weatherAppIntent != null) {
                 val weatherAppPi = PendingIntent.getActivity(
@@ -378,28 +368,232 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             return views
         }
 
+        private fun bindHybridRemoteViews(
+            views: RemoteViews,
+            theme: ResolvedWidgetTheme,
+            bat: PhoneBatteryStatus,
+            hs: HeadsetStatus,
+            mem: SystemMemoryStatus
+        ) {
+            views.setInt(R.id.wHybridLeftCard, "setBackgroundResource", theme.pillBgRes)
+            views.setInt(R.id.wHybRamPill, "setBackgroundResource", theme.pillBgRes)
+            views.setInt(R.id.wHybStoragePill, "setBackgroundResource", theme.pillBgRes)
+
+            val batColor = WidgetColorPalette.batteryColor(bat.percent, theme.isDark)
+            val tempColor = WidgetColorPalette.temperatureColor(bat.tempCelsius, theme.isDark)
+            views.setImageViewBitmap(
+                R.id.wHybBatRing,
+                WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                    percent = bat.percent,
+                    valueText = "${bat.percent}%",
+                    iconType = GaugeIconType.PHONE,
+                    accentColor = batColor,
+                    trackColor = theme.trackColor,
+                    isDark = theme.isDark,
+                    isCharging = bat.isCharging
+                )
+            )
+            views.setTextColor(R.id.wHybBatSub, tempColor)
+            views.setTextViewText(R.id.wHybBatSub, bat.formatTempOrPowerCompact())
+
+            val hsPct = hs.effectivePercent()
+            val hsColor = WidgetColorPalette.headsetColor(hs.connected, hsPct, theme.isDark)
+            views.setImageViewBitmap(
+                R.id.wHybHsRing,
+                WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                    percent = if (hs.connected) (hsPct ?: 100) else 0,
+                    valueText = if (!hs.connected) "--" else (hsPct?.let { "$it%" } ?: "Bật"),
+                    iconType = GaugeIconType.HEADSET,
+                    accentColor = hsColor,
+                    trackColor = theme.trackColor,
+                    isDark = theme.isDark
+                )
+            )
+            views.setTextColor(R.id.wHybHsSub, if (hs.connected) theme.primaryColor else theme.secondaryColor)
+            views.setTextViewText(R.id.wHybHsSub, formatHeadsetRingSublabel(hs))
+
+            val ramColor = WidgetColorPalette.ramColor(mem.ramPercent, theme.isDark)
+            views.setTextColor(R.id.wHybRamTitle, ramColor)
+            views.setTextViewText(R.id.wHybRamTitle, "RAM ${mem.ramPercent}%")
+            views.setTextColor(R.id.wHybRamDetail, theme.secondaryColor)
+            views.setTextViewText(R.id.wHybRamDetail, mem.formatRamDetail())
+            views.setImageViewBitmap(
+                R.id.wHybRamBar,
+                WidgetGraphicRenderer.renderProgressBarBitmap(mem.ramPercent, ramColor, theme.trackColor)
+            )
+
+            val stColor = WidgetColorPalette.storageColor(mem.storagePercent, theme.isDark)
+            views.setTextColor(R.id.wHybStorageTitle, stColor)
+            views.setTextViewText(R.id.wHybStorageTitle, "Bộ nhớ ${mem.storagePercent}%")
+            views.setTextColor(R.id.wHybStorageDetail, theme.secondaryColor)
+            views.setTextViewText(R.id.wHybStorageDetail, mem.formatStorageDetail())
+            views.setImageViewBitmap(
+                R.id.wHybStorageBar,
+                WidgetGraphicRenderer.renderProgressBarBitmap(mem.storagePercent, stColor, theme.trackColor)
+            )
+        }
+
+        private fun bindRingsRemoteViews(
+            views: RemoteViews,
+            theme: ResolvedWidgetTheme,
+            bat: PhoneBatteryStatus,
+            hs: HeadsetStatus,
+            mem: SystemMemoryStatus
+        ) {
+            views.setInt(R.id.wSectionRings, "setBackgroundResource", theme.pillBgRes)
+
+            val batColor = WidgetColorPalette.batteryColor(bat.percent, theme.isDark)
+            val tempColor = WidgetColorPalette.temperatureColor(bat.tempCelsius, theme.isDark)
+            views.setImageViewBitmap(
+                R.id.wRingBat,
+                WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                    percent = bat.percent,
+                    valueText = "${bat.percent}%",
+                    iconType = GaugeIconType.PHONE,
+                    accentColor = batColor,
+                    trackColor = theme.trackColor,
+                    isDark = theme.isDark,
+                    isCharging = bat.isCharging
+                )
+            )
+            views.setTextColor(R.id.wRingBatSub, tempColor)
+            views.setTextViewText(R.id.wRingBatSub, bat.formatTempOrPowerCompact())
+
+            val hsPct = hs.effectivePercent()
+            val hsColor = WidgetColorPalette.headsetColor(hs.connected, hsPct, theme.isDark)
+            views.setImageViewBitmap(
+                R.id.wRingHs,
+                WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                    percent = if (hs.connected) (hsPct ?: 100) else 0,
+                    valueText = if (!hs.connected) "--" else (hsPct?.let { "$it%" } ?: "Bật"),
+                    iconType = GaugeIconType.HEADSET,
+                    accentColor = hsColor,
+                    trackColor = theme.trackColor,
+                    isDark = theme.isDark
+                )
+            )
+            views.setTextColor(R.id.wRingHsSub, if (hs.connected) theme.primaryColor else theme.secondaryColor)
+            views.setTextViewText(R.id.wRingHsSub, formatHeadsetRingSublabel(hs))
+
+            val ramColor = WidgetColorPalette.ramColor(mem.ramPercent, theme.isDark)
+            views.setImageViewBitmap(
+                R.id.wRingRam,
+                WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                    percent = mem.ramPercent,
+                    valueText = "${mem.ramPercent}%",
+                    iconType = GaugeIconType.RAM,
+                    accentColor = ramColor,
+                    trackColor = theme.trackColor,
+                    isDark = theme.isDark
+                )
+            )
+            views.setTextColor(R.id.wRingRamSub, theme.secondaryColor)
+            views.setTextViewText(R.id.wRingRamSub, String.format(Locale.US, "%.1f/%.0fG", mem.ramUsedGb, mem.ramTotalGb))
+
+            val stColor = WidgetColorPalette.storageColor(mem.storagePercent, theme.isDark)
+            views.setImageViewBitmap(
+                R.id.wRingStorage,
+                WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                    percent = mem.storagePercent,
+                    valueText = "${mem.storagePercent}%",
+                    iconType = GaugeIconType.STORAGE,
+                    accentColor = stColor,
+                    trackColor = theme.trackColor,
+                    isDark = theme.isDark
+                )
+            )
+            views.setTextColor(R.id.wRingStorageSub, theme.secondaryColor)
+            views.setTextViewText(R.id.wRingStorageSub, String.format(Locale.US, "%.0f/%.0fG", mem.storageUsedGb, mem.storageTotalGb))
+        }
+
+        private fun bindBarsRemoteViews(
+            views: RemoteViews,
+            theme: ResolvedWidgetTheme,
+            bat: PhoneBatteryStatus,
+            hs: HeadsetStatus,
+            mem: SystemMemoryStatus
+        ) {
+            views.setInt(R.id.wBatteryPill, "setBackgroundResource", theme.pillBgRes)
+            views.setInt(R.id.wHeadsetPill, "setBackgroundResource", theme.pillBgRes)
+            views.setInt(R.id.wRamPill, "setBackgroundResource", theme.pillBgRes)
+            views.setInt(R.id.wStoragePill, "setBackgroundResource", theme.pillBgRes)
+
+            val batColor = WidgetColorPalette.batteryColor(bat.percent, theme.isDark)
+            val tempColor = WidgetColorPalette.temperatureColor(bat.tempCelsius, theme.isDark)
+            views.setInt(R.id.wBatIcon, "setColorFilter", batColor)
+            views.setTextColor(R.id.wBatPercent, batColor)
+            views.setTextViewText(R.id.wBatPercent, bat.formatPercentWithCharge())
+            views.setInt(R.id.wTempIcon, "setColorFilter", tempColor)
+            views.setTextColor(R.id.wBatTemp, tempColor)
+            views.setTextViewText(R.id.wBatTemp, String.format(Locale.US, "%.1f°C", bat.tempCelsius))
+            views.setImageViewBitmap(
+                R.id.wBatBar,
+                WidgetGraphicRenderer.renderProgressBarBitmap(bat.percent, batColor, theme.trackColor)
+            )
+
+            val hsPct = hs.effectivePercent()
+            val hsColor = WidgetColorPalette.headsetColor(hs.connected, hsPct, theme.isDark)
+            views.setInt(R.id.wHeadsetIcon, "setColorFilter", hsColor)
+            if (hs.connected) {
+                views.setTextColor(R.id.wHeadsetName, theme.primaryColor)
+                views.setTextViewText(R.id.wHeadsetName, hs.name)
+                views.setTextColor(R.id.wHeadsetBadge, hsColor)
+                views.setTextViewText(R.id.wHeadsetBadge, hs.formatWidgetBadge())
+                views.setImageViewBitmap(
+                    R.id.wHeadsetBar,
+                    WidgetGraphicRenderer.renderProgressBarBitmap(hsPct ?: 100, hsColor, theme.trackColor)
+                )
+            } else {
+                views.setTextColor(R.id.wHeadsetName, theme.secondaryColor)
+                views.setTextViewText(R.id.wHeadsetName, "Tai nghe")
+                views.setTextColor(R.id.wHeadsetBadge, theme.secondaryColor)
+                views.setTextViewText(R.id.wHeadsetBadge, "Chưa KN")
+                views.setImageViewBitmap(
+                    R.id.wHeadsetBar,
+                    WidgetGraphicRenderer.renderProgressBarBitmap(0, hsColor, theme.trackColor)
+                )
+            }
+
+            val ramColor = WidgetColorPalette.ramColor(mem.ramPercent, theme.isDark)
+            views.setTextColor(R.id.wRamTitle, ramColor)
+            views.setTextViewText(R.id.wRamTitle, "RAM ${mem.ramPercent}%")
+            views.setTextColor(R.id.wRamDetail, theme.secondaryColor)
+            views.setTextViewText(R.id.wRamDetail, mem.formatRamDetail())
+            views.setImageViewBitmap(
+                R.id.wRamBar,
+                WidgetGraphicRenderer.renderProgressBarBitmap(mem.ramPercent, ramColor, theme.trackColor)
+            )
+
+            val stColor = WidgetColorPalette.storageColor(mem.storagePercent, theme.isDark)
+            views.setTextColor(R.id.wStorageTitle, stColor)
+            views.setTextViewText(R.id.wStorageTitle, "Bộ nhớ ${mem.storagePercent}%")
+            views.setTextColor(R.id.wStorageDetail, theme.secondaryColor)
+            views.setTextViewText(R.id.wStorageDetail, mem.formatStorageDetail())
+            views.setImageViewBitmap(
+                R.id.wStorageBar,
+                WidgetGraphicRenderer.renderProgressBarBitmap(mem.storagePercent, stColor, theme.trackColor)
+            )
+        }
+
+        private fun formatHeadsetRingSublabel(hs: HeadsetStatus): String {
+            if (!hs.connected) return "Chưa KN"
+            if (hs.hasDetailedBattery()) return hs.formatWidgetBadge()
+            return hs.name.ifBlank { "Tai nghe" }
+        }
+
         /**
          * Renders identical live widget visuals onto the in-app preview inside the Widget tab.
          */
         fun bindViewPreview(context: Context, root: View) {
             val prefs = WidgetPrefs(context)
-            val isDark = resolveIsDark(context, prefs.themeStyle)
-            val rootBgRes = resolveRootBgRes(prefs.themeStyle, isDark)
-            val primaryColor = if (isDark) Color.parseColor("#F3F4F6") else Color.parseColor("#111827")
-            val secondaryColor = if (isDark) Color.parseColor("#9CA3AF") else Color.parseColor("#6B7280")
-            val pillBgRes = if (isDark) R.drawable.bg_widget_pill_dark else R.drawable.bg_widget_pill_light
-            val trackColor = WidgetColorPalette.trackColor(isDark)
-
-            root.findViewById<View>(R.id.wRoot)?.setBackgroundResource(rootBgRes)
-            root.findViewById<View>(R.id.wCompassPill)?.setBackgroundResource(pillBgRes)
-            root.findViewById<View>(R.id.wBatteryPill)?.setBackgroundResource(pillBgRes)
-            root.findViewById<View>(R.id.wHeadsetPill)?.setBackgroundResource(pillBgRes)
-            root.findViewById<View>(R.id.wRamPill)?.setBackgroundResource(pillBgRes)
-            root.findViewById<View>(R.id.wStoragePill)?.setBackgroundResource(pillBgRes)
-
-            root.findViewById<TextClock>(R.id.wClockTime)?.setTextColor(primaryColor)
-
             val today = Calendar.getInstance()
+            val theme = resolveTheme(context, prefs.themeStyle, today)
+            val layoutStyle = prefs.layoutStyle
+
+            root.findViewById<View>(R.id.wRoot)?.setBackgroundResource(theme.rootBgRes)
+            root.findViewById<View>(R.id.wCompassPill)?.setBackgroundResource(theme.pillBgRes)
+            root.findViewById<TextClock>(R.id.wClockTime)?.setTextColor(theme.primaryColor)
+
             val todayDay = today.get(Calendar.DAY_OF_MONTH)
             val todayMonth = today.get(Calendar.MONTH) + 1
             val todayYear = today.get(Calendar.YEAR)
@@ -413,14 +607,14 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                     todayDay,
                     todayMonth
                 )
-                setTextColor(primaryColor)
+                setTextColor(theme.primaryColor)
             }
             root.findViewById<TextView>(R.id.wLunarDate)?.apply {
                 text = "Âm lịch: ${todayLunar.formatShort()}"
-                setTextColor(secondaryColor)
+                setTextColor(theme.secondaryColor)
             }
 
-            // Animated Day/Night Weather + Humidity + Wind Compass
+            // Animated Weather + Humidity + Compass
             val weather = prefs.loadWeather()
             val effectiveIsDay = resolveEffectiveIsDay(weather, today)
             val frames = weatherFrameResources(weather?.currentCode ?: 1, effectiveIsDay)
@@ -431,13 +625,13 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                 if (!isFlipping) startFlipping()
             }
 
-            val tvCurTemp = root.findViewById<TextView>(R.id.wCurTemp)?.apply { setTextColor(primaryColor) }
-            val tvDesc = root.findViewById<TextView>(R.id.wWeatherDesc)?.apply { setTextColor(primaryColor) }
-            val tvMinMax = root.findViewById<TextView>(R.id.wTempMinMax)?.apply { setTextColor(secondaryColor) }
-            val tvHumidity = root.findViewById<TextView>(R.id.wHumidity)?.apply { setTextColor(secondaryColor) }
-            val tvLoc = root.findViewById<TextView>(R.id.wLocation)?.apply { setTextColor(primaryColor) }
+            val tvCurTemp = root.findViewById<TextView>(R.id.wCurTemp)?.apply { setTextColor(theme.primaryColor) }
+            val tvDesc = root.findViewById<TextView>(R.id.wWeatherDesc)?.apply { setTextColor(theme.primaryColor) }
+            val tvMinMax = root.findViewById<TextView>(R.id.wTempMinMax)?.apply { setTextColor(theme.secondaryColor) }
+            val tvHumidity = root.findViewById<TextView>(R.id.wHumidity)?.apply { setTextColor(theme.secondaryColor) }
+            val tvLoc = root.findViewById<TextView>(R.id.wLocation)?.apply { setTextColor(theme.primaryColor) }
             val ivCompass = root.findViewById<ImageView>(R.id.wCompassDial)
-            val tvCompassDir = root.findViewById<TextView>(R.id.wCompassDir)?.apply { setTextColor(secondaryColor) }
+            val tvCompassDir = root.findViewById<TextView>(R.id.wCompassDir)?.apply { setTextColor(theme.secondaryColor) }
 
             if (weather == null) {
                 tvCurTemp?.text = "--°"
@@ -445,7 +639,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                 tvMinMax?.text = "↓--° ↑--° · "
                 tvHumidity?.text = "--%"
                 tvLoc?.text = "Chưa có thời tiết"
-                ivCompass?.setImageBitmap(WidgetGraphicRenderer.renderWindCompassBitmap(135, 0f, isDark))
+                ivCompass?.setImageBitmap(WidgetGraphicRenderer.renderWindCompassBitmap(135, 0f, theme.isDark))
                 tvCompassDir?.text = "La bàn"
             } else {
                 tvCurTemp?.text = "${weather.currentTemp}°"
@@ -459,92 +653,194 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                     WidgetGraphicRenderer.renderWindCompassBitmap(
                         weather.windDirectionDeg,
                         weather.windSpeedKmh,
-                        isDark
+                        theme.isDark
                     )
                 )
                 tvCompassDir?.text = WeatherParser.windDirectionVi(weather.windDirectionDeg)
             }
 
-            // Phone Battery + Dynamic Colors
+            // Bottom Metrics Preview (matches layout style 1:1)
             val bat = DeviceStatusReader.readPhoneBattery(context)
-            val batColor = WidgetColorPalette.batteryColor(bat.percent, isDark)
-            val tempColor = WidgetColorPalette.temperatureColor(bat.tempCelsius, isDark)
-            val chargeSuffix = if (bat.isCharging) " ⚡" else ""
-
-            root.findViewById<ImageView>(R.id.wBatIcon)?.setColorFilter(batColor)
-            root.findViewById<TextView>(R.id.wBatPercent)?.apply {
-                text = "${bat.percent}%$chargeSuffix"
-                setTextColor(batColor)
-            }
-            root.findViewById<ImageView>(R.id.wTempIcon)?.setColorFilter(tempColor)
-            root.findViewById<TextView>(R.id.wBatTemp)?.apply {
-                text = String.format(Locale.US, "%.1f°C", bat.tempCelsius)
-                setTextColor(tempColor)
-            }
-            root.findViewById<ImageView>(R.id.wBatBar)?.setImageBitmap(
-                WidgetGraphicRenderer.renderProgressBarBitmap(bat.percent, batColor, trackColor)
-            )
-
-            // Dedicated Always-Visible Headset Slot
             val hs = DeviceStatusReader.readHeadsetStatus(context)
-            val hsPct = hs.effectivePercent()
-            val hsColor = WidgetColorPalette.headsetColor(hs.connected, hsPct, isDark)
-
-            root.findViewById<ImageView>(R.id.wHeadsetIcon)?.setColorFilter(hsColor)
-            if (hs.connected) {
-                root.findViewById<TextView>(R.id.wHeadsetName)?.apply {
-                    text = hs.name
-                    setTextColor(primaryColor)
-                }
-                root.findViewById<TextView>(R.id.wHeadsetBadge)?.apply {
-                    text = hs.formatWidgetBadge()
-                    setTextColor(hsColor)
-                }
-                root.findViewById<ImageView>(R.id.wHeadsetBar)?.setImageBitmap(
-                    WidgetGraphicRenderer.renderProgressBarBitmap(hsPct ?: 100, hsColor, trackColor)
-                )
-            } else {
-                root.findViewById<TextView>(R.id.wHeadsetName)?.apply {
-                    text = "Tai nghe"
-                    setTextColor(secondaryColor)
-                }
-                root.findViewById<TextView>(R.id.wHeadsetBadge)?.apply {
-                    text = "Chưa KN"
-                    setTextColor(secondaryColor)
-                }
-                root.findViewById<ImageView>(R.id.wHeadsetBar)?.setImageBitmap(
-                    WidgetGraphicRenderer.renderProgressBarBitmap(0, hsColor, trackColor)
-                )
-            }
-
-            // RAM & Storage + Dynamic Load Colors
             val mem = DeviceStatusReader.readSystemMemory(context)
-            val ramColor = WidgetColorPalette.ramColor(mem.ramPercent, isDark)
-            val storageColor = WidgetColorPalette.storageColor(mem.storagePercent, isDark)
 
-            root.findViewById<TextView>(R.id.wRamTitle)?.apply {
-                text = "RAM ${mem.ramPercent}%"
-                setTextColor(ramColor)
-            }
-            root.findViewById<TextView>(R.id.wRamDetail)?.apply {
-                text = mem.formatRamDetail()
-                setTextColor(secondaryColor)
-            }
-            root.findViewById<ImageView>(R.id.wRamBar)?.setImageBitmap(
-                WidgetGraphicRenderer.renderProgressBarBitmap(mem.ramPercent, ramColor, trackColor)
-            )
+            root.findViewById<View>(R.id.wSectionHybrid)?.visibility =
+                if (layoutStyle == WidgetLayoutStyle.HYBRID) View.VISIBLE else View.GONE
+            root.findViewById<View>(R.id.wSectionRings)?.visibility =
+                if (layoutStyle == WidgetLayoutStyle.RINGS) View.VISIBLE else View.GONE
+            root.findViewById<View>(R.id.wSectionBars)?.visibility =
+                if (layoutStyle == WidgetLayoutStyle.BARS) View.VISIBLE else View.GONE
 
-            root.findViewById<TextView>(R.id.wStorageTitle)?.apply {
-                text = "Bộ nhớ ${mem.storagePercent}%"
-                setTextColor(storageColor)
+            val batColor = WidgetColorPalette.batteryColor(bat.percent, theme.isDark)
+            val tempColor = WidgetColorPalette.temperatureColor(bat.tempCelsius, theme.isDark)
+            val hsPct = hs.effectivePercent()
+            val hsColor = WidgetColorPalette.headsetColor(hs.connected, hsPct, theme.isDark)
+            val ramColor = WidgetColorPalette.ramColor(mem.ramPercent, theme.isDark)
+            val stColor = WidgetColorPalette.storageColor(mem.storagePercent, theme.isDark)
+
+            when (layoutStyle) {
+                WidgetLayoutStyle.HYBRID -> {
+                    root.findViewById<View>(R.id.wHybridLeftCard)?.setBackgroundResource(theme.pillBgRes)
+                    root.findViewById<View>(R.id.wHybRamPill)?.setBackgroundResource(theme.pillBgRes)
+                    root.findViewById<View>(R.id.wHybStoragePill)?.setBackgroundResource(theme.pillBgRes)
+
+                    root.findViewById<ImageView>(R.id.wHybBatRing)?.setImageBitmap(
+                        WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                            bat.percent, "${bat.percent}%", GaugeIconType.PHONE,
+                            batColor, theme.trackColor, theme.isDark, bat.isCharging
+                        )
+                    )
+                    root.findViewById<TextView>(R.id.wHybBatSub)?.apply {
+                        text = bat.formatTempOrPowerCompact()
+                        setTextColor(tempColor)
+                    }
+                    root.findViewById<ImageView>(R.id.wHybHsRing)?.setImageBitmap(
+                        WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                            if (hs.connected) (hsPct ?: 100) else 0,
+                            if (!hs.connected) "--" else (hsPct?.let { "$it%" } ?: "Bật"),
+                            GaugeIconType.HEADSET, hsColor, theme.trackColor, theme.isDark
+                        )
+                    )
+                    root.findViewById<TextView>(R.id.wHybHsSub)?.apply {
+                        text = formatHeadsetRingSublabel(hs)
+                        setTextColor(if (hs.connected) theme.primaryColor else theme.secondaryColor)
+                    }
+                    root.findViewById<TextView>(R.id.wHybRamTitle)?.apply {
+                        text = "RAM ${mem.ramPercent}%"
+                        setTextColor(ramColor)
+                    }
+                    root.findViewById<TextView>(R.id.wHybRamDetail)?.apply {
+                        text = mem.formatRamDetail()
+                        setTextColor(theme.secondaryColor)
+                    }
+                    root.findViewById<ImageView>(R.id.wHybRamBar)?.setImageBitmap(
+                        WidgetGraphicRenderer.renderProgressBarBitmap(mem.ramPercent, ramColor, theme.trackColor)
+                    )
+                    root.findViewById<TextView>(R.id.wHybStorageTitle)?.apply {
+                        text = "Bộ nhớ ${mem.storagePercent}%"
+                        setTextColor(stColor)
+                    }
+                    root.findViewById<TextView>(R.id.wHybStorageDetail)?.apply {
+                        text = mem.formatStorageDetail()
+                        setTextColor(theme.secondaryColor)
+                    }
+                    root.findViewById<ImageView>(R.id.wHybStorageBar)?.setImageBitmap(
+                        WidgetGraphicRenderer.renderProgressBarBitmap(mem.storagePercent, stColor, theme.trackColor)
+                    )
+                }
+                WidgetLayoutStyle.RINGS -> {
+                    root.findViewById<View>(R.id.wSectionRings)?.setBackgroundResource(theme.pillBgRes)
+                    root.findViewById<ImageView>(R.id.wRingBat)?.setImageBitmap(
+                        WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                            bat.percent, "${bat.percent}%", GaugeIconType.PHONE,
+                            batColor, theme.trackColor, theme.isDark, bat.isCharging
+                        )
+                    )
+                    root.findViewById<TextView>(R.id.wRingBatSub)?.apply {
+                        text = bat.formatTempOrPowerCompact()
+                        setTextColor(tempColor)
+                    }
+                    root.findViewById<ImageView>(R.id.wRingHs)?.setImageBitmap(
+                        WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                            if (hs.connected) (hsPct ?: 100) else 0,
+                            if (!hs.connected) "--" else (hsPct?.let { "$it%" } ?: "Bật"),
+                            GaugeIconType.HEADSET, hsColor, theme.trackColor, theme.isDark
+                        )
+                    )
+                    root.findViewById<TextView>(R.id.wRingHsSub)?.apply {
+                        text = formatHeadsetRingSublabel(hs)
+                        setTextColor(if (hs.connected) theme.primaryColor else theme.secondaryColor)
+                    }
+                    root.findViewById<ImageView>(R.id.wRingRam)?.setImageBitmap(
+                        WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                            mem.ramPercent, "${mem.ramPercent}%", GaugeIconType.RAM,
+                            ramColor, theme.trackColor, theme.isDark
+                        )
+                    )
+                    root.findViewById<TextView>(R.id.wRingRamSub)?.apply {
+                        text = String.format(Locale.US, "%.1f/%.0fG", mem.ramUsedGb, mem.ramTotalGb)
+                        setTextColor(theme.secondaryColor)
+                    }
+                    root.findViewById<ImageView>(R.id.wRingStorage)?.setImageBitmap(
+                        WidgetGraphicRenderer.renderCircularGaugeBitmap(
+                            mem.storagePercent, "${mem.storagePercent}%", GaugeIconType.STORAGE,
+                            stColor, theme.trackColor, theme.isDark
+                        )
+                    )
+                    root.findViewById<TextView>(R.id.wRingStorageSub)?.apply {
+                        text = String.format(Locale.US, "%.0f/%.0fG", mem.storageUsedGb, mem.storageTotalGb)
+                        setTextColor(theme.secondaryColor)
+                    }
+                }
+                WidgetLayoutStyle.BARS -> {
+                    root.findViewById<View>(R.id.wBatteryPill)?.setBackgroundResource(theme.pillBgRes)
+                    root.findViewById<View>(R.id.wHeadsetPill)?.setBackgroundResource(theme.pillBgRes)
+                    root.findViewById<View>(R.id.wRamPill)?.setBackgroundResource(theme.pillBgRes)
+                    root.findViewById<View>(R.id.wStoragePill)?.setBackgroundResource(theme.pillBgRes)
+
+                    root.findViewById<ImageView>(R.id.wBatIcon)?.setColorFilter(batColor)
+                    root.findViewById<TextView>(R.id.wBatPercent)?.apply {
+                        text = bat.formatPercentWithCharge()
+                        setTextColor(batColor)
+                    }
+                    root.findViewById<ImageView>(R.id.wTempIcon)?.setColorFilter(tempColor)
+                    root.findViewById<TextView>(R.id.wBatTemp)?.apply {
+                        text = String.format(Locale.US, "%.1f°C", bat.tempCelsius)
+                        setTextColor(tempColor)
+                    }
+                    root.findViewById<ImageView>(R.id.wBatBar)?.setImageBitmap(
+                        WidgetGraphicRenderer.renderProgressBarBitmap(bat.percent, batColor, theme.trackColor)
+                    )
+                    root.findViewById<ImageView>(R.id.wHeadsetIcon)?.setColorFilter(hsColor)
+                    if (hs.connected) {
+                        root.findViewById<TextView>(R.id.wHeadsetName)?.apply {
+                            text = hs.name
+                            setTextColor(theme.primaryColor)
+                        }
+                        root.findViewById<TextView>(R.id.wHeadsetBadge)?.apply {
+                            text = hs.formatWidgetBadge()
+                            setTextColor(hsColor)
+                        }
+                        root.findViewById<ImageView>(R.id.wHeadsetBar)?.setImageBitmap(
+                            WidgetGraphicRenderer.renderProgressBarBitmap(hsPct ?: 100, hsColor, theme.trackColor)
+                        )
+                    } else {
+                        root.findViewById<TextView>(R.id.wHeadsetName)?.apply {
+                            text = "Tai nghe"
+                            setTextColor(theme.secondaryColor)
+                        }
+                        root.findViewById<TextView>(R.id.wHeadsetBadge)?.apply {
+                            text = "Chưa KN"
+                            setTextColor(theme.secondaryColor)
+                        }
+                        root.findViewById<ImageView>(R.id.wHeadsetBar)?.setImageBitmap(
+                            WidgetGraphicRenderer.renderProgressBarBitmap(0, hsColor, theme.trackColor)
+                        )
+                    }
+                    root.findViewById<TextView>(R.id.wRamTitle)?.apply {
+                        text = "RAM ${mem.ramPercent}%"
+                        setTextColor(ramColor)
+                    }
+                    root.findViewById<TextView>(R.id.wRamDetail)?.apply {
+                        text = mem.formatRamDetail()
+                        setTextColor(theme.secondaryColor)
+                    }
+                    root.findViewById<ImageView>(R.id.wRamBar)?.setImageBitmap(
+                        WidgetGraphicRenderer.renderProgressBarBitmap(mem.ramPercent, ramColor, theme.trackColor)
+                    )
+                    root.findViewById<TextView>(R.id.wStorageTitle)?.apply {
+                        text = "Bộ nhớ ${mem.storagePercent}%"
+                        setTextColor(stColor)
+                    }
+                    root.findViewById<TextView>(R.id.wStorageDetail)?.apply {
+                        text = mem.formatStorageDetail()
+                        setTextColor(theme.secondaryColor)
+                    }
+                    root.findViewById<ImageView>(R.id.wStorageBar)?.setImageBitmap(
+                        WidgetGraphicRenderer.renderProgressBarBitmap(mem.storagePercent, stColor, theme.trackColor)
+                    )
+                }
             }
-            root.findViewById<TextView>(R.id.wStorageDetail)?.apply {
-                text = mem.formatStorageDetail()
-                setTextColor(secondaryColor)
-            }
-            root.findViewById<ImageView>(R.id.wStorageBar)?.setImageBitmap(
-                WidgetGraphicRenderer.renderProgressBarBitmap(mem.storagePercent, storageColor, trackColor)
-            )
         }
 
         private fun bindWeatherRemoteViews(
@@ -633,24 +929,6 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                     R.drawable.ic_wa_storm_0, R.drawable.ic_wa_storm_1, R.drawable.ic_wa_storm_2
                 )
             }
-
-        private fun resolveRootBgRes(style: WidgetThemeStyle, isDark: Boolean): Int = when (style) {
-            WidgetThemeStyle.DARK -> R.drawable.bg_widget_dark
-            WidgetThemeStyle.TRANSLUCENT -> R.drawable.bg_widget_translucent
-            WidgetThemeStyle.AUTO -> if (isDark) R.drawable.bg_widget_dark else R.drawable.bg_widget_light
-            WidgetThemeStyle.LIGHT -> R.drawable.bg_widget_light
-        }
-
-        private fun resolveIsDark(context: Context, style: WidgetThemeStyle): Boolean {
-            return when (style) {
-                WidgetThemeStyle.DARK -> true
-                WidgetThemeStyle.LIGHT, WidgetThemeStyle.TRANSLUCENT -> false
-                WidgetThemeStyle.AUTO -> {
-                    val mode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-                    mode == Configuration.UI_MODE_NIGHT_YES
-                }
-            }
-        }
 
         fun vietnameseFullWeekday(calDayOfWeek: Int): String = when (calDayOfWeek) {
             Calendar.MONDAY -> "Thứ hai"

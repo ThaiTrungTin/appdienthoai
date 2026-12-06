@@ -54,6 +54,7 @@ import com.thaitrungtin.docthongbao.core.UpdateInfo
 import com.thaitrungtin.docthongbao.core.VoiceSpeaker
 import com.thaitrungtin.docthongbao.core.WeatherClient
 import com.thaitrungtin.docthongbao.core.WeatherParser
+import com.thaitrungtin.docthongbao.core.WidgetColorPalette
 import com.thaitrungtin.docthongbao.data.AppPriority
 import com.thaitrungtin.docthongbao.data.AppSettings
 import com.thaitrungtin.docthongbao.data.AudioChannelMode
@@ -61,6 +62,7 @@ import com.thaitrungtin.docthongbao.data.BankReadStyle
 import com.thaitrungtin.docthongbao.data.ImportantReadMode
 import com.thaitrungtin.docthongbao.data.ScreenCondition
 import com.thaitrungtin.docthongbao.data.SpeechLogStore
+import com.thaitrungtin.docthongbao.data.WidgetLayoutStyle
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
 import com.thaitrungtin.docthongbao.data.WidgetThemeStyle
 import com.thaitrungtin.docthongbao.service.NotificationReaderService
@@ -134,6 +136,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var optWidgetDark: TextView
     private lateinit var optWidgetTranslucent: TextView
     private lateinit var optWidgetAuto: TextView
+    private lateinit var optWidgetTimeOfDay: TextView
+    private lateinit var tvWidgetThemeHint: TextView
+    private lateinit var optLayoutHybrid: TextView
+    private lateinit var optLayoutRings: TextView
+    private lateinit var optLayoutBars: TextView
     private lateinit var tvWidgetHeadsetStatus: TextView
     private lateinit var tvWidgetMemoryStatus: TextView
     private lateinit var tvWidgetWeatherStatus: TextView
@@ -1300,6 +1307,11 @@ class MainActivity : AppCompatActivity() {
         optWidgetDark = findViewById(R.id.optWidgetDark)
         optWidgetTranslucent = findViewById(R.id.optWidgetTranslucent)
         optWidgetAuto = findViewById(R.id.optWidgetAuto)
+        optWidgetTimeOfDay = findViewById(R.id.optWidgetTimeOfDay)
+        tvWidgetThemeHint = findViewById(R.id.tvWidgetThemeHint)
+        optLayoutHybrid = findViewById(R.id.optLayoutHybrid)
+        optLayoutRings = findViewById(R.id.optLayoutRings)
+        optLayoutBars = findViewById(R.id.optLayoutBars)
         tvWidgetHeadsetStatus = findViewById(R.id.tvWidgetHeadsetStatus)
         tvWidgetMemoryStatus = findViewById(R.id.tvWidgetMemoryStatus)
         tvWidgetWeatherStatus = findViewById(R.id.tvWidgetWeatherStatus)
@@ -1315,6 +1327,11 @@ class MainActivity : AppCompatActivity() {
         optWidgetDark.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.DARK) }
         optWidgetTranslucent.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.TRANSLUCENT) }
         optWidgetAuto.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.AUTO) }
+        optWidgetTimeOfDay.setOnClickListener { applyWidgetTheme(WidgetThemeStyle.TIME_OF_DAY) }
+
+        optLayoutHybrid.setOnClickListener { applyWidgetLayout(WidgetLayoutStyle.HYBRID) }
+        optLayoutRings.setOnClickListener { applyWidgetLayout(WidgetLayoutStyle.RINGS) }
+        optLayoutBars.setOnClickListener { applyWidgetLayout(WidgetLayoutStyle.BARS) }
 
         btnGrantWidgetLoc.setOnClickListener {
             ActivityCompat.requestPermissions(
@@ -1361,16 +1378,40 @@ class MainActivity : AppCompatActivity() {
         HomeInfoWidgetProvider.updateNow(this)
     }
 
+    private fun applyWidgetLayout(style: WidgetLayoutStyle) {
+        widgetPrefs.layoutStyle = style
+        updateWidgetLayoutToggle()
+        HomeInfoWidgetProvider.bindViewPreview(this, widgetPreviewInclude)
+        HomeInfoWidgetProvider.updateNow(this)
+    }
+
     private fun updateWidgetThemeToggle() {
         val style = widgetPrefs.themeStyle
         styleToggleOption(optWidgetLight, style == WidgetThemeStyle.LIGHT)
         styleToggleOption(optWidgetDark, style == WidgetThemeStyle.DARK)
         styleToggleOption(optWidgetTranslucent, style == WidgetThemeStyle.TRANSLUCENT)
         styleToggleOption(optWidgetAuto, style == WidgetThemeStyle.AUTO)
+        styleToggleOption(optWidgetTimeOfDay, style == WidgetThemeStyle.TIME_OF_DAY)
+
+        if (style == WidgetThemeStyle.TIME_OF_DAY) {
+            val slot = WidgetColorPalette.timeOfDaySlot(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+            tvWidgetThemeHint.visibility = View.VISIBLE
+            tvWidgetThemeHint.text = "Đang áp dụng: ${slot.labelVi} (tự đổi Bình minh · Ban ngày · Hoàng hôn · Ban đêm)"
+        } else {
+            tvWidgetThemeHint.visibility = View.GONE
+        }
+    }
+
+    private fun updateWidgetLayoutToggle() {
+        val style = widgetPrefs.layoutStyle
+        styleToggleOption(optLayoutHybrid, style == WidgetLayoutStyle.HYBRID)
+        styleToggleOption(optLayoutRings, style == WidgetLayoutStyle.RINGS)
+        styleToggleOption(optLayoutBars, style == WidgetLayoutStyle.BARS)
     }
 
     private fun refreshWidgetTabUi() {
         updateWidgetThemeToggle()
+        updateWidgetLayoutToggle()
         HomeInfoWidgetProvider.bindViewPreview(this, widgetPreviewInclude)
 
         val mgr = AppWidgetManager.getInstance(this)
@@ -1394,9 +1435,26 @@ class MainActivity : AppCompatActivity() {
             tvWidgetHeadsetStatus.setTextColor(secondaryColor)
         }
 
+        val bat = DeviceStatusReader.readPhoneBattery(this)
+        val batChargeInfo = if (bat.isCharging && bat.chargingWatts != null) {
+            " · Đang sạc ${bat.chargingWatts}W"
+        } else if (bat.isCharging) {
+            " · Đang sạc"
+        } else {
+            ""
+        }
         val mem = DeviceStatusReader.readSystemMemory(this)
-        tvWidgetMemoryStatus.text =
-            "RAM ${mem.ramPercent}% (${mem.formatRamDetail()}) · Bộ nhớ ${mem.storagePercent}% (${mem.formatStorageDetail()})"
+        tvWidgetMemoryStatus.text = String.format(
+            Locale.US,
+            "Pin %d%% (%.1f°C%s) · RAM %d%% (%s) · Bộ nhớ %d%% (%s)",
+            bat.percent,
+            bat.tempCelsius,
+            batChargeInfo,
+            mem.ramPercent,
+            mem.formatRamDetail(),
+            mem.storagePercent,
+            mem.formatStorageDetail()
+        )
 
         val weather = widgetPrefs.loadWeather()
         if (weather != null) {
@@ -1406,7 +1464,7 @@ class MainActivity : AppCompatActivity() {
             val humPart = if (weather.humidity in 0..100) " · Ẩm ${weather.humidity}%" else ""
             val windDir = WeatherParser.windDirectionVi(weather.windDirectionDeg)
             val windPart = String.format(Locale.US, " · Gió %s %.1f km/h", windDir, weather.windSpeedKmh)
-            tvWidgetWeatherStatus.text = "${weather.locationName} · ${weather.currentTemp}° ($desc)$humPart$windPart · $timeStr"
+            tvWidgetWeatherStatus.text = "${weather.locationName} · ${weather.currentTemp}° ($desc)$humPart$windPart · ${weather.sourceLabel} ($timeStr)"
         } else {
             tvWidgetWeatherStatus.text = "Chưa có dữ liệu thời tiết · Bấm Làm mới để tải"
         }

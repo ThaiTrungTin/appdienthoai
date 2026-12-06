@@ -1,10 +1,24 @@
 package com.thaitrungtin.docthongbao.core
 
+enum class TimeOfDaySlot(val isDark: Boolean, val labelVi: String) {
+    DAWN(false, "Bình minh"),
+    DAY(false, "Ban ngày"),
+    DUSK(true, "Hoàng hôn"),
+    NIGHT(true, "Ban đêm")
+}
+
 /**
  * Pure-Kotlin semantic color palette (ARGB ints, zero Android dependencies -> JVM unit-testable).
  * Provides clear visual alert levels for Phone Battery, Battery Temperature, RAM, Storage, and Headset.
  */
 object WidgetColorPalette {
+
+    fun timeOfDaySlot(hourOfDay: Int): TimeOfDaySlot = when (hourOfDay) {
+        in 5..7 -> TimeOfDaySlot.DAWN
+        in 8..16 -> TimeOfDaySlot.DAY
+        in 17..18 -> TimeOfDaySlot.DUSK
+        else -> TimeOfDaySlot.NIGHT
+    }
 
     const val RED_LIGHT = 0xFFDC2626.toInt()
     const val RED_DARK = 0xFFF87171.toInt()

@@ -21,7 +21,22 @@ import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+data class MetarObservation(
+    val icaoId: String,
+    val tempCelsius: Int,
+    val humidityPercent: Int?,
+    val windSpeedKmh: Float?,
+    val windDirectionDeg: Int?,
+    val distanceKm: Double
+)
 
 enum class WeatherIconType {
     CLEAR_DAY,
@@ -248,6 +263,94 @@ object WeatherParser {
         return lo to hi
     }
 
+    /**
+     * Magnus-Tetens formula converting real station temperature & dewpoint (°C) to relative humidity (%).
+     */
+    fun calculateRelativeHumidity(tempC: Double, dewpointC: Double): Int {
+        val satDew = exp((17.625 * dewpointC) / (243.04 + dewpointC))
+        val satTemp = exp((17.625 * tempC) / (243.04 + tempC))
+        if (satTemp <= 0.0) return 0
+        return ((100.0 * satDew) / satTemp).roundToInt().coerceIn(0, 100)
+    }
+
+    /**
+     * Parses official NOAA AviationWeather METAR JSON array and selects the closest live airport
+     * meteorological station within 55 km (e.g. VVTS Tân Sơn Nhất for TP. HCM / Thủ Đức).
+     */
+    fun parseClosestMetarJson(
+        rawJson: String,
+        userLat: Double,
+        userLon: Double,
+        maxDistanceKm: Double = 55.0
+    ): MetarObservation? {
+        val trimmed = rawJson.trim()
+        if (!trimmed.startsWith("[")) return null
+        var best: MetarObservation? = null
+        var i = 0
+        while (i < trimmed.length) {
+            if (trimmed[i] == '{') {
+                var depth = 0
+                val start = i
+                var end = -1
+                for (j in i until trimmed.length) {
+                    when (trimmed[j]) {
+                        '{' -> depth++
+                        '}' -> {
+                            depth--
+                            if (depth == 0) {
+                                end = j
+                                break
+                            }
+                        }
+                    }
+                }
+                if (end < 0) break
+                val obj = trimmed.substring(start, end + 1)
+                parseSingleMetarObject(obj, userLat, userLon)?.let { obs ->
+                    if (obs.distanceKm <= maxDistanceKm &&
+                        (best == null || obs.distanceKm < best!!.distanceKm)
+                    ) {
+                        best = obs
+                    }
+                }
+                i = end + 1
+            } else {
+                i++
+            }
+        }
+        return best
+    }
+
+    private fun parseSingleMetarObject(obj: String, userLat: Double, userLon: Double): MetarObservation? {
+        val icao = extractSimpleString(obj, "icaoId") ?: return null
+        val temp = extractNumber(obj, "temp") ?: return null
+        val stLat = extractNumber(obj, "lat") ?: return null
+        val stLon = extractNumber(obj, "lon") ?: return null
+        val dewp = extractNumber(obj, "dewp")
+        val humidity = dewp?.let { calculateRelativeHumidity(temp, it) }
+        val wspdKnots = extractNumber(obj, "wspd")
+        val windKmh = wspdKnots?.let { (it * 1.852).toFloat().coerceAtLeast(0f) }
+        val wdir = extractNumber(obj, "wdir")?.roundToInt()?.let { ((it % 360) + 360) % 360 }
+        val dist = haversineKm(userLat, userLon, stLat, stLon)
+        return MetarObservation(
+            icaoId = icao,
+            tempCelsius = temp.roundToInt(),
+            humidityPercent = humidity,
+            windSpeedKmh = windKmh,
+            windDirectionDeg = wdir,
+            distanceKm = dist
+        )
+    }
+
+    private fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val r = 6371.0
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val a = sin(dLat / 2).pow(2) +
+            cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).pow(2)
+        return 2 * r * asin(sqrt(a.coerceIn(0.0, 1.0)))
+    }
+
     private fun extractObject(json: String, key: String): String? {
         val marker = """"$key""""
         val keyIdx = json.indexOf(marker)
@@ -335,6 +438,8 @@ object WeatherClient {
 
         // Attempt optional read of built-in Xiaomi/HyperOS Weather ContentProvider if OEM allows it
         val oemOverlay = tryReadSystemWeatherProvider(context)
+        // Fetch live nearby airport weather station (METAR, e.g. VVTS Tân Sơn Nhất) for ground-truth temp & humidity
+        val metar = fetchClosestMetar(lat, lon)
 
         val locName = resolveDistrictAndProvince(context, lat, lon, oemOverlay?.cityName)
             ?: prefs.loadWeather()?.locationName
@@ -363,9 +468,46 @@ object WeatherClient {
             prefs.loadWeather()
         } ?: return null
 
-        val merged = mergeWithOemWeather(base, oemOverlay, locName)
+        val withMetar = mergeWithMetar(base, metar)
+        val merged = mergeWithOemWeather(withMetar, oemOverlay, locName)
         prefs.saveWeather(merged)
         return merged
+    }
+
+    private fun fetchClosestMetar(lat: Double, lon: Double): MetarObservation? {
+        val url = String.format(
+            Locale.US,
+            "https://aviationweather.gov/api/data/metar?bbox=%.3f,%.3f,%.3f,%.3f&format=json",
+            lat - 0.45,
+            lon - 0.45,
+            lat + 0.45,
+            lon + 0.45
+        )
+        val raw = httpGet(url) ?: return null
+        return WeatherParser.parseClosestMetarJson(raw, lat, lon)
+    }
+
+    private fun mergeWithMetar(base: WeatherSnapshot, metar: MetarObservation?): WeatherSnapshot {
+        if (metar == null) return base
+        val curTemp = metar.tempCelsius
+        val adjustedDays = if (base.days.isNotEmpty()) {
+            val d0 = base.days[0]
+            val fixedD0 = d0.copy(
+                minTemp = minOf(d0.minTemp, curTemp),
+                maxTemp = maxOf(d0.maxTemp, curTemp)
+            )
+            listOf(fixedD0) + base.days.drop(1)
+        } else {
+            base.days
+        }
+        return base.copy(
+            currentTemp = curTemp,
+            humidity = metar.humidityPercent ?: base.humidity,
+            windSpeedKmh = metar.windSpeedKmh ?: base.windSpeedKmh,
+            windDirectionDeg = metar.windDirectionDeg ?: base.windDirectionDeg,
+            sourceLabel = "Trạm ${metar.icaoId}",
+            days = adjustedDays
+        )
     }
 
     private fun mergeWithOemWeather(

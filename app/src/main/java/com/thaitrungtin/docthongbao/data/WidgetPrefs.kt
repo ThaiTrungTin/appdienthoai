@@ -8,11 +8,23 @@ enum class WidgetThemeStyle(val code: Int) {
     LIGHT(0),
     DARK(1),
     TRANSLUCENT(2),
-    AUTO(3);
+    AUTO(3),
+    TIME_OF_DAY(4);
 
     companion object {
         fun fromCode(code: Int): WidgetThemeStyle =
             entries.firstOrNull { it.code == code } ?: LIGHT
+    }
+}
+
+enum class WidgetLayoutStyle(val code: Int) {
+    HYBRID(0),
+    RINGS(1),
+    BARS(2);
+
+    companion object {
+        fun fromCode(code: Int): WidgetLayoutStyle =
+            entries.firstOrNull { it.code == code } ?: HYBRID
     }
 }
 
@@ -53,6 +65,10 @@ class WidgetPrefs(context: Context) {
     var themeStyle: WidgetThemeStyle
         get() = WidgetThemeStyle.fromCode(prefs.getInt(KEY_THEME, WidgetThemeStyle.LIGHT.code))
         set(value) = prefs.edit().putInt(KEY_THEME, value.code).apply()
+
+    var layoutStyle: WidgetLayoutStyle
+        get() = WidgetLayoutStyle.fromCode(prefs.getInt(KEY_LAYOUT, WidgetLayoutStyle.HYBRID.code))
+        set(value) = prefs.edit().putInt(KEY_LAYOUT, value.code).apply()
 
     var lastLat: Double
         get() = Double.fromBits(prefs.getLong(KEY_LAT, DEFAULT_LAT.toBits()))
@@ -180,10 +196,11 @@ class WidgetPrefs(context: Context) {
 
     companion object {
         const val KEY_BLE_LATEST = "ble_latest"
-        private const val CURRENT_WEATHER_SCHEMA = 2
+        private const val CURRENT_WEATHER_SCHEMA = 3
 
         private const val PREF_NAME = "doc_thong_bao_widget_prefs"
         private const val KEY_THEME = "widget_theme"
+        private const val KEY_LAYOUT = "widget_layout"
         private const val KEY_LAT = "last_lat"
         private const val KEY_LON = "last_lon"
         private const val KEY_HAS_LOC = "has_loc"

@@ -24,8 +24,13 @@
     <string name="widget_theme_label">Màu nền widget</string>
     <string name="widget_theme_light">Sáng</string>
     <string name="widget_theme_dark">Tối</string>
-    <string name="widget_theme_translucent">Mờ nhẹ</string>
+    <string name="widget_theme_translucent">Mờ</string>
     <string name="widget_theme_auto">Theo máy</string>
+    <string name="widget_theme_time">Theo giờ</string>
+    <string name="widget_layout_label">Kiểu hiển thị Pin · Tai nghe · RAM · Bộ nhớ</string>
+    <string name="widget_layout_hybrid">Kết hợp</string>
+    <string name="widget_layout_rings">4 Vòng tròn</string>
+    <string name="widget_layout_bars">Thanh ngang</string>
     <string name="widget_tap_hint">Chạm đồng hồ mở app Đồng hồ · Chạm la bàn mở app Thời tiết · Chạm nhiệt độ để làm mới · Chạm pin/tai nghe/RAM mở tab này.</string>
     <string name="section_widget_status">Thiết bị &amp; Quyền Widget</string>
     <string name="widget_headset_label">Tai nghe kết nối (Bluetooth / dây · Trái / Phải / Hộp)</string>

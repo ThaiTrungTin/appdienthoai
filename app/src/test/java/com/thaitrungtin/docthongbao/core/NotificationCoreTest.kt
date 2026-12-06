@@ -907,4 +907,54 @@ class NotificationCoreTest {
         assertEquals(WidgetColorPalette.GREEN_LIGHT, WidgetColorPalette.headsetColor(true, 100, false))
         assertEquals(WidgetColorPalette.RED_LIGHT, WidgetColorPalette.headsetColor(true, 18, false))
     }
+
+    @Test
+    fun metarParserExtractsClosestAirportStationTempHumidityAndWind() {
+        val metarJson = """
+            [
+              {"icaoId":"VVTS","temp":28,"dewp":26,"wdir":120,"wspd":5,"lat":10.817,"lon":106.667},
+              {"icaoId":"VVCT","temp":26,"dewp":25,"wdir":90,"wspd":3,"lat":10.085,"lon":105.712}
+            ]
+        """.trimIndent()
+
+        // User in Thủ Đức, TP. HCM -> picks VVTS (Tân Sơn Nhất, ~10 km away)
+        val obs = WeatherParser.parseClosestMetarJson(metarJson, 10.85, 106.75)
+        assertNotNull(obs)
+        assertEquals("VVTS", obs!!.icaoId)
+        assertEquals(28, obs.tempCelsius)
+        assertEquals(89, obs.humidityPercent)
+        assertEquals(120, obs.windDirectionDeg)
+        assertEquals("Đông Nam", WeatherParser.windDirectionVi(obs.windDirectionDeg!!))
+        assertEquals(9.26f, obs.windSpeedKmh!!, 0.05f)
+        assertTrue(obs.distanceKm < 15.0)
+
+        // Far away coordinates -> rejected (> 55 km)
+        assertNull(WeatherParser.parseClosestMetarJson(metarJson, 21.02, 105.85))
+    }
+
+    @Test
+    fun chargingWattsAndTimeOfDaySlotsWorkAccurately() {
+        assertEquals(19, DeviceStatusReader.computeChargingWatts(-4_500_000, 4200))
+        assertEquals(50, DeviceStatusReader.computeChargingWatts(6_000_000, 8400))
+        assertEquals(10, DeviceStatusReader.computeChargingWatts(2500, 4000))
+        assertNull(DeviceStatusReader.computeChargingWatts(0, 4000))
+
+        val charging = PhoneBatteryStatus(34, 40.6f, true, 25)
+        assertEquals("40.6°·25W", charging.formatTempOrPowerCompact())
+        assertEquals("34% ⚡25W", charging.formatPercentWithCharge())
+
+        val idle = PhoneBatteryStatus(34, 40.6f, false, null)
+        assertEquals("40.6°C", idle.formatTempOrPowerCompact())
+        assertEquals("34%", idle.formatPercentWithCharge())
+
+        assertEquals(TimeOfDaySlot.DAWN, WidgetColorPalette.timeOfDaySlot(6))
+        assertFalse(TimeOfDaySlot.DAWN.isDark)
+        assertEquals(TimeOfDaySlot.DAY, WidgetColorPalette.timeOfDaySlot(12))
+        assertFalse(TimeOfDaySlot.DAY.isDark)
+        assertEquals(TimeOfDaySlot.DUSK, WidgetColorPalette.timeOfDaySlot(17))
+        assertTrue(TimeOfDaySlot.DUSK.isDark)
+        assertEquals(TimeOfDaySlot.NIGHT, WidgetColorPalette.timeOfDaySlot(23))
+        assertEquals(TimeOfDaySlot.NIGHT, WidgetColorPalette.timeOfDaySlot(1))
+        assertTrue(TimeOfDaySlot.NIGHT.isDark)
+    }
 }

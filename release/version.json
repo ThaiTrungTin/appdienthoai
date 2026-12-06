@@ -1,6 +1,6 @@
 {
-  "versionCode": 19,
-  "versionName": "2.2.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.2.0.apk",
-  "notes": "- Sửa triệt để lỗi bị ẩn thanh Pin & Tai nghe khi kết nối tai nghe Bluetooth; cố định ô Tai nghe riêng luôn hiển thị rõ (hiện 'Chưa KN' khi chưa đeo, hiện tên + % pin + thanh tiến độ ngay khi kết nối).\n- Thêm ô La bàn gió động (mặt chia độ B · Đ · N · T, mũi tên xoay theo hướng gió + tốc độ km/h), chạm vào la bàn mở thẳng app Thời tiết của máy.\n- Chuyển chỉ số % sang Độ ẩm thực (%), đồng bộ nhiệt độ/khoảng nhiệt/độ ẩm (ưu tiên đọc từ Thời tiết máy nếu HĐH mở quyền, tự bù Open-Meteo chuẩn) và sửa lỗi định vị để ưu tiên Quận/Huyện (ví dụ: Thủ Đức, TP. HCM) thay vì phường.\n- Đổi màu cảnh báo trực quan cho cả 4 ô (Pin, Nhiệt độ máy, RAM, Bộ nhớ + Tai nghe) kèm thanh tiến độ bo tròn dưới mỗi ô: Pin (Đỏ <=20%, Cam 21-45%, Xanh >=46%), Nhiệt độ (Xanh dương <34°C, Xanh lá 34-37.9°C, Cam 38-40.4°C, Đỏ >=40.5°C)."
+  "versionCode": 20,
+  "versionName": "2.3.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.3.0.apk",
+  "notes": "- Thêm 3 kiểu hiển thị chỉ số chọn ngay trong tab Widget: Kết hợp (mặc định: Trái 2 vòng tròn Pin ĐT + Tai nghe · Phải 2 thanh ngang RAM + Bộ nhớ) | 4 Vòng tròn | Thanh ngang.\n- Thêm chế độ màu nền 'Theo giờ' tự chuyển mượt theo 4 khung thời gian trong ngày: Bình minh (05h-08h), Ban ngày (08h-17h), Hoàng hôn (17h-19h), Ban đêm (19h-05h).\n- Hiển thị công suất sạc thực (W) ngay khi cắm sạc (ví dụ 40.6°·25W) để kiểm tra nhanh củ/cáp sạc nhanh.\n- Tích hợp trạm quan trắc khí tượng sân bay thực tế (METAR gần nhất, ví dụ VVTS Tân Sơn Nhất cho TP. HCM / Thủ Đức) giúp nhiệt độ, độ ẩm và hướng gió trên Widget khớp sát với app Thời tiết của máy."
 }

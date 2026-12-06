@@ -27,12 +27,30 @@ import androidx.core.content.ContextCompat
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 data class PhoneBatteryStatus(
     val percent: Int,
     val tempCelsius: Float,
-    val isCharging: Boolean
-)
+    val isCharging: Boolean,
+    val chargingWatts: Int? = null
+) {
+    fun formatTempOrPowerCompact(): String {
+        val tempStr = String.format(Locale.US, "%.1f°", tempCelsius)
+        return if (isCharging && chargingWatts != null) {
+            "$tempStr·${chargingWatts}W"
+        } else {
+            "${tempStr}C"
+        }
+    }
+
+    fun formatPercentWithCharge(): String = when {
+        isCharging && chargingWatts != null -> "$percent% ⚡${chargingWatts}W"
+        isCharging -> "$percent% ⚡"
+        else -> "$percent%"
+    }
+}
 
 data class SystemMemoryStatus(
     val ramUsedGb: Float,
@@ -157,6 +175,17 @@ object DeviceStatusReader {
     @Volatile
     private var lastBleProbeElapsedMs = 0L
 
+    fun computeChargingWatts(currentRaw: Int, voltageMv: Int): Int? {
+        if (voltageMv <= 0 || currentRaw == Int.MIN_VALUE) return null
+        val absCurrent = abs(currentRaw.toLong()).toDouble()
+        if (absCurrent < 100.0) return null
+        // Android BatteryManager specifies microamperes (µA); guard against rare OEM kernels reporting mA.
+        val amps = if (absCurrent >= 10_000.0) absCurrent / 1_000_000.0 else absCurrent / 1_000.0
+        val volts = voltageMv / 1_000.0
+        val watts = (amps * volts).roundToInt()
+        return watts.takeIf { it in 1..240 }
+    }
+
     fun readPhoneBattery(context: Context): PhoneBatteryStatus {
         val intent = context.applicationContext.registerReceiver(
             null,
@@ -166,13 +195,26 @@ object DeviceStatusReader {
         val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
         val percent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else 0
         val tempTenths = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 300) ?: 300
+        val voltageMv = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
         val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
             status == BatteryManager.BATTERY_STATUS_FULL
+
+        val watts = if (charging && status == BatteryManager.BATTERY_STATUS_CHARGING) {
+            val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+            val currentNow = runCatching {
+                bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+            }.getOrDefault(0)
+            computeChargingWatts(currentNow, voltageMv)
+        } else {
+            null
+        }
+
         return PhoneBatteryStatus(
             percent = percent,
             tempCelsius = tempTenths / 10.0f,
-            isCharging = charging
+            isCharging = charging,
+            chargingWatts = watts
         )
     }
 

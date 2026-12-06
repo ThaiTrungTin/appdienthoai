@@ -11,9 +11,17 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
+enum class GaugeIconType {
+    PHONE,
+    HEADSET,
+    RAM,
+    STORAGE
+}
+
 /**
- * Draws ultra-crisp, dynamic-colored rounded progress bars and a Xiaomi-inspired Wind Compass dial
- * directly onto lightweight Bitmaps for 100% consistent RemoteViews rendering on every launcher.
+ * Draws ultra-crisp, dynamic-colored rounded progress bars, 270-degree open-bottom circular gauges
+ * (matching modern HyperOS / iOS circular battery rings), and a Wind Compass dial onto lightweight
+ * Bitmaps for 100% consistent RemoteViews rendering on every launcher.
  */
 object WidgetGraphicRenderer {
 
@@ -21,7 +29,7 @@ object WidgetGraphicRenderer {
         percent: Int,
         fillColor: Int,
         trackColor: Int,
-        widthPx: Int = 260,
+        widthPx: Int = 240,
         heightPx: Int = 12
     ): Bitmap {
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
@@ -57,6 +65,162 @@ object WidgetGraphicRenderer {
     }
 
     /**
+     * Renders a crisp 270-degree open-bottom circular arc gauge (like the user's reference):
+     * - Rounded arc track + dynamic-colored progress arc
+     * - Crisp centered icon (Phone / Headset / RAM / ROM) with optional charging lightning badge
+     * - Percentage text nested cleanly inside the bottom open gap (e.g. "34%", "100%", "--")
+     */
+    fun renderCircularGaugeBitmap(
+        percent: Int,
+        valueText: String,
+        iconType: GaugeIconType,
+        accentColor: Int,
+        trackColor: Int,
+        isDark: Boolean,
+        isCharging: Boolean = false,
+        sizePx: Int = 128
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val cx = sizePx / 2f
+        val cy = sizePx * 0.48f
+        val strokeW = sizePx * 0.088f
+        val radius = sizePx * 0.38f
+        val arcBounds = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+
+        // 1. Background 270° open-bottom arc (start 135°, sweep 270° -> open gap centered at bottom 90°)
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = trackColor
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+            strokeCap = Paint.Cap.ROUND
+        }
+        canvas.drawArc(arcBounds, 135f, 270f, false, trackPaint)
+
+        // 2. Active progress arc
+        val clamped = percent.coerceIn(0, 100)
+        if (clamped > 0) {
+            val sweep = (270f * (clamped / 100f)).coerceAtLeast(6f)
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accentColor
+                style = Paint.Style.STROKE
+                strokeWidth = strokeW
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawArc(arcBounds, 135f, sweep, false, fillPaint)
+        }
+
+        // 3. Center symbol / icon
+        val iconColor = if (isDark) Color.parseColor("#E5E7EB") else Color.parseColor("#1F2937")
+        when (iconType) {
+            GaugeIconType.PHONE -> drawPhoneIcon(canvas, cx, cy - sizePx * 0.01f, sizePx * 0.19f, iconColor, isCharging)
+            GaugeIconType.HEADSET -> drawHeadsetIcon(canvas, cx, cy - sizePx * 0.01f, sizePx * 0.19f, accentColor)
+            GaugeIconType.RAM -> drawCenterBadgeText(canvas, cx, cy + sizePx * 0.045f, "RAM", sizePx * 0.175f, iconColor)
+            GaugeIconType.STORAGE -> drawCenterBadgeText(canvas, cx, cy + sizePx * 0.045f, "ROM", sizePx * 0.175f, iconColor)
+        }
+
+        // 4. Value text inside bottom open gap
+        val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (clamped > 0) accentColor else (if (isDark) Color.parseColor("#9CA3AF") else Color.parseColor("#6B7280"))
+            textSize = if (valueText.length >= 4) sizePx * 0.175f else sizePx * 0.195f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(valueText, cx, sizePx * 0.93f, valuePaint)
+
+        return bmp
+    }
+
+    private fun drawPhoneIcon(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        halfH: Float,
+        color: Int,
+        isCharging: Boolean
+    ) {
+        val halfW = halfH * 0.62f
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.STROKE
+            strokeWidth = halfH * 0.17f
+        }
+        val body = RectF(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
+        canvas.drawRoundRect(body, halfH * 0.22f, halfH * 0.22f, strokePaint)
+
+        // Top earpiece notch line
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            strokeWidth = halfH * 0.12f
+            strokeCap = Paint.Cap.ROUND
+        }
+        canvas.drawLine(cx - halfW * 0.35f, cy - halfH * 0.66f, cx + halfW * 0.35f, cy - halfH * 0.66f, linePaint)
+
+        if (isCharging) {
+            // Crisp amber lightning bolt inside phone body
+            val boltPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = Color.parseColor("#F59E0B")
+                style = Paint.Style.FILL
+            }
+            val bw = halfW * 0.55f
+            val bh = halfH * 0.50f
+            val path = Path().apply {
+                moveTo(cx + bw * 0.15f, cy - bh * 0.72f)
+                lineTo(cx - bw * 0.75f, cy + bh * 0.14f)
+                lineTo(cx - bw * 0.05f, cy + bh * 0.14f)
+                lineTo(cx - bw * 0.25f, cy + bh * 0.88f)
+                lineTo(cx + bw * 0.75f, cy - bh * 0.08f)
+                lineTo(cx + bw * 0.05f, cy - bh * 0.08f)
+                close()
+            }
+            canvas.drawPath(path, boltPaint)
+        } else {
+            // Home bar indicator at bottom of phone
+            canvas.drawLine(cx - halfW * 0.32f, cy + halfH * 0.66f, cx + halfW * 0.32f, cy + halfH * 0.66f, linePaint)
+        }
+    }
+
+    private fun drawHeadsetIcon(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
+        val archPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.STROKE
+            strokeWidth = r * 0.20f
+            strokeCap = Paint.Cap.ROUND
+        }
+        val archRect = RectF(cx - r * 0.85f, cy - r * 0.85f, cx + r * 0.85f, cy + r * 0.85f)
+        canvas.drawArc(archRect, 180f, 180f, false, archPaint)
+
+        val cupPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.FILL
+        }
+        val cupW = r * 0.38f
+        val cupH = r * 0.76f
+        val cupTop = cy - r * 0.02f
+        val leftCup = RectF(cx - r * 0.95f, cupTop, cx - r * 0.95f + cupW, cupTop + cupH)
+        val rightCup = RectF(cx + r * 0.95f - cupW, cupTop, cx + r * 0.95f, cupTop + cupH)
+        canvas.drawRoundRect(leftCup, cupW * 0.45f, cupW * 0.45f, cupPaint)
+        canvas.drawRoundRect(rightCup, cupW * 0.45f, cupW * 0.45f, cupPaint)
+    }
+
+    private fun drawCenterBadgeText(
+        canvas: Canvas,
+        cx: Float,
+        baselineY: Float,
+        label: String,
+        textSizePx: Float,
+        color: Int
+    ) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            textSize = textSizePx
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(label, cx, baselineY, paint)
+    }
+
+    /**
      * Renders a crisp Wind Compass dial with Vietnamese cardinal letters (B · Đ · N · T),
      * fine radial ticks, exact wind direction arrow, and center wind speed (km/h).
      */
@@ -64,7 +228,7 @@ object WidgetGraphicRenderer {
         windDirectionDeg: Int,
         windSpeedKmh: Float,
         isDark: Boolean,
-        sizePx: Int = 152
+        sizePx: Int = 136
     ): Bitmap {
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -85,13 +249,12 @@ object WidgetGraphicRenderer {
             strokeCap = Paint.Cap.ROUND
         }
 
-        // 1. 36 fine radial compass ticks
         for (i in 0 until 36) {
             val angleRad = Math.toRadians((i * 10 - 90).toDouble())
             val isCardinal = (i % 9 == 0)
             tickPaint.color = if (isCardinal) tickMajorColor else tickMinorColor
-            tickPaint.strokeWidth = if (isCardinal) 3.0f else 1.8f
-            val innerR = if (isCardinal) outerR - 12f else outerR - 8f
+            tickPaint.strokeWidth = if (isCardinal) 2.7f else 1.6f
+            val innerR = if (isCardinal) outerR - 11f else outerR - 7f
             val x1 = cx + (innerR * cos(angleRad)).toFloat()
             val y1 = cy + (innerR * sin(angleRad)).toFloat()
             val x2 = cx + (outerR * cos(angleRad)).toFloat()
@@ -99,10 +262,8 @@ object WidgetGraphicRenderer {
             canvas.drawLine(x1, y1, x2, y2, tickPaint)
         }
 
-        // 2. Wind direction arrow (meteorological convention: wind blows FROM windDirectionDeg -> toward +180°)
         val fromDeg = ((windDirectionDeg % 360) + 360) % 360
         val toDeg = (fromDeg + 180) % 360
-
         val fromRad = Math.toRadians((fromDeg - 90).toDouble())
         val toRad = Math.toRadians((toDeg - 90).toDouble())
 
@@ -115,22 +276,20 @@ object WidgetGraphicRenderer {
 
         val arrowLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = arrowColor
-            strokeWidth = 3.4f
+            strokeWidth = 3.0f
             strokeCap = Paint.Cap.ROUND
             style = Paint.Style.STROKE
         }
         canvas.drawLine(tailX, tailY, tipX, tipY, arrowLinePaint)
 
-        // Tail hollow circle (wind origin)
         val tailFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (isDark) Color.parseColor("#0F172A") else Color.WHITE
             style = Paint.Style.FILL
         }
-        canvas.drawCircle(tailX, tailY, 5.2f, tailFillPaint)
-        canvas.drawCircle(tailX, tailY, 5.2f, arrowLinePaint)
+        canvas.drawCircle(tailX, tailY, 4.6f, tailFillPaint)
+        canvas.drawCircle(tailX, tailY, 4.6f, arrowLinePaint)
 
-        // Arrowhead triangle (wind destination)
-        val headLen = 13f
+        val headLen = 11.5f
         val headWing = Math.toRadians(28.0)
         val leftX = tipX - (headLen * cos(toRad - headWing)).toFloat()
         val leftY = tipY - (headLen * sin(toRad - headWing)).toFloat()
@@ -148,22 +307,20 @@ object WidgetGraphicRenderer {
         }
         canvas.drawPath(arrowHeadPath, arrowFillPaint)
 
-        // 3. Cardinal letters (B = Bắc, Đ = Đông, N = Nam, T = Tây)
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = cardinalColor
-            textSize = 15f
+            textSize = 13.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val fm = labelPaint.fontMetrics
         val textHalfH = (fm.descent - fm.ascent) / 2f - fm.descent
-        val labelR = outerR - 21f
+        val labelR = outerR - 18.5f
         canvas.drawText("B", cx, cy - labelR + textHalfH, labelPaint)
         canvas.drawText("N", cx, cy + labelR + textHalfH, labelPaint)
         canvas.drawText("Đ", cx + labelR, cy + textHalfH, labelPaint)
         canvas.drawText("T", cx - labelR, cy + textHalfH, labelPaint)
 
-        // 4. Center wind speed badge
         val centerR = sizePx * 0.21f
         val discPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = centerBgColor
@@ -171,7 +328,7 @@ object WidgetGraphicRenderer {
         }
         val discStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = centerStrokeColor
-            strokeWidth = 1.6f
+            strokeWidth = 1.5f
             style = Paint.Style.STROKE
         }
         canvas.drawCircle(cx, cy, centerR, discPaint)
@@ -184,7 +341,7 @@ object WidgetGraphicRenderer {
         }
         val speedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textPrimary
-            textSize = 21f
+            textSize = 19f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
@@ -192,10 +349,10 @@ object WidgetGraphicRenderer {
 
         val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textSecondary
-            textSize = 11.5f
+            textSize = 10.5f
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("km/h", cx, cy + 16f, unitPaint)
+        canvas.drawText("km/h", cx, cy + 14.5f, unitPaint)
 
         return bmp
     }
