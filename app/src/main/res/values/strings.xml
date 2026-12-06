@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Đọc Thông Báo</string>
+    <string name="offline_badge">Ngoại tuyến</string>
+
+    <string name="tab_home">Chính</string>
+    <string name="tab_apps">Ứng dụng</string>
+    <string name="tab_settings">Cài đặt</string>
+
+    <string name="master_switch_title">Bật đọc thông báo</string>
+    <string name="master_switch_subtitle">Tự động đọc tên ứng dụng hoặc người gửi sau tiếng ting</string>
+
+    <string name="perm_label">Quyền đọc thông báo</string>
+    <string name="perm_active">Đang hoạt động</string>
+    <string name="perm_granted_waiting">Đã cấp quyền (đang chờ hệ thống kết nối)</string>
+    <string name="perm_missing">Chưa cấp quyền</string>
+    <string name="btn_grant">Cấp quyền</string>
+
+    <string name="tts_label">Giọng đọc Tiếng Việt</string>
+    <string name="tts_checking">Đang kiểm tra…</string>
+    <string name="tts_ready">Sẵn sàng</string>
+    <string name="tts_missing">Chưa có giọng Tiếng Việt</string>
+    <string name="tts_fallback">Dùng giọng mặc định của máy</string>
+    <string name="tts_error">Không khởi tạo được TTS</string>
+    <string name="btn_open_tts">Cài đặt TTS</string>
+
+    <string name="section_test">Đọc thử giọng</string>
+    <string name="test_hint">Kiểm tra tốc độ, độ trễ sau tiếng ting và chất lượng giọng đọc.</string>
+    <string name="btn_test_important">Mẫu quan trọng</string>
+    <string name="btn_test_normal">Mẫu thường</string>
+    <string name="btn_stop_speaking">Dừng đọc</string>
+
+    <string name="section_recent">Lịch sử gần đây</string>
+    <string name="btn_clear">Xóa</string>
+    <string name="recent_empty">Chưa có thông báo nào được xử lý trong phiên này.</string>
+
+    <string name="search_apps_hint">Tìm theo tên ứng dụng…</string>
+    <string name="filter_all">Tất cả</string>
+    <string name="filter_important">Q.Trọng</string>
+    <string name="filter_normal">Thường</string>
+    <string name="filter_muted">Đã tắt</string>
+    <string name="show_system_apps">Hệ thống</string>
+    <string name="apps_tip">Chạm vào tên ứng dụng để đặt tên đọc ngắn (vd: FPT Play → FPT).</string>
+    <string name="apps_loading">Đang tải danh sách ứng dụng…</string>
+    <string name="apps_empty">Không tìm thấy ứng dụng phù hợp.</string>
+
+    <string name="seg_muted">Tắt</string>
+    <string name="seg_normal">Thường</string>
+    <string name="seg_important">Q.Trọng</string>
+
+    <string name="section_rules">Quy tắc đọc</string>
+    <string name="setting_default_app">Ứng dụng chưa chọn riêng</string>
+    <string name="setting_default_app_desc">Áp dụng cho các ứng dụng bạn chưa đặt mức ưu tiên</string>
+    <string name="default_read_name">Đọc tên app</string>
+    <string name="default_ignore">Bỏ qua</string>
+
+    <string name="setting_important_mode">Kiểu đọc ứng dụng Quan trọng</string>
+    <string name="mode_sender">Người gửi ("Zalo: Nguyễn Văn A vừa gửi tin nhắn")</string>
+    <string name="mode_title">Tiêu đề ngắn ("Zalo: Nguyễn Văn A")</string>
+    <string name="mode_body">Tiêu đề + nội dung tin nhắn</string>
+
+    <string name="setting_delay">Độ trễ sau tiếng "ting"</string>
+    <string name="setting_delay_desc">Đợi chuông thông báo xong rồi mới đọc</string>
+
+    <string name="setting_cooldown">Chống đọc lặp</string>
+    <string name="setting_cooldown_desc">Bỏ qua thông báo trùng liên tiếp trong khoảng thời gian này</string>
+
+    <string name="section_voice">Giọng nói</string>
+    <string name="setting_rate">Tốc độ đọc</string>
+    <string name="setting_pitch">Cao độ giọng</string>
+    <string name="setting_audio_channel">Kênh âm lượng</string>
+    <string name="channel_media">Media (rõ)</string>
+    <string name="channel_notification">Thông báo</string>
+    <string name="setting_open_tts">Cài đặt giọng nói hệ thống (TTS)</string>
+    <string name="setting_open_tts_desc">Chọn Google Speech hoặc tải gói giọng Tiếng Việt</string>
+
+    <string name="section_smart">Điều kiện &amp; Tiết kiệm pin</string>
+    <string name="setting_respect_silent">Tôn trọng chế độ Im lặng / Rung</string>
+    <string name="setting_respect_silent_desc">Không đọc khi điện thoại đang tắt chuông</string>
+    <string name="setting_respect_dnd">Tôn trọng Không làm phiền (DND)</string>
+    <string name="setting_respect_dnd_desc">Không đọc khi đang bật chế độ DND</string>
+    <string name="setting_skip_screen_on">Không đọc khi màn hình đang bật</string>
+    <string name="setting_skip_screen_on_desc">Tránh đọc khi bạn đang trực tiếp dùng điện thoại</string>
+    <string name="setting_only_headphones">Chỉ đọc khi đeo tai nghe / Bluetooth</string>
+    <string name="setting_only_headphones_desc">Giữ riêng tư ở nơi đông người</string>
+    <string name="setting_quiet_hours">Giờ yên lặng</string>
+    <string name="setting_quiet_hours_desc">Tự động tạm ngưng đọc trong khung giờ nghỉ ngơi</string>
+    <string name="quiet_start_label">Bắt đầu</string>
+    <string name="quiet_end_label">Kết thúc</string>
+
+    <string name="section_system">Hệ thống</string>
+    <string name="setting_battery">Miễn trừ giới hạn pin</string>
+    <string name="battery_exempt">Đã miễn trừ (ổn định khi chạy nền)</string>
+    <string name="battery_restricted">Nên bật để tránh bị hệ điều hành tắt ngầm</string>
+    <string name="footer_note">Đọc Thông Báo · 100% ngoại tuyến · Không dùng mạng · Không thu thập dữ liệu</string>
+</resources>

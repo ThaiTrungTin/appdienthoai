@@ -1,0 +1,181 @@
+package com.thaitrungtin.docthongbao.ui
+
+import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
+import android.util.LruCache
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.thaitrungtin.docthongbao.R
+import com.thaitrungtin.docthongbao.data.AppPriority
+import java.util.concurrent.ExecutorService
+
+data class AppRowItem(
+    val packageName: String,
+    val rawName: String,
+    val spokenName: String,
+    val customAlias: String?,
+    val effectivePriority: AppPriority,
+    val hasExplicitRule: Boolean,
+    val isSystem: Boolean
+)
+
+class AppListAdapter(
+    private val packageManager: PackageManager,
+    private val iconExecutor: ExecutorService,
+    private val onPriorityChanged: (AppRowItem, AppPriority) -> Unit,
+    private val onAliasClicked: (AppRowItem) -> Unit
+) : ListAdapter<AppRowItem, AppListAdapter.AppViewHolder>(DIFF_CALLBACK) {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val iconCache = LruCache<String, Drawable>(120)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AppViewHolder {
+        val view = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_app_row, parent, false)
+        return AppViewHolder(view)
+    }
+
+    override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
+        holder.bind(getItem(position))
+    }
+
+    inner class AppViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private val ivIcon: ImageView = itemView.findViewById(R.id.ivAppIcon)
+        private val nameContainer: View = itemView.findViewById(R.id.appNameContainer)
+        private val tvName: TextView = itemView.findViewById(R.id.tvAppName)
+        private val tvSub: TextView = itemView.findViewById(R.id.tvAppSub)
+        private val segMuted: TextView = itemView.findViewById(R.id.segMuted)
+        private val segNormal: TextView = itemView.findViewById(R.id.segNormal)
+        private val segImportant: TextView = itemView.findViewById(R.id.segImportant)
+
+        private var boundPackage: String? = null
+
+        fun bind(item: AppRowItem) {
+            boundPackage = item.packageName
+            tvName.text = item.spokenName
+
+            val subtitle = when {
+                !item.customAlias.isNullOrEmpty() -> "Tên gốc: ${item.rawName}"
+                !item.hasExplicitRule -> "Theo mặc định"
+                else -> ""
+            }
+            if (subtitle.isEmpty()) {
+                tvSub.visibility = View.GONE
+            } else {
+                tvSub.visibility = View.VISIBLE
+                tvSub.text = subtitle
+            }
+
+            bindIcon(item.packageName)
+            bindSegments(item.effectivePriority)
+
+            nameContainer.setOnClickListener { onAliasClicked(item) }
+            segMuted.setOnClickListener {
+                if (item.effectivePriority != AppPriority.MUTED || !item.hasExplicitRule) {
+                    onPriorityChanged(item, AppPriority.MUTED)
+                }
+            }
+            segNormal.setOnClickListener {
+                if (item.effectivePriority != AppPriority.NORMAL || !item.hasExplicitRule) {
+                    onPriorityChanged(item, AppPriority.NORMAL)
+                }
+            }
+            segImportant.setOnClickListener {
+                if (item.effectivePriority != AppPriority.IMPORTANT || !item.hasExplicitRule) {
+                    onPriorityChanged(item, AppPriority.IMPORTANT)
+                }
+            }
+        }
+
+        private fun bindIcon(pkg: String) {
+            val cached = iconCache.get(pkg)
+            if (cached != null) {
+                ivIcon.setImageDrawable(cached)
+                return
+            }
+            ivIcon.setImageDrawable(null)
+            iconExecutor.execute {
+                val drawable = try {
+                    packageManager.getApplicationIcon(pkg)
+                } catch (_: Exception) {
+                    null
+                }
+                if (drawable != null) {
+                    iconCache.put(pkg, drawable)
+                    mainHandler.post {
+                        if (boundPackage == pkg) {
+                            ivIcon.setImageDrawable(drawable)
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun bindSegments(priority: AppPriority) {
+            val ctx = itemView.context
+            val textPrimary = ContextCompat.getColor(ctx, R.color.text_primary)
+            val textSecondary = ContextCompat.getColor(ctx, R.color.text_secondary)
+            val importantOn = ContextCompat.getColor(ctx, R.color.accent_important_on)
+
+            styleSegment(
+                view = segMuted,
+                active = priority == AppPriority.MUTED,
+                bgRes = R.drawable.bg_segment_active,
+                activeColor = textPrimary,
+                inactiveColor = textSecondary
+            )
+            styleSegment(
+                view = segNormal,
+                active = priority == AppPriority.NORMAL,
+                bgRes = R.drawable.bg_segment_active,
+                activeColor = textPrimary,
+                inactiveColor = textSecondary
+            )
+            styleSegment(
+                view = segImportant,
+                active = priority == AppPriority.IMPORTANT,
+                bgRes = R.drawable.bg_segment_important,
+                activeColor = importantOn,
+                inactiveColor = textSecondary
+            )
+        }
+
+        private fun styleSegment(
+            view: TextView,
+            active: Boolean,
+            bgRes: Int,
+            activeColor: Int,
+            inactiveColor: Int
+        ) {
+            if (active) {
+                view.setBackgroundResource(bgRes)
+                view.setTextColor(activeColor)
+                view.setTypeface(null, Typeface.BOLD)
+            } else {
+                view.background = null
+                view.setTextColor(inactiveColor)
+                view.setTypeface(null, Typeface.NORMAL)
+            }
+        }
+    }
+
+    companion object {
+        private val DIFF_CALLBACK = object : DiffUtil.ItemCallback<AppRowItem>() {
+            override fun areItemsTheSame(oldItem: AppRowItem, newItem: AppRowItem): Boolean =
+                oldItem.packageName == newItem.packageName
+
+            override fun areContentsTheSame(oldItem: AppRowItem, newItem: AppRowItem): Boolean =
+                oldItem == newItem
+        }
+    }
+}

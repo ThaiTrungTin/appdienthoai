@@ -1,0 +1,865 @@
+package com.thaitrungtin.docthongbao.ui
+
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.RadioGroup
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.thaitrungtin.docthongbao.R
+import com.thaitrungtin.docthongbao.core.NotificationFormatter
+import com.thaitrungtin.docthongbao.core.NotificationPayload
+import com.thaitrungtin.docthongbao.core.SpeechOptions
+import com.thaitrungtin.docthongbao.core.TtsVoiceState
+import com.thaitrungtin.docthongbao.core.VoiceSpeaker
+import com.thaitrungtin.docthongbao.data.AppPriority
+import com.thaitrungtin.docthongbao.data.AppSettings
+import com.thaitrungtin.docthongbao.data.AudioChannelMode
+import com.thaitrungtin.docthongbao.data.ImportantReadMode
+import com.thaitrungtin.docthongbao.data.SpeechLogStore
+import com.thaitrungtin.docthongbao.service.NotificationReaderService
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+
+class MainActivity : AppCompatActivity() {
+
+    private enum class Tab { HOME, APPS, SETTINGS }
+    private enum class AppFilter { ALL, IMPORTANT, NORMAL, MUTED }
+
+    private lateinit var settings: AppSettings
+    private lateinit var speaker: VoiceSpeaker
+
+    private val bgExecutor = Executors.newSingleThreadExecutor()
+    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+    private var activeTab = Tab.HOME
+    private var appFilter = AppFilter.ALL
+    private var searchQuery = ""
+    private var showSystemApps = false
+    private var allInstalledApps: List<InstalledAppInfo> = emptyList()
+    private var appsLoaded = false
+
+    private lateinit var appAdapter: AppListAdapter
+
+    // Tabs
+    private lateinit var tvTabHome: TextView
+    private lateinit var tvTabApps: TextView
+    private lateinit var tvTabSettings: TextView
+    private lateinit var indTabHome: View
+    private lateinit var indTabApps: View
+    private lateinit var indTabSettings: View
+    private lateinit var panelHome: View
+    private lateinit var panelApps: View
+    private lateinit var panelSettings: View
+
+    // Home views
+    private lateinit var swMaster: SwitchCompat
+    private lateinit var tvPermStatus: TextView
+    private lateinit var btnGrantPerm: TextView
+    private lateinit var tvTtsStatus: TextView
+    private lateinit var btnOpenTtsHome: TextView
+    private lateinit var tvRuleSummary: TextView
+    private lateinit var tvRecentEmpty: TextView
+    private lateinit var recentLogList: LinearLayout
+
+    // Apps views
+    private lateinit var chipAll: TextView
+    private lateinit var chipImportant: TextView
+    private lateinit var chipNormal: TextView
+    private lateinit var chipMuted: TextView
+    private lateinit var tvAppsState: TextView
+    private lateinit var rvApps: RecyclerView
+
+    // Settings views
+    private lateinit var optDefaultNormal: TextView
+    private lateinit var optDefaultMuted: TextView
+    private lateinit var rgImportantMode: RadioGroup
+    private lateinit var tvDelayValue: TextView
+    private lateinit var sbDelay: SeekBar
+    private lateinit var tvCooldownValue: TextView
+    private lateinit var tvRateValue: TextView
+    private lateinit var sbRate: SeekBar
+    private lateinit var tvPitchValue: TextView
+    private lateinit var sbPitch: SeekBar
+    private lateinit var optChannelMedia: TextView
+    private lateinit var optChannelNotif: TextView
+    private lateinit var swRespectSilent: SwitchCompat
+    private lateinit var swRespectDnd: SwitchCompat
+    private lateinit var swSkipScreenOn: SwitchCompat
+    private lateinit var swOnlyHeadphones: SwitchCompat
+    private lateinit var swQuietHours: SwitchCompat
+    private lateinit var quietHoursRangeContainer: View
+    private lateinit var btnQuietStart: TextView
+    private lateinit var btnQuietEnd: TextView
+    private lateinit var tvPermSettingsStatus: TextView
+    private lateinit var tvBatteryStatus: TextView
+
+    private val logListener: () -> Unit = {
+        runOnUiThread { renderRecentLogs() }
+    }
+
+    private val connectionListener: (Boolean) -> Unit = {
+        runOnUiThread { refreshStatusAndSummary() }
+    }
+
+    private data class InstalledAppInfo(
+        val packageName: String,
+        val rawName: String,
+        val isSystem: Boolean
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        settings = AppSettings(this)
+        speaker = VoiceSpeaker.getInstance(this)
+
+        applyEdgeToEdgeInsets()
+        bindTabs()
+        bindHomeTab()
+        bindAppsTab()
+        bindSettingsTab()
+
+        SpeechLogStore.addListener(logListener)
+        NotificationReaderService.addConnectionListener(connectionListener)
+
+        switchTab(Tab.HOME)
+        probeTtsStatus()
+        loadInstalledAppsAsync()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshStatusAndSummary()
+        renderRecentLogs()
+    }
+
+    override fun onDestroy() {
+        SpeechLogStore.removeListener(logListener)
+        NotificationReaderService.removeConnectionListener(connectionListener)
+        bgExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun applyEdgeToEdgeInsets() {
+        val root = findViewById<View>(R.id.rootContainer)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+    }
+
+    private fun bindTabs() {
+        tvTabHome = findViewById(R.id.tvTabHome)
+        tvTabApps = findViewById(R.id.tvTabApps)
+        tvTabSettings = findViewById(R.id.tvTabSettings)
+        indTabHome = findViewById(R.id.indTabHome)
+        indTabApps = findViewById(R.id.indTabApps)
+        indTabSettings = findViewById(R.id.indTabSettings)
+        panelHome = findViewById(R.id.panelHome)
+        panelApps = findViewById(R.id.panelApps)
+        panelSettings = findViewById(R.id.panelSettings)
+
+        findViewById<View>(R.id.tabHome).setOnClickListener { switchTab(Tab.HOME) }
+        findViewById<View>(R.id.tabApps).setOnClickListener { switchTab(Tab.APPS) }
+        findViewById<View>(R.id.tabSettings).setOnClickListener { switchTab(Tab.SETTINGS) }
+    }
+
+    private fun switchTab(tab: Tab) {
+        activeTab = tab
+        panelHome.visibility = if (tab == Tab.HOME) View.VISIBLE else View.GONE
+        panelApps.visibility = if (tab == Tab.APPS) View.VISIBLE else View.GONE
+        panelSettings.visibility = if (tab == Tab.SETTINGS) View.VISIBLE else View.GONE
+
+        styleTab(tvTabHome, indTabHome, tab == Tab.HOME)
+        styleTab(tvTabApps, indTabApps, tab == Tab.APPS)
+        styleTab(tvTabSettings, indTabSettings, tab == Tab.SETTINGS)
+
+        if (tab == Tab.HOME) {
+            refreshStatusAndSummary()
+            renderRecentLogs()
+        } else if (tab == Tab.APPS) {
+            refreshFilteredApps()
+        }
+    }
+
+    private fun styleTab(label: TextView, indicator: View, active: Boolean) {
+        val color = ContextCompat.getColor(
+            this,
+            if (active) R.color.text_primary else R.color.text_secondary
+        )
+        label.setTextColor(color)
+        label.setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
+        indicator.visibility = if (active) View.VISIBLE else View.INVISIBLE
+    }
+
+    private fun bindHomeTab() {
+        swMaster = findViewById(R.id.swMaster)
+        tvPermStatus = findViewById(R.id.tvPermStatus)
+        btnGrantPerm = findViewById(R.id.btnGrantPerm)
+        tvTtsStatus = findViewById(R.id.tvTtsStatus)
+        btnOpenTtsHome = findViewById(R.id.btnOpenTtsHome)
+        tvRuleSummary = findViewById(R.id.tvRuleSummary)
+        tvRecentEmpty = findViewById(R.id.tvRecentEmpty)
+        recentLogList = findViewById(R.id.recentLogList)
+
+        swMaster.isChecked = settings.masterEnabled
+        swMaster.setOnCheckedChangeListener { _, isChecked ->
+            settings.masterEnabled = isChecked
+            if (!isChecked) {
+                speaker.stop()
+            }
+            refreshStatusAndSummary()
+        }
+
+        btnGrantPerm.setOnClickListener { openNotificationListenerSettings() }
+        btnOpenTtsHome.setOnClickListener { openTtsSettings() }
+
+        findViewById<View>(R.id.btnTestImportant).setOnClickListener {
+            val sample = NotificationFormatter.formatSpeech(
+                payload = NotificationPayload(
+                    packageName = "com.zing.zalo",
+                    rawAppName = "Zalo",
+                    customAlias = settings.getCustomAlias("com.zing.zalo"),
+                    title = "Nguyễn Văn A",
+                    text = "Chiều nay anh rảnh không, mình gặp nhau chút nhé",
+                    category = "msg",
+                    hasMessagingStyle = true
+                ),
+                priority = AppPriority.IMPORTANT,
+                importantReadMode = settings.importantReadMode
+            ) ?: return@setOnClickListener
+            speakPreview(sample)
+        }
+
+        findViewById<View>(R.id.btnTestNormal).setOnClickListener {
+            val sample = NotificationFormatter.formatSpeech(
+                payload = NotificationPayload(
+                    packageName = "com.fpt.app",
+                    rawAppName = "FPT",
+                    customAlias = null,
+                    title = "Thông báo khuyến mãi",
+                    text = "Ưu đãi hôm nay",
+                    category = null
+                ),
+                priority = AppPriority.NORMAL,
+                importantReadMode = settings.importantReadMode
+            ) ?: return@setOnClickListener
+            speakPreview(sample)
+        }
+
+        findViewById<View>(R.id.btnStopVoice).setOnClickListener {
+            speaker.stop()
+        }
+
+        findViewById<View>(R.id.btnClearLogs).setOnClickListener {
+            SpeechLogStore.clear()
+        }
+    }
+
+    private fun bindAppsTab() {
+        val etSearch = findViewById<EditText>(R.id.etSearchApp)
+        val cbSystem = findViewById<CheckBox>(R.id.cbSystemApps)
+        chipAll = findViewById(R.id.chipAll)
+        chipImportant = findViewById(R.id.chipImportant)
+        chipNormal = findViewById(R.id.chipNormal)
+        chipMuted = findViewById(R.id.chipMuted)
+        tvAppsState = findViewById(R.id.tvAppsState)
+        rvApps = findViewById(R.id.rvApps)
+
+        appAdapter = AppListAdapter(
+            packageManager = packageManager,
+            iconExecutor = bgExecutor,
+            onPriorityChanged = { item, newPriority ->
+                settings.setAppPriority(item.packageName, newPriority)
+                refreshFilteredApps()
+                refreshStatusAndSummary()
+            },
+            onAliasClicked = { item ->
+                showAliasDialog(item)
+            }
+        )
+
+        rvApps.layoutManager = LinearLayoutManager(this)
+        rvApps.itemAnimator = null
+        rvApps.adapter = appAdapter
+
+        etSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                searchQuery = s?.toString()?.trim().orEmpty()
+                refreshFilteredApps()
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+
+        chipAll.setOnClickListener { setAppFilter(AppFilter.ALL) }
+        chipImportant.setOnClickListener { setAppFilter(AppFilter.IMPORTANT) }
+        chipNormal.setOnClickListener { setAppFilter(AppFilter.NORMAL) }
+        chipMuted.setOnClickListener { setAppFilter(AppFilter.MUTED) }
+
+        cbSystem.setOnCheckedChangeListener { _, isChecked ->
+            showSystemApps = isChecked
+            refreshFilteredApps()
+        }
+    }
+
+    private fun bindSettingsTab() {
+        optDefaultNormal = findViewById(R.id.optDefaultNormal)
+        optDefaultMuted = findViewById(R.id.optDefaultMuted)
+        rgImportantMode = findViewById(R.id.rgImportantMode)
+        tvDelayValue = findViewById(R.id.tvDelayValue)
+        sbDelay = findViewById(R.id.sbDelay)
+        tvCooldownValue = findViewById(R.id.tvCooldownValue)
+        tvRateValue = findViewById(R.id.tvRateValue)
+        sbRate = findViewById(R.id.sbRate)
+        tvPitchValue = findViewById(R.id.tvPitchValue)
+        sbPitch = findViewById(R.id.sbPitch)
+        optChannelMedia = findViewById(R.id.optChannelMedia)
+        optChannelNotif = findViewById(R.id.optChannelNotif)
+        swRespectSilent = findViewById(R.id.swRespectSilent)
+        swRespectDnd = findViewById(R.id.swRespectDnd)
+        swSkipScreenOn = findViewById(R.id.swSkipScreenOn)
+        swOnlyHeadphones = findViewById(R.id.swOnlyHeadphones)
+        swQuietHours = findViewById(R.id.swQuietHours)
+        quietHoursRangeContainer = findViewById(R.id.quietHoursRangeContainer)
+        btnQuietStart = findViewById(R.id.btnQuietStart)
+        btnQuietEnd = findViewById(R.id.btnQuietEnd)
+        tvPermSettingsStatus = findViewById(R.id.tvPermSettingsStatus)
+        tvBatteryStatus = findViewById(R.id.tvBatteryStatus)
+
+        // Default unlisted rule
+        updateDefaultRuleToggle()
+        optDefaultNormal.setOnClickListener {
+            settings.defaultUnlistedPriority = AppPriority.NORMAL
+            updateDefaultRuleToggle()
+            refreshFilteredApps()
+            refreshStatusAndSummary()
+        }
+        optDefaultMuted.setOnClickListener {
+            settings.defaultUnlistedPriority = AppPriority.MUTED
+            updateDefaultRuleToggle()
+            refreshFilteredApps()
+            refreshStatusAndSummary()
+        }
+
+        // Important mode
+        when (settings.importantReadMode) {
+            ImportantReadMode.SENDER_MESSAGE -> rgImportantMode.check(R.id.rbModeSender)
+            ImportantReadMode.TITLE_ONLY -> rgImportantMode.check(R.id.rbModeTitle)
+            ImportantReadMode.TITLE_AND_BODY -> rgImportantMode.check(R.id.rbModeBody)
+        }
+        rgImportantMode.setOnCheckedChangeListener { _, checkedId ->
+            settings.importantReadMode = when (checkedId) {
+                R.id.rbModeTitle -> ImportantReadMode.TITLE_ONLY
+                R.id.rbModeBody -> ImportantReadMode.TITLE_AND_BODY
+                else -> ImportantReadMode.SENDER_MESSAGE
+            }
+        }
+
+        // Delay seekbar: 0..15 => 0.0s .. 3.0s (step 0.2s)
+        sbDelay.progress = (settings.delayAfterTingMs / 200L).toInt().coerceIn(0, 15)
+        updateDelayLabel()
+        sbDelay.setOnSeekBarChangeListener(simpleSeekListener { progress ->
+            settings.delayAfterTingMs = progress * 200L
+            updateDelayLabel()
+            refreshStatusAndSummary()
+        })
+
+        // Cooldown selector
+        updateCooldownLabel()
+        findViewById<View>(R.id.rowCooldown).setOnClickListener { showCooldownDialog() }
+
+        // Speech rate seekbar: 0..18 => 0.70 .. 1.60 (step 0.05)
+        sbRate.progress = (((settings.speechRate - 0.70f) / 0.05f) + 0.5f).toInt().coerceIn(0, 18)
+        updateRateLabel()
+        sbRate.setOnSeekBarChangeListener(simpleSeekListener { progress ->
+            settings.speechRate = 0.70f + progress * 0.05f
+            updateRateLabel()
+        })
+
+        // Speech pitch seekbar: 0..10 => 0.80 .. 1.30 (step 0.05)
+        sbPitch.progress = (((settings.speechPitch - 0.80f) / 0.05f) + 0.5f).toInt().coerceIn(0, 10)
+        updatePitchLabel()
+        sbPitch.setOnSeekBarChangeListener(simpleSeekListener { progress ->
+            settings.speechPitch = 0.80f + progress * 0.05f
+            updatePitchLabel()
+        })
+
+        // Audio channel
+        updateChannelToggle()
+        optChannelMedia.setOnClickListener {
+            settings.audioChannelMode = AudioChannelMode.MEDIA
+            updateChannelToggle()
+        }
+        optChannelNotif.setOnClickListener {
+            settings.audioChannelMode = AudioChannelMode.NOTIFICATION
+            updateChannelToggle()
+        }
+
+        findViewById<View>(R.id.rowSystemTts).setOnClickListener { openTtsSettings() }
+
+        // Smart switches
+        swRespectSilent.isChecked = settings.respectSilentVibrate
+        swRespectSilent.setOnCheckedChangeListener { _, checked ->
+            settings.respectSilentVibrate = checked
+        }
+
+        swRespectDnd.isChecked = settings.respectDnd
+        swRespectDnd.setOnCheckedChangeListener { _, checked ->
+            settings.respectDnd = checked
+        }
+
+        swSkipScreenOn.isChecked = settings.skipWhenScreenOn
+        swSkipScreenOn.setOnCheckedChangeListener { _, checked ->
+            settings.skipWhenScreenOn = checked
+        }
+
+        swOnlyHeadphones.isChecked = settings.onlyWhenHeadphonesConnected
+        swOnlyHeadphones.setOnCheckedChangeListener { _, checked ->
+            settings.onlyWhenHeadphonesConnected = checked
+        }
+
+        // Quiet hours
+        swQuietHours.isChecked = settings.quietHoursEnabled
+        updateQuietHoursUi()
+        swQuietHours.setOnCheckedChangeListener { _, checked ->
+            settings.quietHoursEnabled = checked
+            updateQuietHoursUi()
+        }
+        btnQuietStart.setOnClickListener {
+            pickQuietTime(isStart = true)
+        }
+        btnQuietEnd.setOnClickListener {
+            pickQuietTime(isStart = false)
+        }
+
+        // System rows
+        findViewById<View>(R.id.rowPermSettings).setOnClickListener {
+            openNotificationListenerSettings()
+        }
+        findViewById<View>(R.id.rowBatteryOpt).setOnClickListener {
+            requestBatteryOptimizationExemption()
+        }
+    }
+
+    private fun probeTtsStatus() {
+        tvTtsStatus.text = getString(R.string.tts_checking)
+        speaker.probeVietnameseVoice { state ->
+            runOnUiThread {
+                val okColor = ContextCompat.getColor(this, R.color.status_ok)
+                val warnColor = ContextCompat.getColor(this, R.color.status_warn)
+                when (state) {
+                    TtsVoiceState.READY_VIETNAMESE -> {
+                        tvTtsStatus.text = getString(R.string.tts_ready)
+                        tvTtsStatus.setTextColor(okColor)
+                        btnOpenTtsHome.visibility = View.GONE
+                    }
+                    TtsVoiceState.MISSING_DATA -> {
+                        tvTtsStatus.text = getString(R.string.tts_missing)
+                        tvTtsStatus.setTextColor(warnColor)
+                        btnOpenTtsHome.visibility = View.VISIBLE
+                    }
+                    TtsVoiceState.FALLBACK_DEFAULT -> {
+                        tvTtsStatus.text = getString(R.string.tts_fallback)
+                        tvTtsStatus.setTextColor(warnColor)
+                        btnOpenTtsHome.visibility = View.VISIBLE
+                    }
+                    TtsVoiceState.UNAVAILABLE -> {
+                        tvTtsStatus.text = getString(R.string.tts_error)
+                        tvTtsStatus.setTextColor(warnColor)
+                        btnOpenTtsHome.visibility = View.VISIBLE
+                    }
+                    TtsVoiceState.CHECKING -> {
+                        tvTtsStatus.text = getString(R.string.tts_checking)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun refreshStatusAndSummary() {
+        val hasAccess = NotificationReaderService.hasNotificationAccess(this)
+        val connected = NotificationReaderService.isConnected
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val warnColor = ContextCompat.getColor(this, R.color.status_warn)
+
+        when {
+            hasAccess && connected -> {
+                tvPermStatus.text = getString(R.string.perm_active)
+                tvPermStatus.setTextColor(okColor)
+                btnGrantPerm.visibility = View.GONE
+                tvPermSettingsStatus.text = getString(R.string.perm_active)
+            }
+            hasAccess -> {
+                tvPermStatus.text = getString(R.string.perm_granted_waiting)
+                tvPermStatus.setTextColor(okColor)
+                btnGrantPerm.visibility = View.GONE
+                tvPermSettingsStatus.text = getString(R.string.perm_granted_waiting)
+            }
+            else -> {
+                tvPermStatus.text = getString(R.string.perm_missing)
+                tvPermStatus.setTextColor(warnColor)
+                btnGrantPerm.visibility = View.VISIBLE
+                tvPermSettingsStatus.text = getString(R.string.perm_missing)
+            }
+        }
+
+        val importantCount = settings.countAppsByPriority(AppPriority.IMPORTANT)
+        val defaultText = if (settings.defaultUnlistedPriority == AppPriority.NORMAL) {
+            "Đọc tên app"
+        } else {
+            "Bỏ qua"
+        }
+        val delaySec = String.format(Locale.US, "%.1f", settings.delayAfterTingMs / 1000.0)
+        val statePrefix = if (settings.masterEnabled) "" else "Đang tạm tắt · "
+        tvRuleSummary.text =
+            "${statePrefix}Quan trọng: $importantCount app · Mặc định: $defaultText · Trễ: ${delaySec}s"
+
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        val ignoringBattery = pm.isIgnoringBatteryOptimizations(packageName)
+        tvBatteryStatus.text = getString(
+            if (ignoringBattery) R.string.battery_exempt else R.string.battery_restricted
+        )
+    }
+
+    private fun renderRecentLogs() {
+        val logs = SpeechLogStore.snapshot()
+        recentLogList.removeAllViews()
+        if (logs.isEmpty()) {
+            tvRecentEmpty.visibility = View.VISIBLE
+            return
+        }
+        tvRecentEmpty.visibility = View.GONE
+
+        val inflater = LayoutInflater.from(this)
+        val importantColor = ContextCompat.getColor(this, R.color.accent_important)
+        val mutedColor = ContextCompat.getColor(this, R.color.text_muted)
+
+        logs.forEachIndexed { index, entry ->
+            val row = inflater.inflate(R.layout.item_log_row, recentLogList, false)
+            row.findViewById<TextView>(R.id.tvLogTime).text =
+                timeFormat.format(Date(entry.timestampMs))
+            row.findViewById<TextView>(R.id.tvLogApp).text = entry.appName
+            val tvTag = row.findViewById<TextView>(R.id.tvLogTag)
+            tvTag.text = when {
+                !entry.spoken -> "Bỏ qua"
+                entry.priority == AppPriority.IMPORTANT -> "Quan trọng"
+                else -> "Thường"
+            }
+            tvTag.setTextColor(
+                if (entry.spoken && entry.priority == AppPriority.IMPORTANT) importantColor else mutedColor
+            )
+            row.findViewById<TextView>(R.id.tvLogDetail).text = entry.detail
+            row.findViewById<View>(R.id.logDivider).visibility =
+                if (index == logs.lastIndex) View.GONE else View.VISIBLE
+            recentLogList.addView(row)
+        }
+    }
+
+    private fun loadInstalledAppsAsync() {
+        bgExecutor.execute {
+            val pm = packageManager
+            val installed = pm.getInstalledApplications(0)
+            val packageSet = HashSet<String>(installed.size)
+            val list = ArrayList<InstalledAppInfo>(installed.size)
+
+            for (app in installed) {
+                if (app.packageName == packageName) continue
+                packageSet.add(app.packageName)
+
+                val isSystemFlag = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                val isUpdatedSystem = (app.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                val hasLauncher = pm.getLaunchIntentForPackage(app.packageName) != null
+                // Treat preinstalled user-facing apps with launcher icon (e.g. Messages, Phone, Gmail)
+                // as non-hidden unless they have no launcher icon.
+                val hiddenSystem = isSystemFlag && !isUpdatedSystem && !hasLauncher
+
+                val label = pm.getApplicationLabel(app)?.toString()?.trim().orEmpty()
+                if (label.isEmpty()) continue
+                list.add(
+                    InstalledAppInfo(
+                        packageName = app.packageName,
+                        rawName = label,
+                        isSystem = hiddenSystem
+                    )
+                )
+            }
+
+            settings.seedDefaultsIfNeeded(packageSet)
+
+            runOnUiThread {
+                allInstalledApps = list
+                appsLoaded = true
+                refreshFilteredApps()
+                refreshStatusAndSummary()
+            }
+        }
+    }
+
+    private fun setAppFilter(filter: AppFilter) {
+        appFilter = filter
+        styleChip(chipAll, filter == AppFilter.ALL)
+        styleChip(chipImportant, filter == AppFilter.IMPORTANT)
+        styleChip(chipNormal, filter == AppFilter.NORMAL)
+        styleChip(chipMuted, filter == AppFilter.MUTED)
+        refreshFilteredApps()
+    }
+
+    private fun styleChip(view: TextView, active: Boolean) {
+        view.setBackgroundResource(if (active) R.drawable.bg_chip_active else R.drawable.bg_chip_normal)
+        view.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (active) R.color.accent_on else R.color.text_secondary
+            )
+        )
+    }
+
+    private fun refreshFilteredApps() {
+        if (!appsLoaded) {
+            tvAppsState.visibility = View.VISIBLE
+            tvAppsState.text = getString(R.string.apps_loading)
+            return
+        }
+
+        val query = searchQuery.lowercase(Locale.getDefault())
+        val rows = allInstalledApps.asSequence()
+            .filter { showSystemApps || !it.isSystem }
+            .map { info ->
+                val explicit = settings.getExplicitPriority(info.packageName)
+                val effective = explicit ?: settings.defaultUnlistedPriority
+                val alias = settings.getCustomAlias(info.packageName)
+                val spoken = NotificationFormatter.resolveSpokenAppName(info.rawName, alias)
+                AppRowItem(
+                    packageName = info.packageName,
+                    rawName = info.rawName,
+                    spokenName = spoken,
+                    customAlias = alias,
+                    effectivePriority = effective,
+                    hasExplicitRule = explicit != null,
+                    isSystem = info.isSystem
+                )
+            }
+            .filter { row ->
+                when (appFilter) {
+                    AppFilter.ALL -> true
+                    AppFilter.IMPORTANT -> row.effectivePriority == AppPriority.IMPORTANT
+                    AppFilter.NORMAL -> row.effectivePriority == AppPriority.NORMAL
+                    AppFilter.MUTED -> row.effectivePriority == AppPriority.MUTED
+                }
+            }
+            .filter { row ->
+                query.isEmpty() ||
+                    row.spokenName.lowercase(Locale.getDefault()).contains(query) ||
+                    row.rawName.lowercase(Locale.getDefault()).contains(query) ||
+                    row.packageName.lowercase(Locale.getDefault()).contains(query)
+            }
+            .sortedWith(
+                compareByDescending<AppRowItem> { it.effectivePriority == AppPriority.IMPORTANT }
+                    .thenByDescending { it.hasExplicitRule && it.effectivePriority == AppPriority.MUTED }
+                    .thenBy { it.spokenName.lowercase(Locale.getDefault()) }
+            )
+            .toList()
+
+        appAdapter.submitList(rows)
+        if (rows.isEmpty()) {
+            tvAppsState.visibility = View.VISIBLE
+            tvAppsState.text = getString(R.string.apps_empty)
+        } else {
+            tvAppsState.visibility = View.GONE
+        }
+    }
+
+    private fun showAliasDialog(item: AppRowItem) {
+        val dp = resources.displayMetrics.density
+        val padH = (20 * dp).toInt()
+        val padV = (10 * dp).toInt()
+        val container = android.widget.FrameLayout(this).apply {
+            setPadding(padH, padV, padH, padV)
+        }
+        val input = EditText(this).apply {
+            hint = NotificationFormatter.cleanAppName(item.rawName)
+            setText(item.customAlias ?: "")
+            setSingleLine(true)
+            setBackgroundResource(R.drawable.bg_input)
+            setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+        }
+        container.addView(input)
+
+        AlertDialog.Builder(this)
+            .setTitle("Tên đọc cho ${item.rawName}")
+            .setMessage("Nhập tên ngắn gọn để giọng đọc nghe tự nhiên hơn (ví dụ: FPT, Zalo, Ngân hàng).")
+            .setView(container)
+            .setPositiveButton("Lưu") { _, _ ->
+                settings.setCustomAlias(item.packageName, input.text.toString())
+                refreshFilteredApps()
+            }
+            .setNeutralButton("Mặc định") { _, _ ->
+                settings.setCustomAlias(item.packageName, null)
+                refreshFilteredApps()
+            }
+            .setNegativeButton("Hủy", null)
+            .show()
+    }
+
+    private fun showCooldownDialog() {
+        val values = intArrayOf(0, 5, 8, 15, 30)
+        val labels = arrayOf("Tắt", "5 giây", "8 giây", "15 giây", "30 giây")
+        val currentIdx = values.indexOf(settings.cooldownSeconds).coerceAtLeast(0)
+
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.setting_cooldown))
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                settings.cooldownSeconds = values[which]
+                updateCooldownLabel()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
+    private fun updateDefaultRuleToggle() {
+        val isNormal = settings.defaultUnlistedPriority == AppPriority.NORMAL
+        styleToggleOption(optDefaultNormal, isNormal)
+        styleToggleOption(optDefaultMuted, !isNormal)
+    }
+
+    private fun updateChannelToggle() {
+        val isMedia = settings.audioChannelMode == AudioChannelMode.MEDIA
+        styleToggleOption(optChannelMedia, isMedia)
+        styleToggleOption(optChannelNotif, !isMedia)
+    }
+
+    private fun styleToggleOption(view: TextView, active: Boolean) {
+        if (active) {
+            view.setBackgroundResource(R.drawable.bg_segment_active)
+            view.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+            view.setTypeface(null, Typeface.BOLD)
+        } else {
+            view.background = null
+            view.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            view.setTypeface(null, Typeface.NORMAL)
+        }
+    }
+
+    private fun updateDelayLabel() {
+        val sec = settings.delayAfterTingMs / 1000.0
+        tvDelayValue.text = String.format(Locale.US, "%.1f giây", sec)
+    }
+
+    private fun updateCooldownLabel() {
+        val sec = settings.cooldownSeconds
+        tvCooldownValue.text = if (sec <= 0) "Tắt" else "$sec giây"
+    }
+
+    private fun updateRateLabel() {
+        tvRateValue.text = String.format(Locale.US, "%.2fx", settings.speechRate)
+    }
+
+    private fun updatePitchLabel() {
+        tvPitchValue.text = String.format(Locale.US, "%.2fx", settings.speechPitch)
+    }
+
+    private fun updateQuietHoursUi() {
+        val enabled = settings.quietHoursEnabled
+        quietHoursRangeContainer.visibility = if (enabled) View.VISIBLE else View.GONE
+        btnQuietStart.text = "${getString(R.string.quiet_start_label)}: ${formatMinute(settings.quietStartMinute)}"
+        btnQuietEnd.text = "${getString(R.string.quiet_end_label)}: ${formatMinute(settings.quietEndMinute)}"
+    }
+
+    private fun pickQuietTime(isStart: Boolean) {
+        val current = if (isStart) settings.quietStartMinute else settings.quietEndMinute
+        val hour = current / 60
+        val minute = current % 60
+        TimePickerDialog(
+            this,
+            { _, selectedHour, selectedMinute ->
+                val total = selectedHour * 60 + selectedMinute
+                if (isStart) settings.quietStartMinute = total else settings.quietEndMinute = total
+                updateQuietHoursUi()
+            },
+            hour,
+            minute,
+            true
+        ).show()
+    }
+
+    private fun formatMinute(totalMinutes: Int): String {
+        val h = (totalMinutes / 60).coerceIn(0, 23)
+        val m = (totalMinutes % 60).coerceIn(0, 59)
+        return String.format(Locale.US, "%02d:%02d", h, m)
+    }
+
+    private fun speakPreview(text: String) {
+        speaker.speak(
+            text = text,
+            options = SpeechOptions(
+                rate = settings.speechRate,
+                pitch = settings.speechPitch,
+                channelMode = settings.audioChannelMode
+            ),
+            flush = true
+        )
+    }
+
+    private fun openNotificationListenerSettings() {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        runCatching { startActivity(intent) }
+    }
+
+    private fun openTtsSettings() {
+        val intent = Intent("com.android.settings.TTS_SETTINGS")
+        runCatching { startActivity(intent) }
+            .onFailure {
+                runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            }
+    }
+
+    private fun requestBatteryOptimizationExemption() {
+        val intent = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:$packageName")
+        )
+        runCatching { startActivity(intent) }
+            .onFailure {
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            }
+    }
+
+    private fun simpleSeekListener(onChanged: (Int) -> Unit): SeekBar.OnSeekBarChangeListener {
+        return object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) onChanged(progress)
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        }
+    }
+}
