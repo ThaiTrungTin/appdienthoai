@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Night crescent moon behind cloud -->
+    <path
+        android:fillColor="#6366F1"
+        android:pathData="M15.6,3.4A4.8,4.8 0,1 0,19.2 10.6A3.9,3.9 0,1 1,15.6 3.4Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M19.5,3.5L19.9,4.5L20.9,4.9L19.9,5.3L19.5,6.3L19.1,5.3L18.1,4.9L19.1,4.5Z" />
+    <!-- Cool slate cloud -->
+    <path
+        android:fillColor="#64748B"
+        android:pathData="M6.4,19.4H16.4A3.4,3.4 0,0 0,16.8 12.6A4.7,4.7 0,0 0,7.8 11.6A3.8,3.8 0,0 0,6.4 19.4Z" />
+</vector>

@@ -15,9 +15,9 @@
     <string name="tab_widget">Widget</string>
     <string name="tab_settings">Cài đặt</string>
 
-    <string name="widget_name">Đồng hồ · Lịch Âm · Pin · Thời tiết</string>
-    <string name="widget_desc">Hiển thị đồng hồ, pin điện thoại, tên &amp; pin tai nghe Bluetooth, lịch Âm Việt Nam và dự báo thời tiết 4 ngày</string>
-    <string name="section_widget_preview">Xem trước trực tiếp</string>
+    <string name="widget_name">Đồng hồ · Thời tiết · Pin · RAM</string>
+    <string name="widget_desc">Đồng hồ ngang, lịch hôm nay Dương &amp; Âm lịch, icon thời tiết động ngày/đêm, pin &amp; tai nghe (T/P/Hộp), RAM &amp; Bộ nhớ realtime</string>
+    <string name="section_widget_preview">Xem trước trực tiếp (Realtime)</string>
     <string name="btn_pin_widget">Thêm ra màn hình chính</string>
     <string name="btn_refresh_widget">Làm mới</string>
     <string name="section_widget_style">Giao diện Widget</string>
@@ -26,13 +26,14 @@
     <string name="widget_theme_dark">Tối</string>
     <string name="widget_theme_translucent">Mờ nhẹ</string>
     <string name="widget_theme_auto">Theo máy</string>
-    <string name="widget_tap_hint">Chạm vào đồng hồ hoặc pin trên widget để mở tab này · Chạm phần thời tiết để cập nhật lại ngay.</string>
+    <string name="widget_tap_hint">Chạm đồng hồ để mở app Đồng hồ · Chạm thời tiết để làm mới vị trí &amp; thời tiết · Chạm pin/RAM để mở tab này.</string>
     <string name="section_widget_status">Thiết bị &amp; Quyền Widget</string>
-    <string name="widget_headset_label">Tai nghe kết nối (Bluetooth / dây)</string>
-    <string name="widget_weather_label">Vị trí &amp; Thời tiết</string>
-    <string name="widget_perm_location_label">Quyền vị trí (tự định vị thời tiết)</string>
-    <string name="widget_perm_bt_label">Quyền Bluetooth / Thiết bị ở gần (tên &amp; pin tai nghe)</string>
-    <string name="widget_battery_note">Widget tự cập nhật khi pin hoặc tai nghe thay đổi, thời tiết tự làm mới mỗi 30 phút — không quét Bluetooth ngầm, không hao pin.</string>
+    <string name="widget_headset_label">Tai nghe kết nối (Bluetooth / dây · Trái / Phải / Hộp)</string>
+    <string name="widget_memory_label">RAM &amp; Bộ nhớ trong (Realtime)</string>
+    <string name="widget_weather_label">Vị trí (Quận/Huyện, Tỉnh/TP) &amp; Thời tiết</string>
+    <string name="widget_perm_location_label">Quyền vị trí (tự định vị Quận/Huyện &amp; thời tiết)</string>
+    <string name="widget_perm_bt_label">Quyền Thiết bị ở gần (tên &amp; pin 2 tai / hộp sạc)</string>
+    <string name="widget_battery_note">Dữ liệu Pin, Tai nghe, RAM và Bộ nhớ cập nhật realtime khi màn hình sáng và tự dừng ngay khi tắt màn hình để không hao pin.</string>
 
     <string name="master_switch_title">Bật đọc thông báo</string>
     <string name="master_switch_subtitle">Tự động đọc tên ứng dụng hoặc người gửi sau tiếng ting</string>

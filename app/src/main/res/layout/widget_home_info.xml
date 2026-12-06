@@ -1,195 +1,85 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pure RemoteViews-safe layout (LinearLayout, TextView, ImageView, ProgressBar, TextClock only) -->
+<!-- 100% RemoteViews-safe layout: LinearLayout, TextView, ImageView, ProgressBar, TextClock, ViewFlipper -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/wRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_light"
-    android:orientation="vertical">
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingHorizontal="13dp"
+    android:paddingVertical="11dp">
 
-    <!-- UPPER AREA: 3 columns (Battery/Headset/Date | Clock | Weather) -->
+    <!-- BAND 1: Single-line Clock + Today Date (Left) | Animated Day/Night Weather + District/Province (Right) -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="14dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="4dp">
+        android:orientation="horizontal">
 
-        <!-- LEFT COLUMN: Battery pill + Dynamic Headset pill + Solar/Lunar Date -->
+        <!-- Left: Clock (tap -> Clock app) & Today Solar/Lunar Date (tap -> Widget tab) -->
         <LinearLayout
-            android:id="@+id/wLeftArea"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1.35"
+            android:layout_weight="1"
             android:orientation="vertical">
 
-            <!-- Phone Battery + Temp Pill -->
             <LinearLayout
-                android:id="@+id/wBatteryPill"
-                android:layout_width="match_parent"
+                android:id="@+id/wClockArea"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_widget_pill_light"
-                android:orientation="vertical"
-                android:paddingHorizontal="9dp"
-                android:paddingVertical="5dp">
+                android:orientation="horizontal">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <TextClock
+                    android:id="@+id/wClockTime"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="13dp"
-                        android:layout_height="13dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_w_battery" />
-
-                    <TextView
-                        android:id="@+id/wBatPercent"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
-                        android:text="--%"
-                        android:textColor="#111827"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <ImageView
-                        android:layout_width="13dp"
-                        android:layout_height="13dp"
-                        android:layout_marginStart="8dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_w_temp" />
-
-                    <TextView
-                        android:id="@+id/wBatTemp"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="2dp"
-                        android:text="--°C"
-                        android:textColor="#4B5563"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <ProgressBar
-                    android:id="@+id/wBatProgress"
-                    style="?android:attr/progressBarStyleHorizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="4dp"
-                    android:layout_marginTop="4dp"
-                    android:max="100"
-                    android:progress="50"
-                    android:progressDrawable="@drawable/progress_widget_battery" />
-            </LinearLayout>
-
-            <!-- Dynamic Connected Headset Pill (visible only when Bluetooth/wired headset connected) -->
-            <LinearLayout
-                android:id="@+id/wHeadsetPill"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:background="@drawable/bg_widget_pill_light"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="9dp"
-                android:paddingVertical="3.5dp"
-                android:visibility="gone">
-
-                <ImageView
-                    android:layout_width="13dp"
-                    android:layout_height="13dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_w_headset" />
-
-                <TextView
-                    android:id="@+id/wHeadsetText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="5dp"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
+                    android:format12Hour="HH:mm"
+                    android:format24Hour="HH:mm"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="-0.02"
                     android:textColor="#111827"
-                    android:textSize="10.5sp"
+                    android:textSize="35sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Solar Date -->
-            <TextView
-                android:id="@+id/wSolarDate"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:id="@+id/wDateArea"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="Chủ nhật · 06/12"
-                android:textColor="#111827"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:orientation="vertical">
 
-            <!-- Vietnamese Lunar Date -->
-            <TextView
-                android:id="@+id/wLunarDate"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="Âm lịch: 28/10"
-                android:textColor="#6B7280"
-                android:textSize="11sp" />
+                <TextView
+                    android:id="@+id/wSolarDate"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Chủ nhật · 06/12"
+                    android:textColor="#111827"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/wLunarDate"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Âm lịch: 28/10"
+                    android:textColor="#6B7280"
+                    android:textSize="11sp" />
+            </LinearLayout>
         </LinearLayout>
 
-        <!-- CENTER COLUMN: Vertical stacked digital TextClock (0% battery) -->
-        <LinearLayout
-            android:id="@+id/wClockArea"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingHorizontal="10dp">
-
-            <TextClock
-                android:id="@+id/wClockHour"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:format12Hour="HH"
-                android:format24Hour="HH"
-                android:includeFontPadding="false"
-                android:textColor="#111827"
-                android:textSize="32sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/wClockDivider"
-                android:layout_width="22dp"
-                android:layout_height="1.5dp"
-                android:layout_marginVertical="3dp"
-                android:background="#6694A3B8" />
-
-            <TextClock
-                android:id="@+id/wClockMin"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:format12Hour="mm"
-                android:format24Hour="mm"
-                android:includeFontPadding="false"
-                android:textColor="#111827"
-                android:textSize="32sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- RIGHT COLUMN: Current Weather + Location (tap to refresh) -->
+        <!-- Right: Animated Weather Icon + Today Temp / Description / Min-Max / Rain + District & Province -->
         <LinearLayout
             android:id="@+id/wWeatherArea"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1.35"
+            android:layout_weight="1.15"
             android:gravity="end"
             android:orientation="vertical">
 
@@ -199,12 +89,35 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <ImageView
-                    android:id="@+id/wWeatherIcon"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_weather_partly" />
+                <!-- Animated 3-frame weather icon synced with live Day/Night & weather code -->
+                <ViewFlipper
+                    android:id="@+id/wWeatherFlipper"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:autoStart="true"
+                    android:flipInterval="850">
+
+                    <ImageView
+                        android:id="@+id/wWeatherFrame0"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_wa_partly_night_0" />
+
+                    <ImageView
+                        android:id="@+id/wWeatherFrame1"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_wa_partly_night_1" />
+
+                    <ImageView
+                        android:id="@+id/wWeatherFrame2"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_wa_partly_night_2" />
+                </ViewFlipper>
 
                 <TextView
                     android:id="@+id/wCurTemp"
@@ -214,7 +127,7 @@
                     android:includeFontPadding="false"
                     android:text="--°"
                     android:textColor="#111827"
-                    android:textSize="26sp"
+                    android:textSize="28sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -222,22 +135,13 @@
                 android:id="@+id/wWeatherDesc"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Chạm để cập nhật"
                 android:textColor="#111827"
                 android:textSize="11.5sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/wTempMinMax"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:text="↓ --°  ↑ --°"
-                android:textColor="#6B7280"
-                android:textSize="10.5sp" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -247,16 +151,24 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/wTempMinMax"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="↓--° ↑--° · "
+                    android:textColor="#6B7280"
+                    android:textSize="10.5sp" />
+
+                <TextView
                     android:id="@+id/wRainProb"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="--%"
-                    android:textColor="#4B5563"
+                    android:textColor="#6B7280"
                     android:textSize="10.5sp" />
 
                 <ImageView
-                    android:layout_width="10dp"
-                    android:layout_height="10dp"
+                    android:layout_width="9dp"
+                    android:layout_height="9dp"
                     android:layout_marginStart="2dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_w_drop" />
@@ -292,134 +204,252 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- MIDDLE ROW: 7-Day Week Strip (T2 -> CN with Solar + Lunar dates) -->
+    <!-- BAND 2: Phone Battery/Temp + Universal Connected Headset (L / R / Case %) -->
     <LinearLayout
+        android:id="@+id/wDeviceRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingHorizontal="10dp"
-        android:paddingBottom="6dp">
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
 
-        <!-- Day 0: T2 -->
-        <LinearLayout android:id="@+id/wDayCol0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingVertical="3dp">
-            <TextView android:id="@+id/wDayName0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="T2" android:textColor="#6B7280" android:textSize="9.5sp" />
-            <TextView android:id="@+id/wDaySol0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1" android:textColor="#111827" android:textSize="12.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/wDayLun0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1" android:textColor="#6B7280" android:textSize="9.5sp" />
+        <!-- Phone Battery & Temperature Pill -->
+        <LinearLayout
+            android:id="@+id/wBatteryPill"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_pill_light"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="6dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_w_battery" />
+
+                <TextView
+                    android:id="@+id/wBatPercent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="--%"
+                    android:textColor="#111827"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <ImageView
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_w_temp" />
+
+                <TextView
+                    android:id="@+id/wBatTemp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:text="--°C"
+                    android:textColor="#4B5563"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/wBatProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="5dp"
+                android:max="100"
+                android:progress="50"
+                android:progressDrawable="@drawable/progress_widget_battery" />
         </LinearLayout>
 
-        <!-- Day 1: T3 -->
-        <LinearLayout android:id="@+id/wDayCol1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingVertical="3dp">
-            <TextView android:id="@+id/wDayName1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="T3" android:textColor="#6B7280" android:textSize="9.5sp" />
-            <TextView android:id="@+id/wDaySol1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="2" android:textColor="#111827" android:textSize="12.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/wDayLun1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="2" android:textColor="#6B7280" android:textSize="9.5sp" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/wHeadsetSpacer"
+            android:layout_width="6dp"
+            android:layout_height="1dp"
+            android:visibility="gone" />
 
-        <!-- Day 2: T4 -->
-        <LinearLayout android:id="@+id/wDayCol2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingVertical="3dp">
-            <TextView android:id="@+id/wDayName2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="T4" android:textColor="#6B7280" android:textSize="9.5sp" />
-            <TextView android:id="@+id/wDaySol2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="3" android:textColor="#111827" android:textSize="12.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/wDayLun2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="3" android:textColor="#6B7280" android:textSize="9.5sp" />
-        </LinearLayout>
+        <!-- Universal Headset Pill (shows Name + L / R / Case % or overall % when connected) -->
+        <LinearLayout
+            android:id="@+id/wHeadsetPill"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.2"
+            android:background="@drawable/bg_widget_pill_light"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="5dp"
+            android:visibility="gone">
 
-        <!-- Day 3: T5 -->
-        <LinearLayout android:id="@+id/wDayCol3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingVertical="3dp">
-            <TextView android:id="@+id/wDayName3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="T5" android:textColor="#6B7280" android:textSize="9.5sp" />
-            <TextView android:id="@+id/wDaySol3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="4" android:textColor="#111827" android:textSize="12.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/wDayLun3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="4" android:textColor="#6B7280" android:textSize="9.5sp" />
-        </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-        <!-- Day 4: T6 -->
-        <LinearLayout android:id="@+id/wDayCol4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingVertical="3dp">
-            <TextView android:id="@+id/wDayName4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="T6" android:textColor="#6B7280" android:textSize="9.5sp" />
-            <TextView android:id="@+id/wDaySol4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="5" android:textColor="#111827" android:textSize="12.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/wDayLun4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="5" android:textColor="#6B7280" android:textSize="9.5sp" />
-        </LinearLayout>
+                <ImageView
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_w_headset" />
 
-        <!-- Day 5: T7 -->
-        <LinearLayout android:id="@+id/wDayCol5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingVertical="3dp">
-            <TextView android:id="@+id/wDayName5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="T7" android:textColor="#6B7280" android:textSize="9.5sp" />
-            <TextView android:id="@+id/wDaySol5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="6" android:textColor="#111827" android:textSize="12.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/wDayLun5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="6" android:textColor="#6B7280" android:textSize="9.5sp" />
-        </LinearLayout>
+                <TextView
+                    android:id="@+id/wHeadsetName"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Tai nghe"
+                    android:textColor="#111827"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
-        <!-- Day 6: CN -->
-        <LinearLayout android:id="@+id/wDayCol6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingVertical="3dp">
-            <TextView android:id="@+id/wDayName6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CN" android:textColor="#6B7280" android:textSize="9.5sp" />
-            <TextView android:id="@+id/wDaySol6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="7" android:textColor="#111827" android:textSize="12.5sp" android:textStyle="bold" />
-            <TextView android:id="@+id/wDayLun6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="7" android:textColor="#6B7280" android:textSize="9.5sp" />
+            <TextView
+                android:id="@+id/wHeadsetBatteryDetail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Pin --%"
+                android:textColor="#4B5563"
+                android:textSize="9.8sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- BOTTOM STRIP: 4-Day Weather Forecast -->
+    <!-- BAND 3: Real-time RAM & Internal Storage Row -->
     <LinearLayout
-        android:id="@+id/wForecastFooter"
+        android:id="@+id/wMemoryRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_widget_footer_light"
-        android:orientation="horizontal"
-        android:paddingHorizontal="10dp"
-        android:paddingVertical="6dp">
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
 
-        <!-- Forecast 0 -->
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
-            <TextView android:id="@+id/wFcDay0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="HÔM NAY" android:textColor="#4B5563" android:textSize="9.5sp" android:textStyle="bold" />
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center_vertical" android:orientation="horizontal">
-                <ImageView android:id="@+id/wFcIcon0" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/ic_weather_partly" />
-                <ImageView android:layout_width="8dp" android:layout_height="8dp" android:layout_marginStart="3dp" android:contentDescription="@null" android:src="@drawable/ic_w_drop" />
-                <TextView android:id="@+id/wFcRain0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="1dp" android:text="--%" android:textColor="#4B5563" android:textSize="9.5sp" />
+        <!-- RAM Pill -->
+        <LinearLayout
+            android:id="@+id/wRamPill"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_pill_light"
+            android:orientation="vertical"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="5dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/wRamTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="RAM --%"
+                    android:textColor="#111827"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/wRamDetail"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="1"
+                    android:text="--/-- GB"
+                    android:textColor="#6B7280"
+                    android:textSize="9.8sp" />
             </LinearLayout>
-            <TextView android:id="@+id/wFcTemp0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="--°/--°" android:textColor="#111827" android:textSize="10.5sp" android:textStyle="bold" />
+
+            <ProgressBar
+                android:id="@+id/wRamProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="4dp"
+                android:max="100"
+                android:progress="50"
+                android:progressDrawable="@drawable/progress_widget_ram" />
         </LinearLayout>
 
-        <!-- Forecast 1 -->
         <TextView
-            android:layout_width="1dp"
-            android:layout_height="28dp"
-            android:layout_gravity="center_vertical"
-            android:background="#2E64748B" />
+            android:layout_width="6dp"
+            android:layout_height="1dp" />
 
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
-            <TextView android:id="@+id/wFcDay1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="NGÀY MAI" android:textColor="#4B5563" android:textSize="9.5sp" android:textStyle="bold" />
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center_vertical" android:orientation="horizontal">
-                <ImageView android:id="@+id/wFcIcon1" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/ic_weather_partly" />
-                <ImageView android:layout_width="8dp" android:layout_height="8dp" android:layout_marginStart="3dp" android:contentDescription="@null" android:src="@drawable/ic_w_drop" />
-                <TextView android:id="@+id/wFcRain1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="1dp" android:text="--%" android:textColor="#4B5563" android:textSize="9.5sp" />
+        <!-- Storage Pill -->
+        <LinearLayout
+            android:id="@+id/wStoragePill"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_pill_light"
+            android:orientation="vertical"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="5dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/wStorageTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Bộ nhớ --%"
+                    android:textColor="#111827"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/wStorageDetail"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="1"
+                    android:text="--/-- GB"
+                    android:textColor="#6B7280"
+                    android:textSize="9.8sp" />
             </LinearLayout>
-            <TextView android:id="@+id/wFcTemp1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="--°/--°" android:textColor="#111827" android:textSize="10.5sp" android:textStyle="bold" />
-        </LinearLayout>
 
-        <!-- Forecast 2 -->
-        <TextView
-            android:layout_width="1dp"
-            android:layout_height="28dp"
-            android:layout_gravity="center_vertical"
-            android:background="#2E64748B" />
-
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
-            <TextView android:id="@+id/wFcDay2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="THỨ 3" android:textColor="#4B5563" android:textSize="9.5sp" android:textStyle="bold" />
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center_vertical" android:orientation="horizontal">
-                <ImageView android:id="@+id/wFcIcon2" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/ic_weather_partly" />
-                <ImageView android:layout_width="8dp" android:layout_height="8dp" android:layout_marginStart="3dp" android:contentDescription="@null" android:src="@drawable/ic_w_drop" />
-                <TextView android:id="@+id/wFcRain2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="1dp" android:text="--%" android:textColor="#4B5563" android:textSize="9.5sp" />
-            </LinearLayout>
-            <TextView android:id="@+id/wFcTemp2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="--°/--°" android:textColor="#111827" android:textSize="10.5sp" android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Forecast 3 -->
-        <TextView
-            android:layout_width="1dp"
-            android:layout_height="28dp"
-            android:layout_gravity="center_vertical"
-            android:background="#2E64748B" />
-
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
-            <TextView android:id="@+id/wFcDay3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="THỨ 4" android:textColor="#4B5563" android:textSize="9.5sp" android:textStyle="bold" />
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center_vertical" android:orientation="horizontal">
-                <ImageView android:id="@+id/wFcIcon3" android:layout_width="16dp" android:layout_height="16dp" android:contentDescription="@null" android:src="@drawable/ic_weather_partly" />
-                <ImageView android:layout_width="8dp" android:layout_height="8dp" android:layout_marginStart="3dp" android:contentDescription="@null" android:src="@drawable/ic_w_drop" />
-                <TextView android:id="@+id/wFcRain3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="1dp" android:text="--%" android:textColor="#4B5563" android:textSize="9.5sp" />
-            </LinearLayout>
-            <TextView android:id="@+id/wFcTemp3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="--°/--°" android:textColor="#111827" android:textSize="10.5sp" android:textStyle="bold" />
+            <ProgressBar
+                android:id="@+id/wStorageProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="4dp"
+                android:max="100"
+                android:progress="50"
+                android:progressDrawable="@drawable/progress_widget_storage" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

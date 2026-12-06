@@ -2,6 +2,7 @@ package com.thaitrungtin.docthongbao.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.util.Calendar
 
 enum class WidgetThemeStyle(val code: Int) {
     LIGHT(0),
@@ -27,7 +28,15 @@ data class WeatherSnapshot(
     val locationName: String,
     val currentTemp: Int,
     val currentCode: Int,
+    val isDay: Boolean = true,
     val days: List<DailyForecast>,
+    val updatedAtMs: Long
+)
+
+data class HeadsetDetailedBattery(
+    val leftPercent: Int?,
+    val rightPercent: Int?,
+    val casePercent: Int?,
     val updatedAtMs: Long
 )
 
@@ -60,6 +69,7 @@ class WidgetPrefs(context: Context) {
             .putString(KEY_LOC_NAME, snapshot.locationName)
             .putInt(KEY_CUR_TEMP, snapshot.currentTemp)
             .putInt(KEY_CUR_CODE, snapshot.currentCode)
+            .putBoolean(KEY_IS_DAY, snapshot.isDay)
             .putString(KEY_DAYS, encodedDays)
             .putLong(KEY_UPDATED_AT, snapshot.updatedAtMs)
             .apply()
@@ -71,6 +81,12 @@ class WidgetPrefs(context: Context) {
         val locName = prefs.getString(KEY_LOC_NAME, null).orEmpty().ifEmpty { "Vị trí hiện tại" }
         val curTemp = prefs.getInt(KEY_CUR_TEMP, 28)
         val curCode = prefs.getInt(KEY_CUR_CODE, 1)
+        val defaultIsDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 6..17
+        val isDay = if (prefs.contains(KEY_IS_DAY)) {
+            prefs.getBoolean(KEY_IS_DAY, defaultIsDay)
+        } else {
+            defaultIsDay
+        }
         val rawDays = prefs.getString(KEY_DAYS, "").orEmpty()
         val days = rawDays.split(';').mapNotNull { token ->
             val p = token.split(',')
@@ -86,6 +102,7 @@ class WidgetPrefs(context: Context) {
             locationName = locName,
             currentTemp = curTemp,
             currentCode = curCode,
+            isDay = isDay,
             days = days,
             updatedAtMs = updated
         )
@@ -102,7 +119,44 @@ class WidgetPrefs(context: Context) {
         return prefs.getInt(key, -1).takeIf { it in 0..100 }
     }
 
+    fun saveDetailedHeadsetBattery(
+        key: String,
+        left: Int?,
+        right: Int?,
+        caseBattery: Int?,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        if (key.isBlank()) return
+        if (left == null && right == null && caseBattery == null) return
+        val encoded = "${left ?: -1},${right ?: -1},${caseBattery ?: -1},$nowMs"
+        prefs.edit().putString("$PREFIX_BT_DETAIL$key", encoded).apply()
+    }
+
+    fun getDetailedHeadsetBattery(
+        key: String,
+        maxAgeMs: Long = 10 * 60 * 1000L,
+        nowMs: Long = System.currentTimeMillis()
+    ): HeadsetDetailedBattery? {
+        if (key.isBlank()) return null
+        val raw = prefs.getString("$PREFIX_BT_DETAIL$key", null) ?: return null
+        val parts = raw.split(',')
+        if (parts.size < 4) return null
+        val updatedAt = parts[3].toLongOrNull() ?: return null
+        if (nowMs - updatedAt > maxAgeMs) return null
+        val left = parts[0].toIntOrNull()?.takeIf { it in 0..100 }
+        val right = parts[1].toIntOrNull()?.takeIf { it in 0..100 }
+        val caseBat = parts[2].toIntOrNull()?.takeIf { it in 0..100 }
+        if (left == null && right == null && caseBat == null) return null
+        return HeadsetDetailedBattery(left, right, caseBat, updatedAt)
+    }
+
+    fun clearBleDetailedBattery() {
+        prefs.edit().remove("$PREFIX_BT_DETAIL$KEY_BLE_LATEST").apply()
+    }
+
     companion object {
+        const val KEY_BLE_LATEST = "ble_latest"
+
         private const val PREF_NAME = "doc_thong_bao_widget_prefs"
         private const val KEY_THEME = "widget_theme"
         private const val KEY_LAT = "last_lat"
@@ -111,9 +165,11 @@ class WidgetPrefs(context: Context) {
         private const val KEY_LOC_NAME = "loc_name"
         private const val KEY_CUR_TEMP = "cur_temp"
         private const val KEY_CUR_CODE = "cur_code"
+        private const val KEY_IS_DAY = "cur_is_day"
         private const val KEY_DAYS = "daily_forecasts"
         private const val KEY_UPDATED_AT = "updated_at_ms"
         private const val PREFIX_BT_BAT = "bt_bat_"
+        private const val PREFIX_BT_DETAIL = "bt_detail_"
 
         // Default fallback (TP. HCM) until GPS acquires user's live location
         private const val DEFAULT_LAT = 10.8231

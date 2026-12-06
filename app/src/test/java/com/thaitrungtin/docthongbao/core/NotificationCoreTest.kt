@@ -720,39 +720,120 @@ class NotificationCoreTest {
     }
 
     @Test
-    fun weatherParserParsesOpenMeteoResponseAndVietnameseLabels() {
-        val sampleJson = """
+    fun weatherParserParsesOpenMeteoResponseAndDayNightIcons() {
+        val sampleNightJson = """
             {
               "latitude": 10.84,
               "longitude": 106.72,
               "current": {
-                "time": "2026-12-06T23:15",
+                "time": "2026-12-06T23:45",
                 "temperature_2m": 28.7,
-                "weather_code": 51
+                "weather_code": 0,
+                "is_day": 0
               },
               "daily": {
-                "time": ["2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09"],
-                "weather_code": [51, 3, 61, 95],
-                "temperature_2m_max": [33.2, 32.0, 31.1, 31.8],
-                "temperature_2m_min": [25.8, 26.1, 24.9, 25.6],
-                "precipitation_probability_max": [57, 71, 98, 88]
+                "time": ["2026-12-06", "2026-12-07"],
+                "weather_code": [51, 95],
+                "temperature_2m_max": [33.2, 32.0],
+                "temperature_2m_min": [25.8, 26.1],
+                "precipitation_probability_max": [57, 71]
               }
             }
         """.trimIndent()
 
-        val snapshot = WeatherParser.parseOpenMeteoJson(sampleJson, "Hiệp Bình, TP. HCM", 1_700_000_000_000L)
-        assertNotNull(snapshot)
-        assertEquals("Hiệp Bình, TP. HCM", snapshot!!.locationName)
-        assertEquals(29, snapshot.currentTemp)
-        assertEquals(51, snapshot.currentCode)
-        assertEquals("Mưa phùn", WeatherParser.descriptionVi(snapshot.currentCode))
-        assertEquals(WeatherIconType.DRIZZLE, WeatherParser.iconType(snapshot.currentCode))
-        assertEquals(4, snapshot.days.size)
-        assertEquals(26, snapshot.days[0].minTemp)
-        assertEquals(33, snapshot.days[0].maxTemp)
-        assertEquals(57, snapshot.days[0].rainProb)
-        assertEquals(WeatherIconType.STORM, WeatherParser.iconType(snapshot.days[3].weatherCode))
+        val nightSnap = WeatherParser.parseOpenMeteoJson(sampleNightJson, "Thủ Đức, TP. HCM", 1_700_000_000_000L)
+        assertNotNull(nightSnap)
+        assertEquals("Thủ Đức, TP. HCM", nightSnap!!.locationName)
+        assertEquals(29, nightSnap.currentTemp)
+        assertFalse(nightSnap.isDay)
+        assertEquals("Đêm quang", WeatherParser.descriptionVi(nightSnap.currentCode, nightSnap.isDay))
+        assertEquals(WeatherIconType.CLEAR_NIGHT, WeatherParser.iconType(0, isDay = false))
+        assertEquals(WeatherIconType.CLEAR_DAY, WeatherParser.iconType(0, isDay = true))
+        assertEquals(WeatherIconType.PARTLY_NIGHT, WeatherParser.iconType(2, isDay = false))
+        assertEquals(WeatherIconType.PARTLY_DAY, WeatherParser.iconType(2, isDay = true))
+        assertEquals(WeatherIconType.STORM, WeatherParser.iconType(95, isDay = false))
+        assertEquals(26, nightSnap.days[0].minTemp)
+        assertEquals(33, nightSnap.days[0].maxTemp)
+        assertEquals(57, nightSnap.days[0].rainProb)
 
         assertNull(WeatherParser.parseOpenMeteoJson("""{"invalid":true}""", "Test", 0L))
+    }
+
+    @Test
+    fun vietnamDistrictAndProvinceFormatterHandlesHcmAndProvinces() {
+        assertEquals(
+            "Thủ Đức, TP. HCM",
+            WeatherParser.formatDistrictAndProvince("Thành phố Thủ Đức", "Thành phố Hồ Chí Minh")
+        )
+        assertEquals(
+            "Bình Thạnh, TP. HCM",
+            WeatherParser.formatDistrictAndProvince("Quận Bình Thạnh", "Thành phố Hồ Chí Minh")
+        )
+        assertEquals(
+            "Quận 7, TP. HCM",
+            WeatherParser.formatDistrictAndProvince("Quận 7", "Thành phố Hồ Chí Minh")
+        )
+        assertEquals(
+            "Quận 1, TP. HCM",
+            WeatherParser.formatDistrictAndProvince("District 1", "Ho Chi Minh City")
+        )
+        assertEquals(
+            "Dĩ An, Bình Dương",
+            WeatherParser.formatDistrictAndProvince("Thành phố Dĩ An", "Tỉnh Bình Dương")
+        )
+
+        val nominatimJson = """
+            {
+              "address": {
+                "city_district": "Thành phố Thủ Đức",
+                "city": "Thành phố Hồ Chí Minh",
+                "country": "Việt Nam"
+              }
+            }
+        """.trimIndent()
+        assertEquals("Thủ Đức, TP. HCM", WeatherParser.parseNominatimDistrictProvince(nominatimJson))
+    }
+
+    @Test
+    fun airPodsBleParserAndHeadsetBatterySummaryWorkAccurately() {
+        val normalPacket = ByteArray(27)
+        normalPacket[0] = 0x07
+        normalPacket[1] = 0x19
+        normalPacket[5] = 0x20 // Left is primary (not flipped)
+        normalPacket[6] = 0x89.toByte() // Left = 8 (80%), Right = 9 (90%)
+        normalPacket[7] = 0x45.toByte() // Case = 5 (50%)
+
+        val normal = AirPodsBleParser.parseManufacturerData(normalPacket)
+        assertNotNull(normal)
+        assertEquals(80, normal!!.leftPercent)
+        assertEquals(90, normal.rightPercent)
+        assertEquals(50, normal.casePercent)
+
+        val flippedPacket = normalPacket.copyOf()
+        flippedPacket[5] = 0x00 // Flipped: Right is primary, Left is secondary
+        flippedPacket[7] = 0x0F // Case closed/disconnected (0xF)
+        val flipped = AirPodsBleParser.parseManufacturerData(flippedPacket)
+        assertNotNull(flipped)
+        assertEquals(90, flipped!!.leftPercent)
+        assertEquals(80, flipped.rightPercent)
+        assertNull(flipped.casePercent)
+
+        assertNull(AirPodsBleParser.parseManufacturerData(byteArrayOf(0x01, 0x02, 0x03)))
+
+        val detailedHs = HeadsetStatus(
+            connected = true,
+            name = "AirPods Pro",
+            batteryPercent = 85,
+            leftPercent = 80,
+            rightPercent = 90,
+            casePercent = 50
+        )
+        assertEquals("T:80% · P:90% · Hộp:50%", detailedHs.formatCompactBattery())
+
+        val singleHs = HeadsetStatus(connected = true, name = "Redmi Buds 6", batteryPercent = 75)
+        assertEquals("Pin 75%", singleHs.formatCompactBattery())
+
+        val wiredHs = HeadsetStatus(connected = true, name = "Tai nghe dây", batteryPercent = null, isWired = true)
+        assertEquals("Tai nghe dây", wiredHs.formatCompactBattery())
     }
 }

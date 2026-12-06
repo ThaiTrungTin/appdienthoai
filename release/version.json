@@ -1,6 +1,6 @@
 {
-  "versionCode": 17,
-  "versionName": "2.0.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.0.0.apk",
-  "notes": "- Nâng cấp lớn v2.0.0: Thêm Widget màn hình chính toàn diện (Đồng hồ số xếp dọc, Pin + nhiệt độ máy, Lịch tuần Dương & Âm lịch Việt Nam, Dự báo thời tiết tự định vị 4 ngày).\n- Hỗ trợ hiển thị tự động tên & % pin của mọi tai nghe Bluetooth / tai nghe dây ngay trên Widget (tự ẩn khi ngắt kết nối, không quét ngầm tốn pin).\n- Thêm tab Widget riêng trong ứng dụng: xem trước trực tiếp, đổi màu nền (Sáng / Tối / Mờ nhẹ / Theo máy), cấp quyền 1 chạm và ghim Widget ra màn hình chính."
+  "versionCode": 18,
+  "versionName": "2.1.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.1.0.apk",
+  "notes": "- Widget v2.1.0 gọn đẹp (4x2): Giờ phút xếp ngang 1 hàng (chạm đồng hồ mở thẳng app Đồng hồ), bỏ 2 hàng dự đoán thừa, chỉ giữ thời tiết & ngày Dương/Âm hôm nay.\n- Icon thời tiết ĐỘNG (chuyển động mượt) và đồng bộ chính xác Ngày / Đêm theo thời tiết thật (buổi tối hiện trăng sao / mây đêm, ban ngày hiện mặt trời).\n- Tự định vị chi tiết cả Quận/Huyện và Tỉnh/TP (ví dụ: Thủ Đức, TP. HCM · Bình Thạnh, TP. HCM).\n- Thêm hàng đo RAM & Bộ nhớ trong realtime, cập nhật liên tục khi sáng màn hình và tự dừng khi tắt màn hình để không hao pin.\n- Nâng cấp đọc pin tai nghe: hỗ trợ hiển thị riêng Tai trái (T) · Tai phải (P) · Hộp sạc (Hộp) cho tai nghe hỗ trợ Metadata / AirPods / Beats, và tự động rơi về % pin tổng cho mọi tai nghe Bluetooth khác."
 }

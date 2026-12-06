@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Crescent moon -->
+    <path
+        android:fillColor="#6366F1"
+        android:pathData="M14.8,3.8A7.6,7.6 0,1 0,20.2 14.8A6.2,6.2 0,1 1,14.8 3.8Z" />
+    <!-- Twinkling star 1 bright -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M18.2,4.4L18.7,5.8L20.1,6.3L18.7,6.8L18.2,8.2L17.7,6.8L16.3,6.3L17.7,5.8Z" />
+    <!-- Star 2 dim -->
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M20.3,10.2A0.8,0.8 0,1 1,18.7 10.2A0.8,0.8 0,0 1,20.3 10.2Z" />
+</vector>

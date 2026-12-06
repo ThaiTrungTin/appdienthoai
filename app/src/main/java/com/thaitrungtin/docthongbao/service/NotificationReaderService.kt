@@ -31,6 +31,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.thaitrungtin.docthongbao.R
+import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.FilterInput
 import com.thaitrungtin.docthongbao.core.GlobalGuardConfig
 import com.thaitrungtin.docthongbao.core.NotificationDeduplicator
@@ -72,7 +73,33 @@ class NotificationReaderService : NotificationListenerService() {
     private val delayedWidgetRefresh = Runnable {
         if (HomeInfoWidgetProvider.hasActiveWidgets(this)) {
             HomeInfoWidgetProvider.updateNow(this)
+            DeviceStatusReader.triggerQuickBleBatteryProbeIfNeeded(this) {
+                HomeInfoWidgetProvider.updateNow(this)
+            }
         }
+    }
+
+    private val realtimeWidgetTicker: Runnable = object : Runnable {
+        override fun run() {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!pm.isInteractive) return
+            if (HomeInfoWidgetProvider.hasActiveWidgets(this@NotificationReaderService)) {
+                HomeInfoWidgetProvider.updateNow(this@NotificationReaderService)
+                mainHandler.postDelayed(this, WIDGET_REALTIME_TICK_MS)
+            }
+        }
+    }
+
+    private fun startRealtimeWidgetTickerIfInteractive() {
+        mainHandler.removeCallbacks(realtimeWidgetTicker)
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (pm.isInteractive && HomeInfoWidgetProvider.hasActiveWidgets(this)) {
+            mainHandler.postDelayed(realtimeWidgetTicker, WIDGET_REALTIME_TICK_MS)
+        }
+    }
+
+    private fun stopRealtimeWidgetTicker() {
+        mainHandler.removeCallbacks(realtimeWidgetTicker)
     }
 
     private val widgetSyncReceiver = object : BroadcastReceiver() {
@@ -96,9 +123,29 @@ class NotificationReaderService : NotificationListenerService() {
                 return
             }
 
+            if (action == Intent.ACTION_SCREEN_OFF) {
+                stopRealtimeWidgetTicker()
+                return
+            }
+
+            if (action == BluetoothDevice.ACTION_ACL_DISCONNECTED) {
+                if (!DeviceStatusReader.readHeadsetStatus(context).connected) {
+                    WidgetPrefs(context).clearBleDetailedBattery()
+                }
+            }
+
             if (!HomeInfoWidgetProvider.hasActiveWidgets(context)) return
 
             when (action) {
+                Intent.ACTION_SCREEN_ON,
+                Intent.ACTION_USER_PRESENT -> {
+                    HomeInfoWidgetProvider.updateNow(context)
+                    HomeInfoWidgetProvider.refreshWeatherInBackground(context, forceNetwork = false)
+                    DeviceStatusReader.triggerQuickBleBatteryProbeIfNeeded(context) {
+                        HomeInfoWidgetProvider.updateNow(context)
+                    }
+                    startRealtimeWidgetTickerIfInteractive()
+                }
                 Intent.ACTION_BATTERY_CHANGED -> {
                     val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
                     val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
@@ -110,7 +157,7 @@ class NotificationReaderService : NotificationListenerService() {
 
                     val changed = pct != lastWidgetBatPercent ||
                         charging != lastWidgetBatCharging ||
-                        abs(tempTenths - lastWidgetBatTempTenths) >= 5
+                        abs(tempTenths - lastWidgetBatTempTenths) >= 2
                     if (changed) {
                         lastWidgetBatPercent = pct
                         lastWidgetBatTempTenths = tempTenths
@@ -120,6 +167,7 @@ class NotificationReaderService : NotificationListenerService() {
                 }
                 BluetoothDevice.ACTION_ACL_CONNECTED,
                 BluetoothDevice.ACTION_ACL_DISCONNECTED,
+                HomeInfoWidgetProvider.ACTION_BT_METADATA_CHANGED,
                 BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED,
                 BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
                 BluetoothAdapter.ACTION_STATE_CHANGED,
@@ -142,6 +190,7 @@ class NotificationReaderService : NotificationListenerService() {
         settings = AppSettings(this)
         speaker = VoiceSpeaker.getInstance(this)
         registerWidgetSyncReceiver()
+        startRealtimeWidgetTickerIfInteractive()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -187,6 +236,7 @@ class NotificationReaderService : NotificationListenerService() {
         setConnected(false)
         cancelPendingTasks()
         mainHandler.removeCallbacks(delayedWidgetRefresh)
+        stopRealtimeWidgetTicker()
         unregisterWidgetSyncReceiver()
         stopKeepAliveForeground()
         speaker.shutdown()
@@ -196,6 +246,9 @@ class NotificationReaderService : NotificationListenerService() {
     private fun registerWidgetSyncReceiver() {
         if (widgetReceiverRegistered) return
         val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(AudioManager.ACTION_HEADSET_PLUG)
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
@@ -204,6 +257,7 @@ class NotificationReaderService : NotificationListenerService() {
             addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(HomeInfoWidgetProvider.ACTION_BT_BATTERY_LEVEL_CHANGED)
+            addAction(HomeInfoWidgetProvider.ACTION_BT_METADATA_CHANGED)
             addAction(Intent.ACTION_DATE_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
@@ -616,6 +670,7 @@ class NotificationReaderService : NotificationListenerService() {
     companion object {
         const val KEEP_ALIVE_CHANNEL_ID = "doc_thong_bao_keep_alive"
         private const val KEEP_ALIVE_NOTIF_ID = 1001
+        private const val WIDGET_REALTIME_TICK_MS = 5_000L
 
         @Volatile
         private var activeInstance: NotificationReaderService? = null

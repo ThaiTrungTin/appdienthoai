@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M14.5,4.8A3.8,3.8 0,1 1,10.7 8.6,3.8 3.8,0 0,1 14.5,4.8Z" />
+    <path
+        android:pathData="M14.5,1.8V3.5M19.3,3.8L18.1,5.0M21.0,8.6H19.3"
+        android:strokeWidth="1.5"
+        android:strokeColor="#F59E0B"
+        android:strokeLineCap="round" />
+    <!-- Cloud drifted slightly right -->
+    <path
+        android:fillColor="#93C5FD"
+        android:pathData="M7.6,19.2H17.4A3.4,3.4 0,0 0,17.8 12.4A4.7,4.7 0,0 0,8.8 11.4A3.8,3.8 0,0 0,7.6 19.2Z" />
+</vector>

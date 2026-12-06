@@ -13,6 +13,8 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.Editable
@@ -65,6 +67,7 @@ import com.thaitrungtin.docthongbao.service.NotificationReaderService
 import com.thaitrungtin.docthongbao.service.QuickToggleTileService
 import com.thaitrungtin.docthongbao.widget.HomeInfoWidgetProvider
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -80,11 +83,21 @@ class MainActivity : AppCompatActivity() {
 
     private val bgExecutor = Executors.newSingleThreadExecutor()
     private val updateExecutor = Executors.newSingleThreadExecutor()
+    private val uiHandler = Handler(Looper.getMainLooper())
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
     private var isCheckingUpdate = false
     private var isRefreshingWidget = false
+    private var isUiResumed = false
     private var pendingUpdateInfo: UpdateInfo? = null
+
+    private val widgetTabTicker: Runnable = object : Runnable {
+        override fun run() {
+            if (!isUiResumed || activeTab != Tab.WIDGET) return
+            refreshWidgetTabUi()
+            uiHandler.postDelayed(this, 3_000L)
+        }
+    }
 
     private var activeTab = Tab.HOME
     private var appFilter = AppFilter.ALL
@@ -122,6 +135,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var optWidgetTranslucent: TextView
     private lateinit var optWidgetAuto: TextView
     private lateinit var tvWidgetHeadsetStatus: TextView
+    private lateinit var tvWidgetMemoryStatus: TextView
     private lateinit var tvWidgetWeatherStatus: TextView
     private lateinit var tvWidgetLocPerm: TextView
     private lateinit var btnGrantWidgetLoc: TextView
@@ -240,6 +254,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        isUiResumed = true
         if (swMaster.isChecked != settings.masterEnabled) {
             swMaster.isChecked = settings.masterEnabled
         }
@@ -252,6 +267,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (activeTab == Tab.WIDGET) {
             refreshWidgetTabUi()
+            startWidgetTabTicker()
         }
         if (HomeInfoWidgetProvider.hasActiveWidgets(this)) {
             HomeInfoWidgetProvider.updateNow(this)
@@ -265,7 +281,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onPause() {
+        isUiResumed = false
+        stopWidgetTabTicker()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        stopWidgetTabTicker()
         SpeechLogStore.removeListener(logListener)
         NotificationReaderService.removeConnectionListener(connectionListener)
         QuickToggleTileService.removeMasterStateListener(masterTileListener)
@@ -318,14 +341,22 @@ class MainActivity : AppCompatActivity() {
 
         when (tab) {
             Tab.HOME -> {
+                stopWidgetTabTicker()
                 refreshStatusAndSummary()
                 renderRecentLogs()
             }
             Tab.APPS -> {
+                stopWidgetTabTicker()
                 refreshFilteredApps()
             }
             Tab.WIDGET -> {
                 refreshWidgetTabUi()
+                startWidgetTabTicker()
+                DeviceStatusReader.triggerQuickBleBatteryProbeIfNeeded(this) {
+                    runOnUiThread {
+                        if (!isDestroyed && activeTab == Tab.WIDGET) refreshWidgetTabUi()
+                    }
+                }
                 if (widgetPrefs.loadWeather() == null && !isRefreshingWidget) {
                     HomeInfoWidgetProvider.refreshWeatherInBackground(this, forceNetwork = false) {
                         runOnUiThread {
@@ -334,7 +365,9 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
-            Tab.SETTINGS -> Unit
+            Tab.SETTINGS -> {
+                stopWidgetTabTicker()
+            }
         }
     }
 
@@ -1268,6 +1301,7 @@ class MainActivity : AppCompatActivity() {
         optWidgetTranslucent = findViewById(R.id.optWidgetTranslucent)
         optWidgetAuto = findViewById(R.id.optWidgetAuto)
         tvWidgetHeadsetStatus = findViewById(R.id.tvWidgetHeadsetStatus)
+        tvWidgetMemoryStatus = findViewById(R.id.tvWidgetMemoryStatus)
         tvWidgetWeatherStatus = findViewById(R.id.tvWidgetWeatherStatus)
         tvWidgetLocPerm = findViewById(R.id.tvWidgetLocPerm)
         btnGrantWidgetLoc = findViewById(R.id.btnGrantWidgetLoc)
@@ -1297,13 +1331,27 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 ActivityCompat.requestPermissions(
                     this,
-                    arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
+                    arrayOf(
+                        Manifest.permission.BLUETOOTH_CONNECT,
+                        Manifest.permission.BLUETOOTH_SCAN
+                    ),
                     REQ_BT_PERM
                 )
             } else {
                 refreshWidgetTabUi()
             }
         }
+    }
+
+    private fun startWidgetTabTicker() {
+        uiHandler.removeCallbacks(widgetTabTicker)
+        if (isUiResumed && activeTab == Tab.WIDGET) {
+            uiHandler.postDelayed(widgetTabTicker, 3_000L)
+        }
+    }
+
+    private fun stopWidgetTabTicker() {
+        uiHandler.removeCallbacks(widgetTabTicker)
     }
 
     private fun applyWidgetTheme(style: WidgetThemeStyle) {
@@ -1339,30 +1387,35 @@ class MainActivity : AppCompatActivity() {
 
         val hs = DeviceStatusReader.readHeadsetStatus(this)
         if (hs.connected) {
-            val batSuffix = hs.batteryPercent?.let { " · Pin $it%" }.orEmpty()
-            tvWidgetHeadsetStatus.text = "Đang kết nối: ${hs.name}$batSuffix"
+            tvWidgetHeadsetStatus.text = "${hs.name} · ${hs.formatCompactBattery()}"
             tvWidgetHeadsetStatus.setTextColor(okColor)
         } else {
             tvWidgetHeadsetStatus.text = "Chưa kết nối · Tự hiện tên & pin ngay khi đeo tai nghe"
             tvWidgetHeadsetStatus.setTextColor(secondaryColor)
         }
 
+        val mem = DeviceStatusReader.readSystemMemory(this)
+        tvWidgetMemoryStatus.text =
+            "RAM ${mem.ramPercent}% (${mem.formatRamDetail()}) · Bộ nhớ ${mem.storagePercent}% (${mem.formatStorageDetail()})"
+
         val weather = widgetPrefs.loadWeather()
         if (weather != null) {
             val timeStr = timeFormat.format(Date(weather.updatedAtMs))
-            val desc = WeatherParser.descriptionVi(weather.currentCode)
+            val isDay = HomeInfoWidgetProvider.resolveEffectiveIsDay(weather, Calendar.getInstance())
+            val desc = WeatherParser.descriptionVi(weather.currentCode, isDay)
             tvWidgetWeatherStatus.text = "${weather.locationName} · ${weather.currentTemp}° ($desc) · Lúc $timeStr"
         } else {
             tvWidgetWeatherStatus.text = "Chưa có dữ liệu thời tiết · Bấm Làm mới để tải"
         }
 
         val hasLoc = WeatherClient.hasLocationPermission(this)
-        tvWidgetLocPerm.text = if (hasLoc) "Đã cấp quyền (tự định vị)" else "Chưa cấp quyền"
+        tvWidgetLocPerm.text = if (hasLoc) "Đã cấp quyền (tự định vị Quận/Huyện)" else "Chưa cấp quyền"
         tvWidgetLocPerm.setTextColor(if (hasLoc) okColor else warnColor)
         btnGrantWidgetLoc.visibility = if (hasLoc) View.GONE else View.VISIBLE
 
-        val hasBt = DeviceStatusReader.hasBluetoothPermission(this)
-        tvWidgetBtPerm.text = if (hasBt) "Đã cấp quyền (hỗ trợ mọi tai nghe)" else "Chưa cấp quyền"
+        val hasBt = DeviceStatusReader.hasBluetoothPermission(this) &&
+            DeviceStatusReader.hasBluetoothScanPermission(this)
+        tvWidgetBtPerm.text = if (hasBt) "Đã cấp quyền (tên & pin tai nghe / T-P-Hộp)" else "Chưa cấp đủ quyền"
         tvWidgetBtPerm.setTextColor(if (hasBt) okColor else warnColor)
         btnGrantWidgetBt.visibility = if (hasBt) View.GONE else View.VISIBLE
     }
@@ -1437,6 +1490,12 @@ class MainActivity : AppCompatActivity() {
                 refreshWidgetTabUi()
                 HomeInfoWidgetProvider.updateNow(this)
                 if (granted) {
+                    DeviceStatusReader.triggerQuickBleBatteryProbeIfNeeded(this) {
+                        runOnUiThread {
+                            if (!isDestroyed) refreshWidgetTabUi()
+                            HomeInfoWidgetProvider.updateNow(this)
+                        }
+                    }
                     Toast.makeText(this, "Đã bật hiển thị tên & pin tai nghe Bluetooth", Toast.LENGTH_SHORT).show()
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                     !ActivityCompat.shouldShowRequestPermissionRationale(
