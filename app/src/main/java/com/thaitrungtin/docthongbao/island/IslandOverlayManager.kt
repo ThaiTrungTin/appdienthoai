@@ -34,6 +34,7 @@ import android.widget.ViewFlipper
 import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.DeliveryTrackerStore
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
+import com.thaitrungtin.docthongbao.core.IslandCycleState
 import com.thaitrungtin.docthongbao.core.MediaPlaybackSnapshot
 import com.thaitrungtin.docthongbao.core.MediaSessionBridge
 import com.thaitrungtin.docthongbao.core.MediaTimeFormatter
@@ -42,6 +43,7 @@ import com.thaitrungtin.docthongbao.core.TrackedOrder
 import com.thaitrungtin.docthongbao.core.UnreadNotifStore
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
 import com.thaitrungtin.docthongbao.ui.AudioOutputPopupActivity
+import com.thaitrungtin.docthongbao.ui.MediaPopupActivity
 import com.thaitrungtin.docthongbao.widget.HomeInfoWidgetProvider
 import com.thaitrungtin.docthongbao.widget.WidgetGraphicRenderer
 import java.util.Calendar
@@ -88,13 +90,12 @@ object IslandOverlayManager {
     private var expandedView: View? = null
 
     private var isExpanded = false
-    private var isPillHiddenBySwipe = false
     private var isScreenInteractive = true
     private var isLandscape = false
     private var isDraggingMediaSeek = false
 
+    private val cycleState = IslandCycleState()
     private var currentPages: List<IslandPage> = emptyList()
-    private var selectedPageId: String = IslandPage.Widget.id
     private var lastKnownDeliveryKeys: Set<String> = emptySet()
 
     private var listenersRegistered = false
@@ -106,8 +107,7 @@ object IslandOverlayManager {
             val newlyArrived = orders.firstOrNull { !lastKnownDeliveryKeys.contains(it.key) }
             lastKnownDeliveryKeys = newKeys
             if (newlyArrived != null) {
-                selectedPageId = "del:${newlyArrived.key}"
-                isPillHiddenBySwipe = false
+                cycleState.onNewDeliveryArrived("del:${newlyArrived.key}")
             }
             syncOverlayState()
         }
@@ -207,13 +207,31 @@ object IslandOverlayManager {
         }
     }
 
-    fun onSettingsChanged(context: Context) {
+    fun onSettingsChanged(context: Context, revealPillForPreview: Boolean = false) {
         mainHandler.post {
             if (fallbackHost == null) {
                 fallbackHost = context.applicationContext
             }
-            // Unhide immediately when user actively adjusts settings/sliders so they see live changes
-            isPillHiddenBySwipe = false
+            if (revealPillForPreview) {
+                cycleState.forceVisible()
+            } else {
+                val prefs = WidgetPrefs(context)
+                val musicActive = MediaSessionBridge.readSnapshot(context) != null
+                val hasDelivery = prefs.islandShowDelivery && DeliveryTrackerStore.snapshot().isNotEmpty()
+                if (prefs.islandYieldNativeMusic && musicActive && !hasDelivery) {
+                    // User just enabled "Nhường Đảo nhạc gốc" while music is playing -> yield immediately!
+                    cycleState.syncMusicTransition(
+                        isMusicActive = false,
+                        yieldNativeMusic = true,
+                        hasActiveDelivery = false
+                    )
+                    cycleState.syncMusicTransition(
+                        isMusicActive = true,
+                        yieldNativeMusic = true,
+                        hasActiveDelivery = false
+                    )
+                }
+            }
             ensureListenersRegistered()
             syncOverlayState()
         }
@@ -228,10 +246,10 @@ object IslandOverlayManager {
     }
 
     fun expandToDeliveryDemo(context: Context) {
-        isPillHiddenBySwipe = false
         DeliveryTrackerStore.postDemoOrder()
         mainHandler.post {
             if (fallbackHost == null) fallbackHost = context.applicationContext
+            cycleState.forceVisible()
             ensureListenersRegistered()
             syncOverlayState()
         }
@@ -268,18 +286,27 @@ object IslandOverlayManager {
             return
         }
 
-        val pages = buildPages(hostCtx, prefs)
+        val mediaSnap = MediaSessionBridge.readSnapshot(hostCtx)
+        val isMusicActive = mediaSnap != null
+        val pages = buildPages(prefs, mediaSnap)
         currentPages = pages
 
-        val hasLiveActivity = pages.any { it !is IslandPage.Widget } || UnreadNotifStore.distinctPackages(1).isNotEmpty()
+        val hasActiveDelivery = pages.any { it is IslandPage.Delivery }
+        cycleState.syncMusicTransition(
+            isMusicActive = isMusicActive,
+            yieldNativeMusic = prefs.islandYieldNativeMusic,
+            hasActiveDelivery = hasActiveDelivery
+        )
+
+        val hasLiveActivity = pages.any { it !is IslandPage.Widget } ||
+            UnreadNotifStore.distinctPackages(1).isNotEmpty() ||
+            isMusicActive
         if (!hasLiveActivity && !prefs.islandAlwaysShowIdle) {
             detachAllViewsLocked()
             return
         }
 
-        if (pages.none { it.id == selectedPageId }) {
-            selectedPageId = pages.first().id
-        }
+        cycleState.ensureValidSelection(pages.map { it.id })
 
         if (activeHostIsAccessibility != isAcc && (pillView != null || expandedView != null)) {
             detachAllViewsLocked()
@@ -294,65 +321,59 @@ object IslandOverlayManager {
             if (pillView == null) {
                 attachPillLocked(hostCtx, isAcc)
             }
-            renderPillContent(hostCtx, prefs)
+            renderPillContent(hostCtx, prefs, isMusicActive)
         }
     }
 
-    private fun buildPages(context: Context, prefs: WidgetPrefs): List<IslandPage> {
+    private fun buildPages(prefs: WidgetPrefs, mediaSnap: MediaPlaybackSnapshot?): List<IslandPage> {
         val pages = ArrayList<IslandPage>(4)
         if (prefs.islandShowDelivery) {
             for (o in DeliveryTrackerStore.snapshot()) {
                 pages.add(IslandPage.Delivery(o))
             }
         }
-        if (prefs.islandShowMusic) {
-            MediaSessionBridge.readSnapshot(context)?.let { snap ->
-                pages.add(IslandPage.Music(snap))
-            }
+        // Only show our own Music page if user opted OUT of yielding to HyperOS's native Music Island
+        if (!prefs.islandYieldNativeMusic && mediaSnap != null) {
+            pages.add(IslandPage.Music(mediaSnap))
         }
         pages.add(IslandPage.Widget)
         return pages
     }
 
     private fun currentPage(): IslandPage =
-        currentPages.firstOrNull { it.id == selectedPageId } ?: currentPages.firstOrNull() ?: IslandPage.Widget
+        currentPages.firstOrNull { it.id == cycleState.selectedPageId }
+            ?: currentPages.firstOrNull()
+            ?: IslandPage.Widget
 
     /**
      * Cycles compact pill across [Page 0 .. Page N-1, HIDDEN] -> wrapping smoothly back to visible!
-     * Example with 3 items: 1 -> 2 -> 3 -> Hidden (4th swipe) -> 1 (5th swipe).
+     * When yielding to HyperOS native Music Island: 1 swipe flips Native Music <-> Widget/Delivery.
      */
     private fun cyclePillPage(delta: Int) {
         val hostCtx = resolveHost()?.first ?: return
         val prefs = WidgetPrefs(hostCtx)
         if (currentPages.isEmpty()) return
 
-        if (isPillHiddenBySwipe) {
-            isPillHiddenBySwipe = false
-            selectedPageId = if (delta > 0) currentPages.first().id else currentPages.last().id
-            renderPillContent(hostCtx, prefs)
+        val isMusicActive = MediaSessionBridge.readSnapshot(hostCtx) != null
+        val revealed = cycleState.swipePill(
+            pageIds = currentPages.map { it.id },
+            delta = delta,
+            isMusicActive = isMusicActive,
+            yieldNativeMusic = prefs.islandYieldNativeMusic
+        )
+        renderPillContent(hostCtx, prefs, isMusicActive)
+        if (revealed) {
             animatePillReveal()
-            return
+        } else if (!cycleState.isHidden) {
+            animatePillNudge(delta)
         }
-
-        val curIdx = currentPages.indexOfFirst { it.id == selectedPageId }.coerceAtLeast(0)
-        val nextRaw = curIdx + delta
-        if (nextRaw >= currentPages.size || nextRaw < 0) {
-            // Reached past the last (or before first) page -> enter Stealth Hidden state!
-            isPillHiddenBySwipe = true
-            renderPillContent(hostCtx, prefs)
-            return
-        }
-
-        selectedPageId = currentPages[nextRaw].id
-        renderPillContent(hostCtx, prefs)
-        animatePillNudge(delta)
     }
 
     private fun cycleExpandedPage(delta: Int) {
         if (currentPages.size <= 1) return
-        val curIdx = currentPages.indexOfFirst { it.id == selectedPageId }.coerceAtLeast(0)
+        val curIdx = currentPages.indexOfFirst { it.id == cycleState.selectedPageId }.coerceAtLeast(0)
         val nextIdx = (curIdx + delta + currentPages.size) % currentPages.size
-        selectedPageId = currentPages[nextIdx].id
+        cycleState.selectPage(currentPages[nextIdx].id)
         animateExpandedPageSwitch(delta)
         renderExpandedContent()
     }
@@ -455,7 +476,7 @@ object IslandOverlayManager {
                             cyclePillPage(if (dx < 0) 1 else -1)
                         } else if (dy >= swipeThreshold && dy > abs(dx) * 1.15f) {
                             handled = true
-                            isPillHiddenBySwipe = false
+                            cycleState.forceVisible()
                             expandLocked()
                         }
                     }
@@ -466,14 +487,14 @@ object IslandOverlayManager {
                         val dx = ev.rawX - downX
                         val dy = ev.rawY - downY
                         if (abs(dx) <= tapSlop && abs(dy) <= tapSlop) {
-                            // Tap expands when visible; when hidden, require swipe so accidental touches never pop up.
-                            if (!isPillHiddenBySwipe) {
+                            // Tap expands when visible; when hidden/yielding, require swipe so touches pass cleanly.
+                            if (!cycleState.isHidden) {
                                 expandLocked()
                             }
                         } else if (abs(dx) > abs(dy)) {
                             cyclePillPage(if (dx < 0) 1 else -1)
                         } else if (dy > 0) {
-                            isPillHiddenBySwipe = false
+                            cycleState.forceVisible()
                             expandLocked()
                         }
                     }
@@ -496,20 +517,27 @@ object IslandOverlayManager {
         }
     }
 
-    private fun updatePillLayoutParams(hostCtx: Context, targetWidthDp: Int, yOffsetDp: Int) {
+    private fun updatePillLayoutParams(
+        hostCtx: Context,
+        targetWidthDp: Int,
+        targetHeightDp: Int,
+        yOffsetDp: Int
+    ) {
         val wm = activeWindowManager ?: return
         val view = pillView ?: return
         val lp = pillLayoutParams ?: return
         val targetW = dp(hostCtx, targetWidthDp)
+        val targetH = dp(hostCtx, targetHeightDp)
         val targetY = dp(hostCtx, yOffsetDp)
-        if (lp.width != targetW || lp.y != targetY) {
+        if (lp.width != targetW || lp.height != targetH || lp.y != targetY) {
             lp.width = targetW
+            lp.height = targetH
             lp.y = targetY
             runCatching { wm.updateViewLayout(view, lp) }
         }
     }
 
-    private fun renderPillContent(context: Context, prefs: WidgetPrefs) {
+    private fun renderPillContent(context: Context, prefs: WidgetPrefs, isMusicActive: Boolean) {
         val view = pillView ?: return
         val leftGroup = view.findViewById<View>(R.id.islandPillLeft)
         val rightGroup = view.findViewById<View>(R.id.islandPillRight)
@@ -526,14 +554,21 @@ object IslandOverlayManager {
         val ivNotifR1 = view.findViewById<ImageView>(R.id.islandNotifR1)
         val tvNotifMore = view.findViewById<TextView>(R.id.islandNotifMore)
 
-        // Stealth Hidden State: invisible 48dp touch strip directly over camera punch-hole!
-        // Swiping left/right across the camera brings the pill right back.
-        if (isPillHiddenBySwipe) {
+        // Stealth Hidden / Native Music Yield State: invisible 44dp touch strip strictly over the camera lens!
+        // Tapping the left/right wings of HyperOS's native Music Island goes straight to HyperOS;
+        // swiping across the camera lens flips immediately to our Widget/Delivery pill!
+        if (cycleState.isHidden) {
+            val dims = IslandCycleState.computePillDimensions(
+                isHidden = true,
+                baseWidthDp = 44,
+                userWidthOffsetDp = prefs.islandWidthOffsetDp,
+                isMusicActive = isMusicActive
+            )
             view.background = null
             leftGroup.visibility = View.GONE
             rightGroup.visibility = View.GONE
             spacer.visibility = View.GONE
-            updatePillLayoutParams(context, targetWidthDp = 48, yOffsetDp = prefs.islandYOffsetDp)
+            updatePillLayoutParams(context, dims.widthDp, dims.heightDp, prefs.islandYOffsetDp)
             return
         }
 
@@ -652,8 +687,13 @@ object IslandOverlayManager {
             }
         }
 
-        val finalWidthDp = (baseWidthDp + widthAdj).coerceIn(46, 180)
-        updatePillLayoutParams(context, targetWidthDp = finalWidthDp, yOffsetDp = prefs.islandYOffsetDp)
+        val dims = IslandCycleState.computePillDimensions(
+            isHidden = false,
+            baseWidthDp = baseWidthDp,
+            userWidthOffsetDp = widthAdj,
+            isMusicActive = isMusicActive
+        )
+        updatePillLayoutParams(context, dims.widthDp, dims.heightDp, prefs.islandYOffsetDp)
     }
 
     // =========================================================================
@@ -843,8 +883,8 @@ object IslandOverlayManager {
                     setBackgroundResource(theme.pillBgRes)
                 }
                 setOnClickListener {
-                    if (selectedPageId != page.id) {
-                        selectedPageId = page.id
+                    if (cycleState.selectedPageId != page.id) {
+                        cycleState.selectPage(page.id)
                         renderExpandedContent()
                     }
                 }
@@ -1077,8 +1117,11 @@ object IslandOverlayManager {
         widgetView.findViewById<View>(R.id.wMusicPill)?.setOnClickListener {
             val musicPage = currentPages.firstOrNull { it is IslandPage.Music }
             if (musicPage != null) {
-                selectedPageId = musicPage.id
+                cycleState.selectPage(musicPage.id)
                 renderExpandedContent()
+            } else {
+                launchActivityFromOverlay(hostCtx, Intent(hostCtx, MediaPopupActivity::class.java))
+                collapseLocked()
             }
         }
 

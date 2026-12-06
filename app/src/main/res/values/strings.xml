@@ -48,8 +48,8 @@
     <string name="island_perm_overlay_label">Quyền Hiển thị trên app khác (dự phòng)</string>
     <string name="island_opt_delivery">Theo dõi Đơn hàng &amp; Đặt xe</string>
     <string name="island_opt_delivery_desc">Tự hiện tiến trình Shopee, ShopeeFood, Grab, Be, Xanh SM, GHN, GHTK…</string>
-    <string name="island_opt_music">Hiển thị Nhạc trên Đảo</string>
-    <string name="island_opt_music_desc">Tắt nếu bạn muốn dùng viên thuốc nhạc gốc của HyperOS</string>
+    <string name="island_opt_music">Nhường Đảo nhạc gốc của máy (HyperOS)</string>
+    <string name="island_opt_music_desc">Khi phát nhạc chỉ dùng Đảo gốc của máy · Vuốt 1 lần qua camera để lật sang Widget/Đơn hàng (tự che kín mép), vuốt lại trả về Nhạc gốc</string>
     <string name="island_opt_idle">Giữ viên thuốc chờ mọi lúc</string>
     <string name="island_opt_idle_desc">Viên thuốc Widget hiện icon app các thông báo chưa đọc đang còn trên thanh thông báo</string>
     <string name="island_btn_demo">Thử đơn ShopeeFood mẫu lên tai thỏ</string>

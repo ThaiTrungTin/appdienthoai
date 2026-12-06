@@ -92,8 +92,18 @@ class WidgetPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_ISLAND_SHOW_DELIVERY, value).apply()
 
     var islandShowMusic: Boolean
-        get() = prefs.getBoolean(KEY_ISLAND_SHOW_MUSIC, true)
+        get() = prefs.getBoolean(KEY_ISLAND_SHOW_MUSIC, false)
         set(value) = prefs.edit().putBoolean(KEY_ISLAND_SHOW_MUSIC, value).apply()
+
+    /**
+     * When true (default for HyperOS / Xiaomi devices with native Music Island),
+     * our Island skips its own Music page and automatically yields (hides to center camera hitbox)
+     * whenever music is playing. One horizontal swipe flips to Widget/Delivery (auto-widened to
+     * cover the native pill seamlessly), and one more swipe yields back to the native Music Island.
+     */
+    var islandYieldNativeMusic: Boolean
+        get() = prefs.getBoolean(KEY_ISLAND_YIELD_NATIVE_MUSIC, true)
+        set(value) = prefs.edit().putBoolean(KEY_ISLAND_YIELD_NATIVE_MUSIC, value).apply()
 
     var islandAlwaysShowIdle: Boolean
         get() = prefs.getBoolean(KEY_ISLAND_ALWAYS_IDLE, true)
@@ -246,6 +256,7 @@ class WidgetPrefs(context: Context) {
         private const val KEY_ISLAND_ENABLED = "island_enabled"
         private const val KEY_ISLAND_SHOW_DELIVERY = "island_show_delivery"
         private const val KEY_ISLAND_SHOW_MUSIC = "island_show_music"
+        private const val KEY_ISLAND_YIELD_NATIVE_MUSIC = "island_yield_native_music"
         private const val KEY_ISLAND_ALWAYS_IDLE = "island_always_idle"
         private const val KEY_ISLAND_Y_DP = "island_y_dp"
         private const val KEY_ISLAND_W_DP = "island_w_dp"

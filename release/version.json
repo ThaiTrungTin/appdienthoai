@@ -1,6 +1,6 @@
 {
-  "versionCode": 26,
-  "versionName": "2.9.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.9.0.apk",
-  "notes": "- Sửa triệt để lỗi màu Widget trong thẻ Đảo thông minh (và bản xem trước tab Widget) bị dính nền trắng làm mờ chữ khi dùng chế độ Tối / Theo giờ (Ban đêm / Hoàng hôn).\n- Thu gọn mạnh kích thước viên thuốc Đảo thông minh (cao 27dp, co giãn gọn theo nội dung, kéo Min thu được xuống ~46-50dp sát lỗ camera).\n- Bổ sung thao tác vuốt thêm 1 lần để ẨN hẳn viên thuốc vào lỗ camera (ví dụ có 3 mục thì vuốt lần 4 sẽ ẩn trong suốt, vuốt ngang qua lỗ camera thêm 1 lần nữa là hiện lại ngay).\n- Viên thuốc trang Widget giờ chỉ hiển thị icon app thật của các thông báo chưa đọc đang nằm trên thanh thông báo (tự cập nhật tức thì khi có thông báo mới hoặc khi bạn vuốt đọc xong)."
+  "versionCode": 27,
+  "versionName": "2.10.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.10.0.apk",
+  "notes": "- Thêm chế độ Nhường Đảo nhạc gốc của máy (HyperOS) mặc định bật: khi phát nhạc chỉ hiển thị duy nhất 1 Đảo nhạc gốc của máy (không còn tình trạng 2 đảo nhạc đè nhau), chạm 2 bên mở thẳng trình phát nhạc gốc HyperOS có nút chuyển loa MiPlay.\n- Vuốt ngang 1 lần qua lỗ camera khi đang phát nhạc để lật sang trang Widget (icon thông báo chưa đọc) hoặc Đơn hàng — viên thuốc tự giãn kích thước 140x31dp che kín hoàn toàn 2 mép của đảo nhạc gốc bên dưới.\n- Vuốt ngang thêm 1 lần nữa lập tức ẩn trả lại Đảo nhạc gốc HyperOS; khi tắt hẳn app nhạc, viên thuốc gọn của bạn tự hiện lại và thu nhỏ sát lỗ camera như cũ."
 }

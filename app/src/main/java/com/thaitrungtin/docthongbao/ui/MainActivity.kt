@@ -1442,10 +1442,10 @@ class MainActivity : AppCompatActivity() {
             IslandOverlayManager.onSettingsChanged(this)
         }
 
-        swIslandMusic.isChecked = widgetPrefs.islandShowMusic
+        swIslandMusic.isChecked = widgetPrefs.islandYieldNativeMusic
         swIslandMusic.setOnCheckedChangeListener { _, checked ->
-            widgetPrefs.islandShowMusic = checked
-            IslandOverlayManager.onSettingsChanged(this)
+            widgetPrefs.islandYieldNativeMusic = checked
+            IslandOverlayManager.onSettingsChanged(this, revealPillForPreview = !checked)
         }
 
         swIslandAlwaysIdle.isChecked = widgetPrefs.islandAlwaysShowIdle
@@ -1459,7 +1459,7 @@ class MainActivity : AppCompatActivity() {
         sbIslandY.setOnSeekBarChangeListener(simpleSeekListener { p ->
             widgetPrefs.islandYOffsetDp = p
             tvIslandYVal.text = "$p dp"
-            IslandOverlayManager.onSettingsChanged(this)
+            IslandOverlayManager.onSettingsChanged(this, revealPillForPreview = true)
         })
 
         sbIslandW.progress = (widgetPrefs.islandWidthOffsetDp + 48).coerceIn(0, 88)
@@ -1468,7 +1468,7 @@ class MainActivity : AppCompatActivity() {
             val offset = p - 48
             widgetPrefs.islandWidthOffsetDp = offset
             updateIslandWidthLabel(offset)
-            IslandOverlayManager.onSettingsChanged(this)
+            IslandOverlayManager.onSettingsChanged(this, revealPillForPreview = true)
         })
 
         btnTestIslandDelivery.setOnClickListener {

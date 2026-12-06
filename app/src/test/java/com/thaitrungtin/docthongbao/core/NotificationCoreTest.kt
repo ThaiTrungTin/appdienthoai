@@ -1188,4 +1188,56 @@ class NotificationCoreTest {
             UnreadNotifFilter.distinctLatestPackages(list)
         )
     }
+
+    @Test
+    fun islandCycleStateYieldsToNativeMusicFlipsInOneSwipeAndCoversEdges() {
+        val state = IslandCycleState()
+        val pages = listOf("widget")
+
+        // 1. Idle (no music): pill is visible on widget at compact width
+        state.syncMusicTransition(isMusicActive = false, yieldNativeMusic = true, hasActiveDelivery = false)
+        assertFalse(state.isHidden)
+        val compactDims = IslandCycleState.computePillDimensions(
+            isHidden = false, baseWidthDp = 56, userWidthOffsetDp = -10, isMusicActive = false
+        )
+        assertEquals(46, compactDims.widthDp)
+        assertEquals(27, compactDims.heightDp)
+
+        // 2. Music starts -> automatically yields (hides to 44dp camera hitbox) so HyperOS native Music Island is alone!
+        state.syncMusicTransition(isMusicActive = true, yieldNativeMusic = true, hasActiveDelivery = false)
+        assertTrue(state.isHidden)
+        assertTrue(state.autoYieldedForMusic)
+        val hiddenDims = IslandCycleState.computePillDimensions(
+            isHidden = true, baseWidthDp = 56, userWidthOffsetDp = 0, isMusicActive = true
+        )
+        assertEquals(44, hiddenDims.widthDp)
+
+        // 3. One swipe across camera -> flips straight to Widget AND widens to 140dp x 31dp to cover native Music Island cleanly!
+        val revealed = state.swipePill(pages, delta = 1, isMusicActive = true, yieldNativeMusic = true)
+        assertTrue(revealed)
+        assertFalse(state.isHidden)
+        assertEquals("widget", state.selectedPageId)
+        val coverDims = IslandCycleState.computePillDimensions(
+            isHidden = false, baseWidthDp = 56, userWidthOffsetDp = -20, isMusicActive = true
+        )
+        assertEquals(140, coverDims.widthDp)
+        assertEquals(31, coverDims.heightDp)
+
+        // 4. One more swipe -> yields straight back to HyperOS native Music Island!
+        state.swipePill(pages, delta = 1, isMusicActive = true, yieldNativeMusic = true)
+        assertTrue(state.isHidden)
+        assertTrue(state.autoYieldedForMusic)
+
+        // 5. Music app closes -> compact pill restores automatically!
+        state.syncMusicTransition(isMusicActive = false, yieldNativeMusic = true, hasActiveDelivery = false)
+        assertFalse(state.isHidden)
+        assertFalse(state.autoYieldedForMusic)
+
+        // 6. Manual hide when NO music -> stays hidden until user swipes again
+        state.swipePill(pages, delta = 1, isMusicActive = false, yieldNativeMusic = true)
+        assertTrue(state.isHidden)
+        assertFalse(state.autoYieldedForMusic)
+        state.syncMusicTransition(isMusicActive = false, yieldNativeMusic = true, hasActiveDelivery = false)
+        assertTrue(state.isHidden)
+    }
 }
