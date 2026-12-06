@@ -1,6 +1,6 @@
 {
   "versionCode": 6,
   "versionName": "1.4.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-latest.apk",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v1.4.0.apk",
   "notes": "- Tách riêng hoàn toàn mục Cài đặt Ngân hàng & Ví điện tử khỏi các ứng dụng khác (Zalo, tin nhắn...)\n- Thêm tùy chọn: Chỉ đọc tiền VÀO (bỏ qua trừ tiền) & tự động bỏ qua tin quảng cáo của ngân hàng/ví\n- Thêm nút lọc nhanh 'Ngân hàng' trong tab Ứng dụng"
 }
