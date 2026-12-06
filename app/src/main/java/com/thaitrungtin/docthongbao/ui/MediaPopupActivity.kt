@@ -96,7 +96,10 @@ class MediaPopupActivity : AppCompatActivity() {
             runCatching {
                 startActivity(
                     android.content.Intent(this, AudioOutputPopupActivity::class.java)
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        .addFlags(
+                            android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        )
                 )
             }
             finishWithoutAnim()

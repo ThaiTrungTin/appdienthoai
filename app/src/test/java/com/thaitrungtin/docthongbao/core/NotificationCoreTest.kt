@@ -977,4 +977,64 @@ class NotificationCoreTest {
         assertEquals("420 MB", RamBoostHelper.formatFreedMemory(420L * 1024L * 1024L))
         assertEquals("1.50 GB", RamBoostHelper.formatFreedMemory((1.5 * 1024 * 1024 * 1024).toLong()))
     }
+
+    @Test
+    fun vietnameseCalendarEventsDetectHolidaysMung1RamAndUserBirthdays() {
+        // Tết Nguyên Đán 2026 (17/02/2026 = 1/1 ÂL) & Giao thừa / Tất niên (16/02/2026)
+        assertEquals("Tết Nguyên Đán (Mùng 1)", CalendarEventLookup.holidayNameForDate(17, 2, 2026))
+        assertEquals("Mùng 2 Tết Nguyên Đán", CalendarEventLookup.holidayNameForDate(18, 2, 2026))
+        assertEquals("Giao thừa · Tất niên", CalendarEventLookup.holidayNameForDate(16, 2, 2026))
+
+        // Solar holidays
+        assertEquals("Tết Dương lịch", CalendarEventLookup.holidayNameForDate(1, 1, 2026))
+        assertEquals("Lễ Giáng sinh", CalendarEventLookup.holidayNameForDate(25, 12, 2026))
+        assertEquals("Quốc khánh 2/9", CalendarEventLookup.holidayNameForDate(2, 9, 2026))
+
+        // Monthly Mùng 1 & Rằm (15 ÂL) for lunar month 11 of 2026
+        val dec9Lunar = VietnameseLunarCalendar.solarToLunar(9, 12, 2026)
+        assertEquals(1, dec9Lunar.day)
+        assertEquals(11, dec9Lunar.month)
+        assertEquals("Mùng 1/11 Âm lịch", CalendarEventLookup.holidayNameForDate(9, 12, 2026))
+
+        val dec23Lunar = VietnameseLunarCalendar.solarToLunar(23, 12, 2026)
+        assertEquals(15, dec23Lunar.day)
+        assertEquals(11, dec23Lunar.month)
+        assertEquals("Ngày Rằm (15/11)", CalendarEventLookup.holidayNameForDate(23, 12, 2026))
+
+        // Priority 1: Today's personal birthday overrides holiday / countdown
+        val bdayToday = CalendarEventLookup.resolveHighlight(
+            todayDay = 25,
+            todayMonth = 12,
+            todayYear = 2026,
+            userEvents = listOf(UserCalendarEvent("Sinh nhật Minh", 0L, allDay = true, daysUntil = 0))
+        )
+        assertTrue(bdayToday.isToday)
+        assertEquals("Hôm nay · Sự kiện", bdayToday.header)
+        assertEquals("Sinh nhật Minh", bdayToday.title)
+
+        // Priority 2: Today's holiday when no personal event today
+        val xmasToday = CalendarEventLookup.resolveHighlight(25, 12, 2026)
+        assertTrue(xmasToday.isToday)
+        assertEquals("Hôm nay · Kỷ niệm", xmasToday.header)
+        assertEquals("Lễ Giáng sinh", xmasToday.title)
+
+        // Priority 3: Regular day (07/12/2026 = 29/10 ÂL) counts down to nearest Mùng 1/11 ÂL (09/12 -> 2 days)
+        val regularDay = CalendarEventLookup.resolveHighlight(7, 12, 2026)
+        assertFalse(regularDay.isToday)
+        assertEquals(2, regularDay.daysUntil)
+        assertEquals("Còn 2 ngày", regularDay.header)
+        assertEquals("Mùng 1/11 Âm lịch", regularDay.title)
+
+        // Priority 3 with a closer personal event (tomorrow = 1 day) -> picks personal event!
+        val closerBday = CalendarEventLookup.resolveHighlight(
+            todayDay = 7,
+            todayMonth = 12,
+            todayYear = 2026,
+            userEvents = listOf(UserCalendarEvent("Sinh nhật Mẹ", 0L, allDay = true, daysUntil = 1))
+        )
+        assertFalse(closerBday.isToday)
+        assertEquals(1, closerBday.daysUntil)
+        assertEquals("Ngày mai · Lịch", closerBday.header)
+        assertEquals("Sinh nhật Mẹ", closerBday.title)
+    }
 }

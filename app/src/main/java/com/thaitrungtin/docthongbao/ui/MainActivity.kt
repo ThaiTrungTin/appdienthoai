@@ -43,6 +43,7 @@ import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.AppUpdater
 import com.thaitrungtin.docthongbao.core.BankNotificationParser
 import com.thaitrungtin.docthongbao.core.BankSpeechConfig
+import com.thaitrungtin.docthongbao.core.DeviceCalendarReader
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.NotificationFormatter
 import com.thaitrungtin.docthongbao.core.NotificationPayload
@@ -148,6 +149,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGrantWidgetLoc: TextView
     private lateinit var tvWidgetBtPerm: TextView
     private lateinit var btnGrantWidgetBt: TextView
+    private lateinit var tvWidgetCalPerm: TextView
+    private lateinit var btnGrantWidgetCal: TextView
 
     // Home views
     private lateinit var swMaster: SwitchCompat
@@ -1319,6 +1322,8 @@ class MainActivity : AppCompatActivity() {
         btnGrantWidgetLoc = findViewById(R.id.btnGrantWidgetLoc)
         tvWidgetBtPerm = findViewById(R.id.tvWidgetBtPerm)
         btnGrantWidgetBt = findViewById(R.id.btnGrantWidgetBt)
+        tvWidgetCalPerm = findViewById(R.id.tvWidgetCalPerm)
+        btnGrantWidgetCal = findViewById(R.id.btnGrantWidgetCal)
 
         btnPinWidget.setOnClickListener { requestPinHomeWidget() }
         btnRefreshWidget.setOnClickListener { refreshWidgetWeatherFromUi() }
@@ -1357,6 +1362,14 @@ class MainActivity : AppCompatActivity() {
             } else {
                 refreshWidgetTabUi()
             }
+        }
+
+        btnGrantWidgetCal.setOnClickListener {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.READ_CALENDAR),
+                REQ_CAL_PERM
+            )
         }
     }
 
@@ -1479,6 +1492,16 @@ class MainActivity : AppCompatActivity() {
         tvWidgetBtPerm.text = if (hasBt) "Đã cấp quyền (tên & pin tai nghe / T-P-Hộp)" else "Chưa cấp đủ quyền"
         tvWidgetBtPerm.setTextColor(if (hasBt) okColor else warnColor)
         btnGrantWidgetBt.visibility = if (hasBt) View.GONE else View.VISIBLE
+
+        val hasCal = DeviceCalendarReader.hasCalendarPermission(this)
+        val calHighlight = DeviceCalendarReader.readTodayHighlight(this)
+        tvWidgetCalPerm.text = if (hasCal) {
+            "Đã cấp quyền · ${calHighlight.header}: ${calHighlight.title}"
+        } else {
+            "Chưa cấp quyền (đang tự lật Lễ Tết, Mùng 1 & Rằm)"
+        }
+        tvWidgetCalPerm.setTextColor(if (hasCal) okColor else warnColor)
+        btnGrantWidgetCal.visibility = if (hasCal) View.GONE else View.VISIBLE
     }
 
     private fun refreshWidgetWeatherFromUi() {
@@ -1570,6 +1593,23 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
             }
+            REQ_CAL_PERM -> {
+                val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+                refreshWidgetTabUi()
+                HomeInfoWidgetProvider.updateNow(this)
+                if (granted) {
+                    Toast.makeText(this, "Đã bật hiển thị sinh nhật & sự kiện từ Lịch máy", Toast.LENGTH_SHORT).show()
+                } else if (!ActivityCompat.shouldShowRequestPermissionRationale(
+                        this,
+                        Manifest.permission.READ_CALENDAR
+                    )
+                ) {
+                    showOpenAppPermSettingsDialog(
+                        "Quyền đọc Lịch",
+                        "Hãy mở Cài đặt ứng dụng → Quyền → Lịch → Cho phép để widget tự lật sinh nhật và sự kiện cá nhân trong Lịch máy."
+                    )
+                }
+            }
         }
     }
 
@@ -1594,5 +1634,6 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_OPEN_TAB = "extra_open_tab"
         private const val REQ_LOC_PERM = 4001
         private const val REQ_BT_PERM = 4002
+        private const val REQ_CAL_PERM = 4003
     }
 }

@@ -38,6 +38,7 @@
     <string name="widget_weather_label">Vị trí (Quận/Huyện, Tỉnh/TP) &amp; Thời tiết</string>
     <string name="widget_perm_location_label">Quyền vị trí (tự định vị Quận/Huyện &amp; thời tiết)</string>
     <string name="widget_perm_bt_label">Quyền Thiết bị ở gần (tên &amp; pin 2 tai / hộp sạc)</string>
+    <string name="widget_perm_cal_label">Quyền đọc Lịch (sinh nhật &amp; sự kiện cá nhân)</string>
     <string name="widget_battery_note">Dữ liệu Pin, Tai nghe, RAM và Bộ nhớ cập nhật realtime khi màn hình sáng và tự dừng ngay khi tắt màn hình để không hao pin.</string>
 
     <string name="master_switch_title">Bật đọc thông báo</string>

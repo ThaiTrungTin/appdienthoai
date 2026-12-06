@@ -64,27 +64,75 @@
                 android:layout_marginTop="4dp"
                 android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/wSolarDate"
-                    android:layout_width="wrap_content"
+                <!-- Vertical rolling flip between Today Solar/Lunar & Holiday / Birthday / Event -->
+                <ViewFlipper
+                    android:id="@+id/wDateFlipper"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="Thứ hai · 07/12"
-                    android:textColor="#111827"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
+                    android:autoStart="true"
+                    android:flipInterval="4000"
+                    android:inAnimation="@anim/date_flip_in"
+                    android:outAnimation="@anim/date_flip_out">
 
-                <TextView
-                    android:id="@+id/wLunarDate"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="Âm lịch: 29/10"
-                    android:textColor="#6B7280"
-                    android:textSize="10.5sp" />
+                    <!-- Face 1: Solar & Vietnamese Lunar Date -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/wSolarDate"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Thứ hai · 07/12"
+                            android:textColor="#111827"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/wLunarDate"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="1dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Âm lịch: 29/10"
+                            android:textColor="#6B7280"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <!-- Face 2: Today Holiday / Birthday / Calendar Event / Countdown -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/wEventHeader"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Còn 2 ngày"
+                            android:textColor="#38BDF8"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/wEventTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="1dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Mùng 1/11 Âm lịch"
+                            android:textColor="#111827"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </ViewFlipper>
             </LinearLayout>
         </LinearLayout>
 
@@ -513,10 +561,18 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
+                    <ImageView
+                        android:id="@+id/wHybStorageIcon"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_w_storage_drive" />
+
                     <TextView
                         android:id="@+id/wHybStorageTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="3dp"
                         android:text="Bộ nhớ --%"
                         android:textColor="#111827"
                         android:textSize="10sp"
@@ -563,11 +619,11 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:id="@+id/wHybRamRocket"
-                        android:layout_width="11dp"
-                        android:layout_height="11dp"
+                        android:id="@+id/wHybRamIcon"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_w_rocket" />
+                        android:src="@drawable/ic_w_ram_chip" />
 
                     <TextView
                         android:id="@+id/wHybRamTitle"
@@ -997,10 +1053,18 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
+                    <ImageView
+                        android:id="@+id/wBarStorageIcon"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_w_storage_drive" />
+
                     <TextView
                         android:id="@+id/wStorageTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="3dp"
                         android:text="Bộ nhớ --%"
                         android:textColor="#111827"
                         android:textSize="10sp"
@@ -1051,11 +1115,11 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:id="@+id/wBarRamRocket"
-                        android:layout_width="11dp"
-                        android:layout_height="11dp"
+                        android:id="@+id/wBarRamIcon"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
                         android:contentDescription="@null"
-                        android:src="@drawable/ic_w_rocket" />
+                        android:src="@drawable/ic_w_ram_chip" />
 
                     <TextView
                         android:id="@+id/wRamTitle"

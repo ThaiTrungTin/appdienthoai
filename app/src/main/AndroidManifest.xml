@@ -18,10 +18,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Optional permissions for Home Info Widget (auto-location weather, headset, 1-tap RAM boost) -->
+    <!-- Optional permissions for Home Info Widget (auto-location weather, headset, calendar events, 1-tap RAM boost) -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"
@@ -57,6 +58,11 @@
         <intent>
             <action android:name="android.os.storage.action.MANAGE_STORAGE" />
         </intent>
+        <intent>
+            <action android:name="com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG" />
+        </intent>
+        <package android:name="com.xiaomi.miplay_client" />
+        <package android:name="com.miui.miplay" />
         <package android:name="com.miui.weather2" />
         <package android:name="com.miui.securitycenter" />
         <package android:name="com.miui.cleanmaster" />

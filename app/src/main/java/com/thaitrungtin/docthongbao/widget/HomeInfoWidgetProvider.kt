@@ -29,6 +29,7 @@ import android.widget.TextView
 import android.widget.Toast
 import android.widget.ViewFlipper
 import com.thaitrungtin.docthongbao.R
+import com.thaitrungtin.docthongbao.core.DeviceCalendarReader
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.HeadsetStatus
 import com.thaitrungtin.docthongbao.core.MediaPlaybackSnapshot
@@ -417,7 +418,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.wLocation, theme.primaryColor)
             views.setTextColor(R.id.wCompassDir, theme.secondaryColor)
 
-            // 1. Today Solar + Lunar Date
+            // 1. Today Solar + Lunar Date + Continuous Vertical Flip to Today's Holiday/Birthday/Countdown
             val todayDay = today.get(Calendar.DAY_OF_MONTH)
             val todayMonth = today.get(Calendar.MONTH) + 1
             val todayYear = today.get(Calendar.YEAR)
@@ -433,6 +434,17 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                 )
             )
             views.setTextViewText(R.id.wLunarDate, "Âm lịch: ${todayLunar.formatShort()}")
+
+            val calHighlight = DeviceCalendarReader.readTodayHighlight(context, today)
+            val eventHeaderColor = if (calHighlight.isToday) {
+                if (theme.isDark) WidgetColorPalette.AMBER_DARK else WidgetColorPalette.AMBER_LIGHT
+            } else {
+                if (theme.isDark) WidgetColorPalette.SKY_DARK else WidgetColorPalette.SKY_LIGHT
+            }
+            views.setTextColor(R.id.wEventHeader, eventHeaderColor)
+            views.setTextViewText(R.id.wEventHeader, calHighlight.header)
+            views.setTextColor(R.id.wEventTitle, theme.primaryColor)
+            views.setTextViewText(R.id.wEventTitle, calHighlight.title)
 
             // 2. Animated Day/Night Weather + Right Slot (Active Music Tile OR Wind Compass)
             val mediaSnap = MediaSessionBridge.readSnapshot(context)
@@ -678,6 +690,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
 
             // Storage ON TOP
             val stColor = WidgetColorPalette.storageColor(mem.storagePercent, theme.isDark)
+            views.setInt(R.id.wHybStorageIcon, "setColorFilter", stColor)
             views.setTextColor(R.id.wHybStorageTitle, stColor)
             views.setTextViewText(R.id.wHybStorageTitle, "Bộ nhớ ${mem.storagePercent}%")
             views.setTextColor(R.id.wHybStorageDetail, theme.secondaryColor)
@@ -693,7 +706,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             } else {
                 WidgetColorPalette.ramColor(mem.ramPercent, theme.isDark)
             }
-            views.setInt(R.id.wHybRamRocket, "setColorFilter", ramColor)
+            views.setInt(R.id.wHybRamIcon, "setColorFilter", ramColor)
             views.setTextColor(R.id.wHybRamTitle, ramColor)
             views.setTextViewText(
                 R.id.wHybRamTitle,
@@ -882,6 +895,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             }
 
             val stColor = WidgetColorPalette.storageColor(mem.storagePercent, theme.isDark)
+            views.setInt(R.id.wBarStorageIcon, "setColorFilter", stColor)
             views.setTextColor(R.id.wStorageTitle, stColor)
             views.setTextViewText(R.id.wStorageTitle, "Bộ nhớ ${mem.storagePercent}%")
             views.setTextColor(R.id.wStorageDetail, theme.secondaryColor)
@@ -896,7 +910,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             } else {
                 WidgetColorPalette.ramColor(mem.ramPercent, theme.isDark)
             }
-            views.setInt(R.id.wBarRamRocket, "setColorFilter", ramColor)
+            views.setInt(R.id.wBarRamIcon, "setColorFilter", ramColor)
             views.setTextColor(R.id.wRamTitle, ramColor)
             views.setTextViewText(
                 R.id.wRamTitle,
@@ -949,6 +963,24 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
             root.findViewById<TextView>(R.id.wLunarDate)?.apply {
                 text = "Âm lịch: ${todayLunar.formatShort()}"
                 setTextColor(theme.secondaryColor)
+            }
+
+            val calHighlight = DeviceCalendarReader.readTodayHighlight(context, today)
+            val eventHeaderColor = if (calHighlight.isToday) {
+                if (theme.isDark) WidgetColorPalette.AMBER_DARK else WidgetColorPalette.AMBER_LIGHT
+            } else {
+                if (theme.isDark) WidgetColorPalette.SKY_DARK else WidgetColorPalette.SKY_LIGHT
+            }
+            root.findViewById<TextView>(R.id.wEventHeader)?.apply {
+                text = calHighlight.header
+                setTextColor(eventHeaderColor)
+            }
+            root.findViewById<TextView>(R.id.wEventTitle)?.apply {
+                text = calHighlight.title
+                setTextColor(theme.primaryColor)
+            }
+            root.findViewById<ViewFlipper>(R.id.wDateFlipper)?.apply {
+                if (!isFlipping) startFlipping()
             }
 
             // Animated Weather + Humidity + Active Music OR Wind Compass
@@ -1101,6 +1133,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                         hybOff?.setColorFilter(hsColor)
                     }
 
+                    root.findViewById<ImageView>(R.id.wHybStorageIcon)?.setColorFilter(stColor)
                     root.findViewById<TextView>(R.id.wHybStorageTitle)?.apply {
                         text = "Bộ nhớ ${mem.storagePercent}%"
                         setTextColor(stColor)
@@ -1113,7 +1146,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                         WidgetGraphicRenderer.renderProgressBarBitmap(mem.storagePercent, stColor, theme.trackColor)
                     )
 
-                    root.findViewById<ImageView>(R.id.wHybRamRocket)?.setColorFilter(ramColor)
+                    root.findViewById<ImageView>(R.id.wHybRamIcon)?.setColorFilter(ramColor)
                     root.findViewById<TextView>(R.id.wHybRamTitle)?.apply {
                         text = "RAM ${mem.ramPercent}%"
                         setTextColor(ramColor)
@@ -1259,6 +1292,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                         )
                     }
 
+                    root.findViewById<ImageView>(R.id.wBarStorageIcon)?.setColorFilter(stColor)
                     root.findViewById<TextView>(R.id.wStorageTitle)?.apply {
                         text = "Bộ nhớ ${mem.storagePercent}%"
                         setTextColor(stColor)
@@ -1271,7 +1305,7 @@ class HomeInfoWidgetProvider : AppWidgetProvider() {
                         WidgetGraphicRenderer.renderProgressBarBitmap(mem.storagePercent, stColor, theme.trackColor)
                     )
 
-                    root.findViewById<ImageView>(R.id.wBarRamRocket)?.setColorFilter(ramColor)
+                    root.findViewById<ImageView>(R.id.wBarRamIcon)?.setColorFilter(ramColor)
                     root.findViewById<TextView>(R.id.wRamTitle)?.apply {
                         text = "RAM ${mem.ramPercent}%"
                         setTextColor(ramColor)

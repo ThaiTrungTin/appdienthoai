@@ -2,9 +2,10 @@ package com.thaitrungtin.docthongbao.ui
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.media.AudioManager
-import android.media.MediaRouter
+import android.media.MediaRouter2
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -20,16 +21,24 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
+import com.thaitrungtin.docthongbao.core.MediaSessionBridge
 import com.thaitrungtin.docthongbao.core.WidgetColorPalette
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
 import com.thaitrungtin.docthongbao.widget.HomeInfoWidgetProvider
 import java.util.Calendar
 
 /**
- * Floating audio output switcher launched when tapping the Headset tile on the Widget
- * or the output badge inside MediaPopupActivity.
- * Allows switching between connected Headset and Phone Speaker (via MediaRouter),
- * adjusting live Media volume, or jumping straight into Bluetooth / System Sound settings.
+ * Unified Audio Output Switcher launched identically from BOTH:
+ *  - The outer Widget Headset tile (Hybrid / 4-Rings / Bars)
+ *  - The Headset button inside the Floating Media Player popup
+ *
+ * On Android 14+ (API 34+), invokes the official public MediaRouter2.showSystemOutputSwitcher()
+ * once this foreground Activity gains window focus — opening the real SystemUI / HyperOS output
+ * switcher that switches media routing between Bluetooth headset and Phone Speaker directly!
+ *
+ * If the ROM suppresses the native switcher or on Android < 14, cleanly fades in our themed
+ * fallback Audio Output card with Headset/Speaker status, live Volume SeekBar, System Sound
+ * Panel trigger, and 1-tap Bluetooth settings.
  */
 class AudioOutputPopupActivity : AppCompatActivity() {
 
@@ -54,16 +63,32 @@ class AudioOutputPopupActivity : AppCompatActivity() {
     private lateinit var btnBluetooth: TextView
 
     private lateinit var audioManager: AudioManager
-    private lateinit var mediaRouter: MediaRouter
     private val uiHandler = Handler(Looper.getMainLooper())
+
     private var themeIsDark = true
+    private var attemptedNativeSwitcher = false
+    private var nativeDialogObserved = false
+    private var fallbackRevealed = false
+
+    private val revealFallbackRunnable = Runnable {
+        if (!isDestroyed && !isFinishing && !nativeDialogObserved) {
+            revealFallbackCard()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_audio_output_popup)
 
+        // On Android < 14, check if ROM exports a native output dialog activity first.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            tryLaunchNativeSystemMediaOutput(this)
+        ) {
+            finishWithoutAnim()
+            return
+        }
+
+        setContentView(R.layout.activity_audio_output_popup)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        mediaRouter = getSystemService(Context.MEDIA_ROUTER_SERVICE) as MediaRouter
 
         cardView = findViewById(R.id.audioPopupCard)
         tvTitle = findViewById(R.id.tvAudioPopupTitle)
@@ -97,7 +122,7 @@ class AudioOutputPopupActivity : AppCompatActivity() {
         rowSpeaker.setOnClickListener { onSelectSpeakerOutput() }
 
         btnSystemSound.setOnClickListener {
-            openSystemVolumeOrSoundPanel()
+            openSystemVolumeHudOrPanel()
             finishWithoutAnim()
         }
 
@@ -122,12 +147,79 @@ class AudioOutputPopupActivity : AppCompatActivity() {
 
         applyConfiguredTheme()
         refreshOutputState()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // Keep transparent while probing official Android 14+ System Output Switcher so there is zero flicker.
+            window.setDimAmount(0f)
+            cardView.visibility = View.INVISIBLE
+            cardView.alpha = 0f
+        } else {
+            fallbackRevealed = true
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        if (!::audioManager.isInitialized) return
+
+        if (hasFocus && !attemptedNativeSwitcher) {
+            attemptedNativeSwitcher = true
+            val shown = tryShowOfficialOutputSwitcher()
+            if (shown) {
+                // Wait briefly for SystemUI Output Switcher dialog to take window focus;
+                // if OEM silently ignores the request, reveal our fallback card seamlessly.
+                uiHandler.postDelayed(revealFallbackRunnable, 420L)
+            } else if (tryLaunchNativeSystemMediaOutput(this)) {
+                finishWithoutAnim()
+            } else {
+                revealFallbackCard()
+            }
+        } else if (!hasFocus && attemptedNativeSwitcher && !fallbackRevealed) {
+            // System Output Switcher took window focus! Cancel fallback reveal.
+            nativeDialogObserved = true
+            uiHandler.removeCallbacks(revealFallbackRunnable)
+        } else if (hasFocus && nativeDialogObserved) {
+            // User finished using the native System Output Switcher and dismissed it.
+            HomeInfoWidgetProvider.updateNow(this)
+            finishWithoutAnim()
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        if (!::audioManager.isInitialized) return
         applyConfiguredTheme()
         refreshOutputState()
+    }
+
+    override fun onStop() {
+        uiHandler.removeCallbacks(revealFallbackRunnable)
+        if (nativeDialogObserved && !isFinishing) {
+            finishWithoutAnim()
+        }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        uiHandler.removeCallbacks(revealFallbackRunnable)
+        super.onDestroy()
+    }
+
+    private fun tryShowOfficialOutputSwitcher(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+        return runCatching {
+            MediaRouter2.getInstance(this).showSystemOutputSwitcher()
+        }.getOrDefault(false)
+    }
+
+    private fun revealFallbackCard() {
+        if (fallbackRevealed) return
+        fallbackRevealed = true
+        window.setDimAmount(0.28f)
+        cardView.visibility = View.VISIBLE
+        cardView.alpha = 0f
+        cardView.animate().alpha(1f).setDuration(140L).start()
     }
 
     private fun applyConfiguredTheme() {
@@ -162,12 +254,6 @@ class AudioOutputPopupActivity : AppCompatActivity() {
         val activeColor = if (themeIsDark) WidgetColorPalette.GREEN_DARK else WidgetColorPalette.GREEN_LIGHT
         val speakerColor = if (themeIsDark) WidgetColorPalette.SKY_DARK else WidgetColorPalette.SKY_LIGHT
 
-        val selectedRoute = runCatching {
-            mediaRouter.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_AUDIO)
-        }.getOrNull()
-        val isBtRouteActive = selectedRoute != null && selectedRoute != mediaRouter.defaultRoute
-        val headsetIsActive = hs.connected && (hs.isWired || isBtRouteActive || findBluetoothRoute() == null)
-
         ivHeadsetIcon.setImageResource(if (hs.connected) R.drawable.ic_w_headset else R.drawable.ic_w_headset_off)
         ivHeadsetIcon.setColorFilter(hsColor)
         ivSpeakerIcon.setColorFilter(speakerColor)
@@ -175,17 +261,20 @@ class AudioOutputPopupActivity : AppCompatActivity() {
         if (hs.connected) {
             tvHeadsetName.text = hs.name
             tvHeadsetSub.text = hs.formatCompactBattery()
-            tvHeadsetState.text = if (headsetIsActive) "Đang phát ✓" else "Chọn"
-            tvHeadsetState.setTextColor(if (headsetIsActive) activeColor else hsColor)
+            tvHeadsetState.text = "Đang kết nối"
+            tvHeadsetState.setTextColor(activeColor)
+            tvSpeakerSub.text = "Chạm để chuyển đầu ra sang loa ngoài"
+            tvSpeakerState.text = "Chuyển"
+            tvSpeakerState.setTextColor(speakerColor)
         } else {
             tvHeadsetName.text = "Tai nghe Bluetooth / dây"
             tvHeadsetSub.text = "Chưa kết nối · Chạm để mở Bluetooth"
-            tvHeadsetState.text = ""
+            tvHeadsetState.text = "Mở"
+            tvHeadsetState.setTextColor(hsColor)
+            tvSpeakerSub.text = "Âm thanh đang phát qua loa ngoài thiết bị"
+            tvSpeakerState.text = "Đang phát ✓"
+            tvSpeakerState.setTextColor(activeColor)
         }
-
-        val speakerIsActive = !headsetIsActive
-        tvSpeakerState.text = if (speakerIsActive) "Đang phát ✓" else "Chọn"
-        tvSpeakerState.setTextColor(if (speakerIsActive) activeColor else speakerColor)
 
         val curVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
         val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
@@ -201,60 +290,32 @@ class AudioOutputPopupActivity : AppCompatActivity() {
             finishWithoutAnim()
             return
         }
-        val btRoute = findBluetoothRoute()
-        if (btRoute != null) {
-            runCatching { mediaRouter.selectRoute(MediaRouter.ROUTE_TYPE_LIVE_AUDIO, btRoute) }
-            Toast.makeText(this, "Đang chuyển âm thanh sang ${hs.name}", Toast.LENGTH_SHORT).show()
-            uiHandler.postDelayed({
-                if (!isDestroyed) refreshOutputState()
-            }, 250L)
-        } else {
-            Toast.makeText(this, "Đang phát qua ${hs.name}", Toast.LENGTH_SHORT).show()
-            refreshOutputState()
-        }
+        if (tryShowOfficialOutputSwitcher()) return
+        Toast.makeText(this, "Đang kết nối ${hs.name}", Toast.LENGTH_SHORT).show()
+        finishWithoutAnim()
     }
 
     private fun onSelectSpeakerOutput() {
         val hs = DeviceStatusReader.readHeadsetStatus(this)
         if (!hs.connected) {
-            Toast.makeText(this, "Đang phát qua loa điện thoại", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Âm thanh đã đang phát qua loa điện thoại", Toast.LENGTH_SHORT).show()
+            finishWithoutAnim()
             return
         }
-        val switchedViaRouter = runCatching {
-            mediaRouter.selectRoute(MediaRouter.ROUTE_TYPE_LIVE_AUDIO, mediaRouter.defaultRoute)
-            true
-        }.getOrDefault(false)
-
-        uiHandler.postDelayed({
-            if (isDestroyed) return@postDelayed
-            val nowSelected = runCatching {
-                mediaRouter.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_AUDIO)
-            }.getOrNull()
-            if (switchedViaRouter && nowSelected == mediaRouter.defaultRoute) {
-                Toast.makeText(this, "Đã chuyển sang loa điện thoại", Toast.LENGTH_SHORT).show()
-                refreshOutputState()
-            } else {
-                // HyperOS/Android 14+ restricts third-party A2DP rerouting -> open native System Sound/Output panel
-                Toast.makeText(this, "Chọn đầu ra Loa trong bảng hệ thống", Toast.LENGTH_SHORT).show()
-                openSystemVolumeOrSoundPanel()
-                finishWithoutAnim()
-            }
-        }, 280L)
+        // Retry native Android 14+ output switcher first; if OEM blocks it, jump straight to Bluetooth settings.
+        sendSystemMediaOutputBroadcast(this)
+        Toast.makeText(
+            this,
+            "Chọn thiết bị Bluetooth → tắt Âm thanh phương tiện để phát ra Loa ngoài",
+            Toast.LENGTH_LONG
+        ).show()
+        runCatching { startActivity(HomeInfoWidgetProvider.resolveBluetoothSettingsIntent()) }
+        finishWithoutAnim()
     }
 
-    private fun findBluetoothRoute(): MediaRouter.RouteInfo? {
-        val count = runCatching { mediaRouter.routeCount }.getOrDefault(0)
-        for (i in 0 until count) {
-            val route = runCatching { mediaRouter.getRouteAt(i) }.getOrNull() ?: continue
-            if (route == mediaRouter.defaultRoute) continue
-            if ((route.supportedTypes and MediaRouter.ROUTE_TYPE_LIVE_AUDIO) != 0) {
-                return route
-            }
-        }
-        return null
-    }
-
-    private fun openSystemVolumeOrSoundPanel() {
+    private fun openSystemVolumeHudOrPanel() {
+        if (tryShowOfficialOutputSwitcher()) return
+        sendSystemMediaOutputBroadcast(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val panel = Intent(Settings.Panel.ACTION_VOLUME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val launched = runCatching {
@@ -264,7 +325,11 @@ class AudioOutputPopupActivity : AppCompatActivity() {
             if (launched) return
         }
         runCatching {
-            startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            audioManager.adjustStreamVolume(
+                AudioManager.STREAM_MUSIC,
+                AudioManager.ADJUST_SAME,
+                AudioManager.FLAG_SHOW_UI
+            )
         }
     }
 
@@ -277,5 +342,45 @@ class AudioOutputPopupActivity : AppCompatActivity() {
     private fun finishWithoutAnim() {
         finish()
         overridePendingTransition(0, 0)
+    }
+
+    companion object {
+        private fun isExportedNoPerm(pm: PackageManager, intent: Intent): Boolean {
+            val info = runCatching { pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) }
+                .getOrNull()?.activityInfo ?: return false
+            return info.exported && info.permission == null
+        }
+
+        fun sendSystemMediaOutputBroadcast(context: Context) {
+            val activePkg = MediaSessionBridge.activeMediaPackage(context)
+            val b = Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG").apply {
+                setPackage("com.android.systemui")
+                if (!activePkg.isNullOrBlank()) putExtra("package_name", activePkg)
+            }
+            runCatching { context.sendBroadcast(b) }
+        }
+
+        fun tryLaunchNativeSystemMediaOutput(context: Context): Boolean {
+            val pm = context.packageManager
+            val activePkg = MediaSessionBridge.activeMediaPackage(context)
+            val candidates = listOf(
+                Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG").apply {
+                    if (!activePkg.isNullOrBlank()) putExtra("package_name", activePkg)
+                },
+                Intent("miui.intent.action.MEDIA_OUTPUT"),
+                Intent("com.xiaomi.miplay.action.SHOW_MEDIA_OUTPUT")
+            )
+            for (c in candidates) {
+                c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (isExportedNoPerm(pm, c)) {
+                    val ok = runCatching {
+                        context.startActivity(c)
+                        true
+                    }.getOrDefault(false)
+                    if (ok) return true
+                }
+            }
+            return false
+        }
     }
 }

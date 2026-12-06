@@ -1,6 +1,6 @@
 {
-  "versionCode": 23,
-  "versionName": "2.6.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.6.0.apk",
-  "notes": "- Nâng cấp sóng nhạc trên ô Nhạc lên 8 khung hình nhịp sin ở tốc độ 140ms — chuyển động lên xuống mượt mà gấp gần 3 lần.\n- Chạm vào ô Tai nghe (cả trên Widget lẫn trong thẻ Nhạc nổi) mở thẻ chọn đầu ra âm thanh nhanh (Tai nghe / Loa điện thoại / Thanh âm lượng / nút Cài đặt Bluetooth).\n- Chạm vào Thứ / Ngày / Âm lịch sẽ mở thẳng ứng dụng Lịch của máy; gỡ bỏ hoàn toàn mọi vùng chạm mở vào trung tâm app Đọc Thông Báo.\n- Chỉnh rõ nhãn 'Tăng tốc' khi chạm ô RAM (nằm dưới) và giữ riêng ô Bộ nhớ (nằm trên) cho trình Dọn dẹp bộ nhớ của máy."
+  "versionCode": 24,
+  "versionName": "2.7.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.7.0.apk",
+  "notes": "- Thêm 2 icon mẫu Chip RAM và Ổ đĩa Bộ nhớ ngay trước chữ RAM & Bộ nhớ trên các thanh ngang (chế độ Kết hợp và Thanh ngang), giữ nguyên chế độ 4 Vòng tròn.\n- Hiệu ứng lật dọc liên tục mỗi 4 giây cho khu vực Lịch (Thứ/Ngày Dương & Âm lịch ↔ Lễ Tết Việt Nam, Ngày Mùng 1 & Rằm hàng tháng, cùng Sinh nhật & Sự kiện từ Lịch máy; tự đếm ngược sự kiện/lễ gần nhất vào ngày thường).\n- Bổ sung nút cấp quyền Đọc Lịch 1 chạm ngay trong tab Widget để đồng bộ sinh nhật & lịch cá nhân.\n- Đồng nhất nút Tai nghe ngoài Widget và nút Tai nghe trong thẻ Nhạc nổi: ưu tiên gọi thẳng bảng chọn Đầu ra âm thanh hệ thống chuẩn Android 14/15 (MediaRouter2) giúp chuyển thẳng giữa Tai nghe và Loa điện thoại; tự hiện thẻ dự phòng nếu ROM chặn."
 }
