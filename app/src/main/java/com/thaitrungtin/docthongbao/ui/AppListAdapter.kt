@@ -27,6 +27,8 @@ data class AppRowItem(
     val customAlias: String?,
     val effectivePriority: AppPriority,
     val readModeOverride: ImportantReadMode?,
+    val isBankApp: Boolean,
+    val bankSectionEnabled: Boolean,
     val hasExplicitRule: Boolean,
     val isSystem: Boolean
 )
@@ -73,7 +75,11 @@ class AppListAdapter(
                 ImportantReadMode.TITLE_AND_BODY -> "Đọc đầy đủ"
                 ImportantReadMode.SENDER_MESSAGE -> "Chỉ người gửi"
                 ImportantReadMode.TITLE_ONLY -> "Tiêu đề ngắn"
-                null -> null
+                null -> if (item.isBankApp && item.bankSectionEnabled && item.effectivePriority != AppPriority.MUTED) {
+                    "Theo mục Ngân hàng"
+                } else {
+                    null
+                }
             }
             val parts = buildList {
                 if (modeBadge != null) add(modeBadge)

@@ -128,7 +128,8 @@ class NotificationReaderService : NotificationListenerService() {
         }
 
         val priority = explicitPriority ?: settings.defaultUnlistedPriority
-        if (priority == AppPriority.MUTED) {
+        val explicitlyMuted = explicitPriority == AppPriority.MUTED
+        if (explicitlyMuted) {
             return
         }
 
@@ -156,32 +157,44 @@ class NotificationReaderService : NotificationListenerService() {
         )
 
         val cleanTitle = NotificationFormatter.cleanTitle(rawTitle, spokenAppName)
-        val effectiveReadMode = settings.getEffectiveReadMode(pkg)
+        val perAppOverride = settings.getAppReadModeOverride(pkg)
+        val bankConfig = com.thaitrungtin.docthongbao.core.BankSpeechConfig(
+            enabled = settings.bankSectionEnabled,
+            style = settings.bankReadStyle,
+            onlyIncoming = settings.bankOnlyIncoming,
+            skipPromos = settings.bankSkipPromos
+        )
+
         val speechText = NotificationFormatter.formatSpeech(
             payload = payload,
             priority = priority,
-            importantReadMode = effectiveReadMode
+            importantReadMode = settings.importantReadMode,
+            perAppReadOverride = perAppOverride,
+            bankConfig = bankConfig,
+            explicitlyMuted = false
         ) ?: return
 
-        val isBankLike = effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_SMART ||
-            effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_AMOUNT_ONLY ||
-            effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_AMOUNT_WITH_APP ||
-            com.thaitrungtin.docthongbao.core.BankNotificationParser.looksLikeBankTransaction(
-                pkg, rawTitle, rawText
-            )
+        val isBankTx = com.thaitrungtin.docthongbao.core.BankNotificationParser.looksLikeBankTransaction(
+            pkg, rawTitle, rawText
+        )
+        val isBankLike = (settings.bankSectionEnabled && isBankTx) ||
+            perAppOverride == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_SMART ||
+            perAppOverride == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_AMOUNT_ONLY ||
+            perAppOverride == com.thaitrungtin.docthongbao.data.ImportantReadMode.BANK_AMOUNT_WITH_APP
+
+        val effectivePriorityForLog = if (isBankLike) AppPriority.IMPORTANT else priority
 
         val dedupKey = when {
-            priority == AppPriority.IMPORTANT && isBankLike ->
-                "${rawTitle.orEmpty()}|${rawText.orEmpty()}"
-            priority == AppPriority.IMPORTANT &&
-                effectiveReadMode == com.thaitrungtin.docthongbao.data.ImportantReadMode.TITLE_AND_BODY ->
+            isBankLike -> "${rawTitle.orEmpty()}|${rawText.orEmpty()}"
+            effectivePriorityForLog == AppPriority.IMPORTANT &&
+                (perAppOverride ?: settings.importantReadMode) == com.thaitrungtin.docthongbao.data.ImportantReadMode.TITLE_AND_BODY ->
                 speechText
             else -> cleanTitle
         }
 
         val cooldownMs = settings.cooldownSeconds * 1000L
         val nowElapsed = SystemClock.elapsedRealtime()
-        if (!deduplicator.shouldAllow(pkg, dedupKey, priority, cooldownMs, nowElapsed)) {
+        if (!deduplicator.shouldAllow(pkg, dedupKey, effectivePriorityForLog, cooldownMs, nowElapsed)) {
             return
         }
 
@@ -230,7 +243,7 @@ class NotificationReaderService : NotificationListenerService() {
                         timestampMs = System.currentTimeMillis(),
                         appName = spokenAppName,
                         detail = speechText,
-                        priority = priority,
+                        priority = effectivePriorityForLog,
                         spoken = true,
                         packageName = pkg,
                         rawTitle = rawTitle.orEmpty(),

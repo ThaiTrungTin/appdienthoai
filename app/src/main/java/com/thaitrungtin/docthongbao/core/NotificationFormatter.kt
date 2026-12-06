@@ -1,7 +1,15 @@
 package com.thaitrungtin.docthongbao.core
 
 import com.thaitrungtin.docthongbao.data.AppPriority
+import com.thaitrungtin.docthongbao.data.BankReadStyle
 import com.thaitrungtin.docthongbao.data.ImportantReadMode
+
+data class BankSpeechConfig(
+    val enabled: Boolean = true,
+    val style: BankReadStyle = BankReadStyle.AMOUNT_WITH_APP,
+    val onlyIncoming: Boolean = false,
+    val skipPromos: Boolean = false
+)
 
 data class NotificationPayload(
     val packageName: String,
@@ -64,51 +72,73 @@ object NotificationFormatter {
 
     /**
      * Formats the exact Vietnamese phrase to be spoken aloud.
-     * Returns null if priority is MUTED.
+     * Separates dedicated Bank & E-Wallet transaction rules from general app rules.
+     * Returns null if muted or filtered by bank promo/incoming-only rules.
      */
     fun formatSpeech(
         payload: NotificationPayload,
         priority: AppPriority,
-        importantReadMode: ImportantReadMode
+        importantReadMode: ImportantReadMode,
+        perAppReadOverride: ImportantReadMode? = null,
+        bankConfig: BankSpeechConfig = BankSpeechConfig(),
+        explicitlyMuted: Boolean = false
     ): String? {
-        if (priority == AppPriority.MUTED) return null
+        if (explicitlyMuted) return null
 
         val appName = resolveSpokenAppName(payload.rawAppName, payload.customAlias)
+        val cleanTitle = cleanTitle(payload.title, appName)
+        val cleanBody = cleanBody(payload.text, cleanTitle)
+
+        val isBankApp = BankNotificationParser.isKnownBankPackage(payload.packageName)
+        val isBankTx = BankNotificationParser.looksLikeBankTransaction(
+            payload.packageName,
+            payload.title,
+            payload.text
+        )
+
+        // 1. Dedicated Bank & E-Wallet rule path (completely independent from Zalo / general apps)
+        if (bankConfig.enabled && isBankTx &&
+            perAppReadOverride != ImportantReadMode.TITLE_ONLY &&
+            perAppReadOverride != ImportantReadMode.SENDER_MESSAGE
+        ) {
+            if (bankConfig.onlyIncoming && BankNotificationParser.isDebitTransaction(payload.title, payload.text)) {
+                return null
+            }
+            val effectiveBankStyle = when (perAppReadOverride) {
+                ImportantReadMode.BANK_AMOUNT_ONLY -> BankReadStyle.AMOUNT_ONLY
+                ImportantReadMode.BANK_AMOUNT_WITH_APP -> BankReadStyle.AMOUNT_WITH_APP
+                ImportantReadMode.BANK_SMART -> BankReadStyle.AMOUNT_AND_NOTE
+                ImportantReadMode.TITLE_AND_BODY -> BankReadStyle.FULL_BODY
+                else -> bankConfig.style
+            }
+            return formatByBankStyle(
+                appName = appName,
+                rawTitle = payload.title,
+                rawBody = payload.text,
+                cleanTitle = cleanTitle,
+                cleanBody = cleanBody,
+                style = effectiveBankStyle
+            )
+        }
+
+        // Skip bank/e-wallet promotional spam when bank section is enabled & skipPromos is ON
+        if (bankConfig.enabled && bankConfig.skipPromos && isBankApp && !isBankTx && perAppReadOverride == null) {
+            return null
+        }
+
+        // 2. General apps path (Zalo, Messenger, FPT, etc.)
+        if (priority == AppPriority.MUTED) return null
         if (priority == AppPriority.NORMAL) {
             return "Thông báo từ $appName"
         }
 
-        val cleanTitle = cleanTitle(payload.title, appName)
-        val cleanBody = cleanBody(payload.text, cleanTitle)
-
-        return when (importantReadMode) {
-            ImportantReadMode.SENDER_MESSAGE -> {
-                // Auto-detect bank/e-wallet balance notifications on any Important app so the user
-                // hears a short, clean money alert immediately (no long transfer text, no balance leak).
-                if (BankNotificationParser.looksLikeBankTransaction(
-                        payload.packageName,
-                        payload.title,
-                        payload.text
-                    )
-                ) {
-                    BankNotificationParser.formatBankSpeech(
-                        appName = appName,
-                        rawTitle = payload.title,
-                        rawBody = payload.text,
-                        style = BankNotificationParser.BankStyle.AMOUNT_WITH_APP
-                    ) ?: formatImportantSender(
-                        appName = appName,
-                        cleanTitle = cleanTitle,
-                        isMessaging = isMessagingNotification(payload)
-                    )
-                } else {
-                    formatImportantSender(
-                        appName = appName,
-                        cleanTitle = cleanTitle,
-                        isMessaging = isMessagingNotification(payload)
-                    )
-                }
-            }
+        val effectiveMode = perAppReadOverride ?: importantReadMode
+        return when (effectiveMode) {
+            ImportantReadMode.SENDER_MESSAGE -> formatImportantSender(
+                appName = appName,
+                cleanTitle = cleanTitle,
+                isMessaging = isMessagingNotification(payload)
+            )
             ImportantReadMode.TITLE_ONLY -> {
                 if (cleanTitle.isNotEmpty()) "$appName: $cleanTitle"
                 else "Thông báo từ $appName"
@@ -141,6 +171,32 @@ object NotificationFormatter {
                 cleanTitle = cleanTitle,
                 cleanBody = cleanBody,
                 style = BankNotificationParser.BankStyle.AMOUNT_WITH_APP
+            )
+        }
+    }
+
+    private fun formatByBankStyle(
+        appName: String,
+        rawTitle: String?,
+        rawBody: String?,
+        cleanTitle: String,
+        cleanBody: String,
+        style: BankReadStyle
+    ): String {
+        return when (style) {
+            BankReadStyle.AMOUNT_ONLY -> formatBankMode(
+                appName, rawTitle, rawBody, cleanTitle, cleanBody, BankNotificationParser.BankStyle.AMOUNT_ONLY
+            )
+            BankReadStyle.AMOUNT_WITH_APP -> formatBankMode(
+                appName, rawTitle, rawBody, cleanTitle, cleanBody, BankNotificationParser.BankStyle.AMOUNT_WITH_APP
+            )
+            BankReadStyle.AMOUNT_AND_NOTE -> formatBankMode(
+                appName, rawTitle, rawBody, cleanTitle, cleanBody, BankNotificationParser.BankStyle.AMOUNT_AND_NOTE
+            )
+            BankReadStyle.FULL_BODY -> formatImportantWithBody(
+                appName = appName,
+                cleanTitle = cleanTitle,
+                cleanBody = BankNotificationParser.normalizeCurrencyForTts(cleanBody)
             )
         }
     }

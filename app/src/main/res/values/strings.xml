@@ -44,11 +44,11 @@
 
     <string name="search_apps_hint">Tìm theo tên ứng dụng…</string>
     <string name="filter_all">Tất cả</string>
+    <string name="filter_bank">Ngân hàng</string>
     <string name="filter_important">Q.Trọng</string>
-    <string name="filter_normal">Thường</string>
     <string name="filter_muted">Đã tắt</string>
     <string name="show_system_apps">Hệ thống</string>
-    <string name="apps_tip">Chạm tên ứng dụng để đặt tên đọc ngắn hoặc chọn Chế độ Ngân hàng / Đọc đầy đủ riêng.</string>
+    <string name="apps_tip">Chạm tên ứng dụng để đặt tên đọc ngắn hoặc chọn kiểu đọc riêng.</string>
     <string name="apps_loading">Đang tải danh sách ứng dụng…</string>
     <string name="apps_empty">Không tìm thấy ứng dụng phù hợp.</string>
 
@@ -56,9 +56,22 @@
     <string name="seg_normal">Thường</string>
     <string name="seg_important">Q.Trọng</string>
 
-    <string name="section_rules">Quy tắc đọc</string>
+    <string name="section_bank">Ngân hàng &amp; Ví điện tử</string>
+    <string name="setting_bank_enabled">Tự động đọc biến động số dư</string>
+    <string name="setting_bank_enabled_desc">Áp dụng riêng cho mọi app ngân hàng &amp; ví điện tử (trừ app đã Tắt)</string>
+    <string name="setting_bank_style">Kiểu đọc giao dịch tiền</string>
+    <string name="bank_style_amount_only">Siêu gọn ("Bạn đã nhận 10.000 đồng")</string>
+    <string name="bank_style_with_app">Có tên ngân hàng ("VCB: Bạn đã nhận 10.000 đồng")</string>
+    <string name="bank_style_with_note">Số tiền + nội dung chuyển khoản (ẩn số dư)</string>
+    <string name="bank_style_full">Đọc đầy đủ toàn bộ thông báo</string>
+    <string name="setting_bank_only_in">Chỉ đọc tiền VÀO (bỏ qua khi trừ tiền)</string>
+    <string name="setting_bank_only_in_desc">Chỉ báo khi nhận chuyển khoản, không đọc khi thanh toán hay rút tiền</string>
+    <string name="setting_bank_skip_promos">Bỏ qua tin quảng cáo ngân hàng / ví</string>
+    <string name="setting_bank_skip_promos_desc">Chỉ đọc khi có giao dịch tiền, tránh đọc tin khuyến mãi</string>
+
+    <string name="section_rules">Ứng dụng khác (Zalo, tin nhắn…)</string>
     <string name="setting_default_app">Ứng dụng chưa chọn riêng</string>
-    <string name="setting_default_app_desc">Áp dụng cho các ứng dụng bạn chưa đặt mức ưu tiên</string>
+    <string name="setting_default_app_desc">Áp dụng cho các ứng dụng khác (không phải ngân hàng)</string>
     <string name="default_read_name">Đọc tên app</string>
     <string name="default_ignore">Bỏ qua</string>
 
@@ -66,8 +79,6 @@
     <string name="mode_sender">Người gửi ("Zalo: Nguyễn Văn A vừa gửi tin nhắn")</string>
     <string name="mode_title">Tiêu đề ngắn ("Zalo: Nguyễn Văn A")</string>
     <string name="mode_body">Đọc đầy đủ nội dung (tối đa 450 ký tự)</string>
-    <string name="mode_bank_short">Ngân hàng siêu gọn ("Bạn đã nhận 10.000 đồng")</string>
-    <string name="mode_bank">Ngân hàng + nội dung ("VCB: Bạn đã nhận 10.000 đồng. Nội dung: ...")</string>
 
     <string name="setting_delay">Độ trễ sau tiếng "ting"</string>
     <string name="setting_delay_desc">Đợi chuông thông báo xong rồi mới đọc</string>

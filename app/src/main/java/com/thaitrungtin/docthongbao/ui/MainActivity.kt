@@ -31,6 +31,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.thaitrungtin.docthongbao.BuildConfig
 import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.AppUpdater
+import com.thaitrungtin.docthongbao.core.BankNotificationParser
+import com.thaitrungtin.docthongbao.core.BankSpeechConfig
 import com.thaitrungtin.docthongbao.core.NotificationFormatter
 import com.thaitrungtin.docthongbao.core.NotificationPayload
 import com.thaitrungtin.docthongbao.core.OemSettingsHelper
@@ -42,6 +44,7 @@ import com.thaitrungtin.docthongbao.core.VoiceSpeaker
 import com.thaitrungtin.docthongbao.data.AppPriority
 import com.thaitrungtin.docthongbao.data.AppSettings
 import com.thaitrungtin.docthongbao.data.AudioChannelMode
+import com.thaitrungtin.docthongbao.data.BankReadStyle
 import com.thaitrungtin.docthongbao.data.ImportantReadMode
 import com.thaitrungtin.docthongbao.data.SpeechLogStore
 import com.thaitrungtin.docthongbao.service.NotificationReaderService
@@ -53,7 +56,7 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
 
     private enum class Tab { HOME, APPS, SETTINGS }
-    private enum class AppFilter { ALL, IMPORTANT, NORMAL, MUTED }
+    private enum class AppFilter { ALL, BANK, IMPORTANT, MUTED }
 
     private lateinit var settings: AppSettings
     private lateinit var speaker: VoiceSpeaker
@@ -98,13 +101,20 @@ class MainActivity : AppCompatActivity() {
 
     // Apps views
     private lateinit var chipAll: TextView
+    private lateinit var chipBank: TextView
     private lateinit var chipImportant: TextView
-    private lateinit var chipNormal: TextView
     private lateinit var chipMuted: TextView
     private lateinit var tvAppsState: TextView
     private lateinit var rvApps: RecyclerView
 
-    // Settings views
+    // Settings views — Bank dedicated section
+    private lateinit var swBankEnabled: SwitchCompat
+    private lateinit var bankOptionsContainer: View
+    private lateinit var rgBankStyle: RadioGroup
+    private lateinit var swBankOnlyIn: SwitchCompat
+    private lateinit var swBankSkipPromos: SwitchCompat
+
+    // Settings views — General
     private lateinit var optDefaultNormal: TextView
     private lateinit var optDefaultMuted: TextView
     private lateinit var rgImportantMode: RadioGroup
@@ -298,12 +308,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btnTestBank).setOnClickListener {
-            val previewMode = when (settings.importantReadMode) {
-                ImportantReadMode.BANK_AMOUNT_ONLY,
-                ImportantReadMode.BANK_AMOUNT_WITH_APP,
-                ImportantReadMode.BANK_SMART -> settings.importantReadMode
-                else -> ImportantReadMode.BANK_AMOUNT_ONLY
-            }
             val sample = NotificationFormatter.formatSpeech(
                 payload = NotificationPayload(
                     packageName = "com.VCB",
@@ -314,7 +318,13 @@ class MainActivity : AppCompatActivity() {
                     category = null
                 ),
                 priority = AppPriority.IMPORTANT,
-                importantReadMode = previewMode
+                importantReadMode = settings.importantReadMode,
+                bankConfig = BankSpeechConfig(
+                    enabled = true,
+                    style = settings.bankReadStyle,
+                    onlyIncoming = false,
+                    skipPromos = false
+                )
             ) ?: return@setOnClickListener
             speakPreview(sample)
         }
@@ -332,8 +342,8 @@ class MainActivity : AppCompatActivity() {
         val etSearch = findViewById<EditText>(R.id.etSearchApp)
         val cbSystem = findViewById<CheckBox>(R.id.cbSystemApps)
         chipAll = findViewById(R.id.chipAll)
+        chipBank = findViewById(R.id.chipBank)
         chipImportant = findViewById(R.id.chipImportant)
-        chipNormal = findViewById(R.id.chipNormal)
         chipMuted = findViewById(R.id.chipMuted)
         tvAppsState = findViewById(R.id.tvAppsState)
         rvApps = findViewById(R.id.rvApps)
@@ -365,8 +375,8 @@ class MainActivity : AppCompatActivity() {
         })
 
         chipAll.setOnClickListener { setAppFilter(AppFilter.ALL) }
+        chipBank.setOnClickListener { setAppFilter(AppFilter.BANK) }
         chipImportant.setOnClickListener { setAppFilter(AppFilter.IMPORTANT) }
-        chipNormal.setOnClickListener { setAppFilter(AppFilter.NORMAL) }
         chipMuted.setOnClickListener { setAppFilter(AppFilter.MUTED) }
 
         cbSystem.setOnCheckedChangeListener { _, isChecked ->
@@ -376,6 +386,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindSettingsTab() {
+        swBankEnabled = findViewById(R.id.swBankEnabled)
+        bankOptionsContainer = findViewById(R.id.bankOptionsContainer)
+        rgBankStyle = findViewById(R.id.rgBankStyle)
+        swBankOnlyIn = findViewById(R.id.swBankOnlyIn)
+        swBankSkipPromos = findViewById(R.id.swBankSkipPromos)
+
         optDefaultNormal = findViewById(R.id.optDefaultNormal)
         optDefaultMuted = findViewById(R.id.optDefaultMuted)
         rgImportantMode = findViewById(R.id.rgImportantMode)
@@ -401,6 +417,41 @@ class MainActivity : AppCompatActivity() {
         tvBatteryStatus = findViewById(R.id.tvBatteryStatus)
         tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
 
+        // Bank dedicated section
+        swBankEnabled.isChecked = settings.bankSectionEnabled
+        bankOptionsContainer.visibility = if (settings.bankSectionEnabled) View.VISIBLE else View.GONE
+        swBankEnabled.setOnCheckedChangeListener { _, checked ->
+            settings.bankSectionEnabled = checked
+            bankOptionsContainer.visibility = if (checked) View.VISIBLE else View.GONE
+            refreshFilteredApps()
+            refreshStatusAndSummary()
+        }
+
+        when (settings.bankReadStyle) {
+            BankReadStyle.AMOUNT_ONLY -> rgBankStyle.check(R.id.rbBankAmountOnly)
+            BankReadStyle.AMOUNT_WITH_APP -> rgBankStyle.check(R.id.rbBankWithApp)
+            BankReadStyle.AMOUNT_AND_NOTE -> rgBankStyle.check(R.id.rbBankWithNote)
+            BankReadStyle.FULL_BODY -> rgBankStyle.check(R.id.rbBankFull)
+        }
+        rgBankStyle.setOnCheckedChangeListener { _, checkedId ->
+            settings.bankReadStyle = when (checkedId) {
+                R.id.rbBankWithApp -> BankReadStyle.AMOUNT_WITH_APP
+                R.id.rbBankWithNote -> BankReadStyle.AMOUNT_AND_NOTE
+                R.id.rbBankFull -> BankReadStyle.FULL_BODY
+                else -> BankReadStyle.AMOUNT_ONLY
+            }
+        }
+
+        swBankOnlyIn.isChecked = settings.bankOnlyIncoming
+        swBankOnlyIn.setOnCheckedChangeListener { _, checked ->
+            settings.bankOnlyIncoming = checked
+        }
+
+        swBankSkipPromos.isChecked = settings.bankSkipPromos
+        swBankSkipPromos.setOnCheckedChangeListener { _, checked ->
+            settings.bankSkipPromos = checked
+        }
+
         // Default unlisted rule
         updateDefaultRuleToggle()
         optDefaultNormal.setOnClickListener {
@@ -416,21 +467,16 @@ class MainActivity : AppCompatActivity() {
             refreshStatusAndSummary()
         }
 
-        // Important mode
+        // Important mode (general non-bank apps)
         when (settings.importantReadMode) {
-            ImportantReadMode.SENDER_MESSAGE -> rgImportantMode.check(R.id.rbModeSender)
             ImportantReadMode.TITLE_ONLY -> rgImportantMode.check(R.id.rbModeTitle)
             ImportantReadMode.TITLE_AND_BODY -> rgImportantMode.check(R.id.rbModeBody)
-            ImportantReadMode.BANK_AMOUNT_ONLY,
-            ImportantReadMode.BANK_AMOUNT_WITH_APP -> rgImportantMode.check(R.id.rbModeBankShort)
-            ImportantReadMode.BANK_SMART -> rgImportantMode.check(R.id.rbModeBank)
+            else -> rgImportantMode.check(R.id.rbModeSender)
         }
         rgImportantMode.setOnCheckedChangeListener { _, checkedId ->
             settings.importantReadMode = when (checkedId) {
                 R.id.rbModeTitle -> ImportantReadMode.TITLE_ONLY
                 R.id.rbModeBody -> ImportantReadMode.TITLE_AND_BODY
-                R.id.rbModeBankShort -> ImportantReadMode.BANK_AMOUNT_ONLY
-                R.id.rbModeBank -> ImportantReadMode.BANK_SMART
                 else -> ImportantReadMode.SENDER_MESSAGE
             }
         }
@@ -726,8 +772,8 @@ class MainActivity : AppCompatActivity() {
     private fun setAppFilter(filter: AppFilter) {
         appFilter = filter
         styleChip(chipAll, filter == AppFilter.ALL)
+        styleChip(chipBank, filter == AppFilter.BANK)
         styleChip(chipImportant, filter == AppFilter.IMPORTANT)
-        styleChip(chipNormal, filter == AppFilter.NORMAL)
         styleChip(chipMuted, filter == AppFilter.MUTED)
         refreshFilteredApps()
     }
@@ -758,6 +804,7 @@ class MainActivity : AppCompatActivity() {
                 val alias = settings.getCustomAlias(info.packageName)
                 val spoken = NotificationFormatter.resolveSpokenAppName(info.rawName, alias)
                 val readOverride = settings.getAppReadModeOverride(info.packageName)
+                val isBank = BankNotificationParser.isKnownBankPackage(info.packageName)
                 AppRowItem(
                     packageName = info.packageName,
                     rawName = info.rawName,
@@ -765,6 +812,8 @@ class MainActivity : AppCompatActivity() {
                     customAlias = alias,
                     effectivePriority = effective,
                     readModeOverride = readOverride,
+                    isBankApp = isBank,
+                    bankSectionEnabled = settings.bankSectionEnabled,
                     hasExplicitRule = explicit != null,
                     isSystem = info.isSystem
                 )
@@ -772,8 +821,8 @@ class MainActivity : AppCompatActivity() {
             .filter { row ->
                 when (appFilter) {
                     AppFilter.ALL -> true
+                    AppFilter.BANK -> row.isBankApp
                     AppFilter.IMPORTANT -> row.effectivePriority == AppPriority.IMPORTANT
-                    AppFilter.NORMAL -> row.effectivePriority == AppPriority.NORMAL
                     AppFilter.MUTED -> row.effectivePriority == AppPriority.MUTED
                 }
             }
@@ -829,7 +878,11 @@ class MainActivity : AppCompatActivity() {
         container.addView(input)
 
         val lblMode = TextView(this).apply {
-            text = "Kiểu đọc riêng khi đặt mức Q.Trọng"
+            text = if (item.isBankApp) {
+                "Kiểu đọc riêng cho ngân hàng / ví này"
+            } else {
+                "Kiểu đọc riêng khi đặt mức Q.Trọng"
+            }
             textSize = 12f
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
             layoutParams = LinearLayout.LayoutParams(
@@ -839,15 +892,23 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(lblMode)
 
-        val modeOptions: List<Pair<ImportantReadMode?, String>> = listOf(
-            null to "Theo cài đặt chung",
-            ImportantReadMode.BANK_AMOUNT_ONLY to "Chỉ đọc số tiền (\"Bạn đã nhận 10.000 đồng\")",
-            ImportantReadMode.BANK_AMOUNT_WITH_APP to "Tên ngân hàng + số tiền (\"VCB: Bạn đã nhận 10.000 đồng\")",
-            ImportantReadMode.BANK_SMART to "Ngân hàng + nội dung chuyển khoản (ẩn số dư)",
-            ImportantReadMode.TITLE_AND_BODY to "Đọc đầy đủ toàn bộ nội dung (tối đa 450 ký tự)",
-            ImportantReadMode.SENDER_MESSAGE to "Chỉ đọc người gửi (Zalo, Messenger)",
-            ImportantReadMode.TITLE_ONLY to "Chỉ đọc tiêu đề ngắn"
-        )
+        val modeOptions: List<Pair<ImportantReadMode?, String>> = if (item.isBankApp) {
+            listOf(
+                null to "Theo cài đặt mục Ngân hàng & Ví",
+                ImportantReadMode.BANK_AMOUNT_ONLY to "Siêu gọn (\"Bạn đã nhận 10.000 đồng\")",
+                ImportantReadMode.BANK_AMOUNT_WITH_APP to "Có tên ngân hàng (\"VCB: Bạn đã nhận 10.000 đồng\")",
+                ImportantReadMode.BANK_SMART to "Số tiền + nội dung chuyển khoản (ẩn số dư)",
+                ImportantReadMode.TITLE_AND_BODY to "Đọc đầy đủ toàn bộ thông báo"
+            )
+        } else {
+            listOf(
+                null to "Theo cài đặt chung",
+                ImportantReadMode.SENDER_MESSAGE to "Chỉ đọc người gửi (Zalo, Messenger)",
+                ImportantReadMode.TITLE_ONLY to "Chỉ đọc tiêu đề ngắn",
+                ImportantReadMode.TITLE_AND_BODY to "Đọc đầy đủ nội dung (tối đa 450 ký tự)",
+                ImportantReadMode.BANK_AMOUNT_ONLY to "Chỉ đọc số tiền (nếu là ngân hàng / ví chưa nhận diện)"
+            )
+        }
 
         val radioGroup = RadioGroup(this).apply {
             orientation = RadioGroup.VERTICAL

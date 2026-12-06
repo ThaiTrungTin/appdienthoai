@@ -81,6 +81,25 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_KEEP_ALIVE_FGS, true)
         set(value) = prefs.edit().putBoolean(KEY_KEEP_ALIVE_FGS, value).apply()
 
+    // Dedicated settings for Bank & E-Wallet transaction notifications (separate from general apps)
+    var bankSectionEnabled: Boolean
+        get() = prefs.getBoolean(KEY_BANK_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_BANK_ENABLED, value).apply()
+
+    var bankReadStyle: BankReadStyle
+        get() = BankReadStyle.fromCode(
+            prefs.getInt(KEY_BANK_READ_STYLE, BankReadStyle.AMOUNT_ONLY.code)
+        )
+        set(value) = prefs.edit().putInt(KEY_BANK_READ_STYLE, value.code).apply()
+
+    var bankOnlyIncoming: Boolean
+        get() = prefs.getBoolean(KEY_BANK_ONLY_INCOMING, false)
+        set(value) = prefs.edit().putBoolean(KEY_BANK_ONLY_INCOMING, value).apply()
+
+    var bankSkipPromos: Boolean
+        get() = prefs.getBoolean(KEY_BANK_SKIP_PROMOS, true)
+        set(value) = prefs.edit().putBoolean(KEY_BANK_SKIP_PROMOS, value).apply()
+
     /**
      * Seeds sensible initial defaults once (e.g., pre-marks Zalo as Important if installed)
      * without ever overwriting user choices later.
@@ -173,6 +192,10 @@ class AppSettings(context: Context) {
         private const val KEY_QUIET_START_MIN = "quiet_start_min"
         private const val KEY_QUIET_END_MIN = "quiet_end_min"
         private const val KEY_KEEP_ALIVE_FGS = "keep_alive_foreground"
+        private const val KEY_BANK_ENABLED = "bank_section_enabled"
+        private const val KEY_BANK_READ_STYLE = "bank_read_style"
+        private const val KEY_BANK_ONLY_INCOMING = "bank_only_incoming"
+        private const val KEY_BANK_SKIP_PROMOS = "bank_skip_promos"
         private const val PREFIX_PRIORITY = "prio_"
         private const val PREFIX_ALIAS = "alias_"
         private const val PREFIX_READ_MODE = "readmode_"

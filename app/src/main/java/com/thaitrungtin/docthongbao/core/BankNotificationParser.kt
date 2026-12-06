@@ -174,8 +174,26 @@ object BankNotificationParser {
 
     private const val MAX_NOTE_CHARS = 120
 
-    private enum class Direction { CREDIT, DEBIT, UNKNOWN }
+    enum class Direction { CREDIT, DEBIT, UNKNOWN }
     private data class ParsedAmount(val direction: Direction, val digits: String)
+
+    fun isCreditTransaction(rawTitle: String?, rawBody: String?): Boolean {
+        val amount = extractAmount(
+            rawTitle?.trim().orEmpty(),
+            rawBody?.trim().orEmpty(),
+            allowLooseCurrency = true
+        ) ?: return false
+        return amount.direction == Direction.CREDIT
+    }
+
+    fun isDebitTransaction(rawTitle: String?, rawBody: String?): Boolean {
+        val amount = extractAmount(
+            rawTitle?.trim().orEmpty(),
+            rawBody?.trim().orEmpty(),
+            allowLooseCurrency = true
+        ) ?: return false
+        return amount.direction == Direction.DEBIT
+    }
 
     fun isKnownBankPackage(packageName: String): Boolean {
         if (packageName in BANK_PACKAGES) return true
