@@ -31,6 +31,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.thaitrungtin.docthongbao.R
+import com.thaitrungtin.docthongbao.core.AutoDismissEvaluator
+import com.thaitrungtin.docthongbao.core.AutoDismissInput
 import com.thaitrungtin.docthongbao.core.DeliveryTrackerStore
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.FilterInput
@@ -72,6 +74,9 @@ class NotificationReaderService : NotificationListenerService() {
     private val pendingTasks: MutableSet<Runnable> =
         Collections.newSetFromMap(ConcurrentHashMap())
     private val pendingTasksByKey = ConcurrentHashMap<String, Runnable>()
+    private val autoDismissTasksByKey = ConcurrentHashMap<String, Runnable>()
+    private val autoDismissedKeys: MutableSet<String> =
+        Collections.newSetFromMap(ConcurrentHashMap())
 
     private var widgetReceiverRegistered = false
     private var lastWidgetBatPercent = -1
@@ -241,6 +246,8 @@ class NotificationReaderService : NotificationListenerService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!settings.masterEnabled) {
             cancelPendingTasks()
+        }
+        if (!hasActiveListenerFeature(settings)) {
             stopKeepAliveForeground()
             return START_NOT_STICKY
         }
@@ -265,7 +272,8 @@ class NotificationReaderService : NotificationListenerService() {
         super.onListenerDisconnected()
         setConnected(false)
         cancelPendingTasks()
-        if (settings.masterEnabled && hasNotificationAccess(this)) {
+        cancelAutoDismissTasks()
+        if (hasActiveListenerFeature(settings) && hasNotificationAccess(this)) {
             runCatching {
                 requestRebind(ComponentName(this, NotificationReaderService::class.java))
             }
@@ -275,7 +283,7 @@ class NotificationReaderService : NotificationListenerService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         // When user swipes the app away from Recents, ask Android to keep/rebind the listener.
-        if (settings.masterEnabled && hasNotificationAccess(this)) {
+        if (hasActiveListenerFeature(settings) && hasNotificationAccess(this)) {
             syncKeepAliveState()
             runCatching {
                 requestRebind(ComponentName(this, NotificationReaderService::class.java))
@@ -287,6 +295,7 @@ class NotificationReaderService : NotificationListenerService() {
         if (activeInstance === this) activeInstance = null
         setConnected(false)
         cancelPendingTasks()
+        cancelAutoDismissTasks()
         mainHandler.removeCallbacks(delayedWidgetRefresh)
         stopRealtimeWidgetTicker()
         MediaSessionBridge.removeListener(mediaWidgetListener)
@@ -335,17 +344,24 @@ class NotificationReaderService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         val key = sbn?.key ?: return
+        autoDismissTasksByKey.remove(key)?.let { mainHandler.removeCallbacks(it) }
+        val wasAutoDismissed = autoDismissedKeys.remove(key)
+
         DeliveryTrackerStore.onNotificationRemoved(key)
         UnreadNotifStore.onRemoved(key)
         if (sbn.packageName != packageName) {
             HyperIslandBridge.syncNow(this)
         }
-        val pending = pendingTasksByKey.remove(key)
-        if (pending != null) {
-            pendingTasks.remove(pending)
-            mainHandler.removeCallbacks(pending)
+        // Only cancel pending/active TTS when the user or source app cleared the notification,
+        // NOT when our own Auto-Dismiss timer cleared it from the status bar.
+        if (!wasAutoDismissed) {
+            val pending = pendingTasksByKey.remove(key)
+            if (pending != null) {
+                pendingTasks.remove(pending)
+                mainHandler.removeCallbacks(pending)
+            }
+            speaker.stopIfTagMatches(key)
         }
-        speaker.stopIfTagMatches(key)
     }
 
     private fun seedActiveNotificationsForIsland() {
@@ -430,6 +446,8 @@ class NotificationReaderService : NotificationListenerService() {
         if (sbn.packageName != packageName && (deliveryChanged || unreadEntry != null)) {
             HyperIslandBridge.syncNow(this)
         }
+        // Auto-dismiss runs independently of TTS master toggle (so users can mute voice & still auto-clear spam)
+        scheduleAutoDismissIfNeeded(sbn)
         if (!settings.masterEnabled) return
 
         val pkg = sbn.packageName ?: return
@@ -616,8 +634,83 @@ class NotificationReaderService : NotificationListenerService() {
         }
     }
 
+    private fun scheduleAutoDismissIfNeeded(sbn: StatusBarNotification) {
+        val key = sbn.key ?: return
+        val pkg = sbn.packageName ?: return
+        val notification = sbn.notification ?: return
+
+        // Cancel any previous timer for this key (resets timer on notification updates)
+        autoDismissTasksByKey.remove(key)?.let { mainHandler.removeCallbacks(it) }
+
+        val extras = notification.extras
+        val isOngoing = sbn.isOngoing || (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
+        val isForegroundService = (notification.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0
+        val isGroupSummary = (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+        val progressMax = extras?.getInt(Notification.EXTRA_PROGRESS_MAX, 0) ?: 0
+        val progressIndeterminate =
+            extras?.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false) ?: false
+
+        val input = AutoDismissInput(
+            packageName = pkg,
+            ownPackageName = packageName,
+            globalSeconds = settings.autoDismissSeconds,
+            perAppOverrideSeconds = settings.getAppAutoDismissSecondsOverride(pkg),
+            globalOnlyUnlocked = settings.autoDismissOnlyUnlocked,
+            perAppOnlyUnlockedOverride = settings.getAppAutoDismissOnlyUnlockedOverride(pkg),
+            isPhoneUnlocked = isPhoneUnlockedNow(),
+            isClearable = sbn.isClearable,
+            isOngoing = isOngoing,
+            isForegroundService = isForegroundService,
+            isGroupSummary = isGroupSummary,
+            hasProgress = progressMax > 0 || progressIndeterminate,
+            category = notification.category
+        )
+        val delayMs = AutoDismissEvaluator.resolveDelayMs(input) ?: return
+
+        val task = object : Runnable {
+            override fun run() {
+                autoDismissTasksByKey.remove(key, this)
+                // Re-evaluate live settings and lock state right before dismissing so locking
+                // the phone or turning off the setting mid-countdown preserves the notification.
+                val liveDelay = AutoDismissEvaluator.resolveDelayMs(
+                    input.copy(
+                        globalSeconds = settings.autoDismissSeconds,
+                        perAppOverrideSeconds = settings.getAppAutoDismissSecondsOverride(pkg),
+                        globalOnlyUnlocked = settings.autoDismissOnlyUnlocked,
+                        perAppOnlyUnlockedOverride = settings.getAppAutoDismissOnlyUnlockedOverride(pkg),
+                        isPhoneUnlocked = isPhoneUnlockedNow()
+                    )
+                )
+                if (liveDelay == null) return
+
+                autoDismissedKeys.add(key)
+                mainHandler.postDelayed({ autoDismissedKeys.remove(key) }, 5_000L)
+                runCatching { cancelNotification(key) }
+            }
+        }
+
+        autoDismissTasksByKey[key] = task
+        mainHandler.postDelayed(task, delayMs)
+    }
+
+    private fun cancelAutoDismissTasks() {
+        val copy = autoDismissTasksByKey.values.toList()
+        autoDismissTasksByKey.clear()
+        autoDismissedKeys.clear()
+        for (task in copy) {
+            mainHandler.removeCallbacks(task)
+        }
+    }
+
+    private fun isPhoneUnlockedNow(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        // Treat lit lock screen (e.g. woken by a call or notification) as LOCKED, not unlocked.
+        return pm.isInteractive && !km.isKeyguardLocked
+    }
+
     private fun syncKeepAliveState() {
-        val shouldKeepAlive = settings.masterEnabled &&
+        val shouldKeepAlive = hasActiveListenerFeature(settings) &&
             settings.keepAliveForeground &&
             hasNotificationAccess(this)
 
@@ -751,10 +844,7 @@ class NotificationReaderService : NotificationListenerService() {
         val isDndActive = filter != NotificationManager.INTERRUPTION_FILTER_ALL &&
             filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
 
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-        // Treat lit lock screen (e.g. woken by a call or notification) as LOCKED, not unlocked.
-        val isPhoneUnlocked = pm.isInteractive && !km.isKeyguardLocked
+        val isPhoneUnlocked = isPhoneUnlockedNow()
 
         val cal = Calendar.getInstance()
         val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
@@ -862,6 +952,9 @@ class NotificationReaderService : NotificationListenerService() {
             }
         }
 
+        private fun hasActiveListenerFeature(settings: AppSettings): Boolean =
+            settings.masterEnabled || settings.hasAnyActiveAutoDismissRule()
+
         /**
          * Called from MainActivity or QuickToggleTileService to apply keep-alive / master toggle
          * immediately and prompt Android to rebind the listener if needed.
@@ -869,9 +962,10 @@ class NotificationReaderService : NotificationListenerService() {
         fun syncServiceFromUi(context: Context) {
             val settings = AppSettings(context)
             val hasAccess = hasNotificationAccess(context)
+            val hasFeature = hasActiveListenerFeature(settings)
             val intent = Intent(context, NotificationReaderService::class.java)
 
-            if (settings.masterEnabled && settings.keepAliveForeground && hasAccess) {
+            if (hasFeature && settings.keepAliveForeground && hasAccess) {
                 val live = activeInstance
                 if (live != null) {
                     live.syncKeepAliveState()
@@ -886,7 +980,7 @@ class NotificationReaderService : NotificationListenerService() {
                 runCatching { context.stopService(intent) }
             }
 
-            if (settings.masterEnabled && hasAccess && !isConnected) {
+            if (hasFeature && hasAccess && !isConnected) {
                 runCatching {
                     requestRebind(ComponentName(context, NotificationReaderService::class.java))
                 }

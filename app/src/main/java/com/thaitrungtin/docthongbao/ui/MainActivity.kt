@@ -42,6 +42,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.thaitrungtin.docthongbao.BuildConfig
 import com.thaitrungtin.docthongbao.R
 import com.thaitrungtin.docthongbao.core.AppUpdater
+import com.thaitrungtin.docthongbao.core.AutoDismissEvaluator
 import com.thaitrungtin.docthongbao.core.BankNotificationParser
 import com.thaitrungtin.docthongbao.core.BankSpeechConfig
 import com.thaitrungtin.docthongbao.core.DeviceCalendarReader
@@ -257,6 +258,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvDelayValue: TextView
     private lateinit var sbDelay: SeekBar
     private lateinit var tvCooldownValue: TextView
+    private lateinit var tvAutoDismissDesc: TextView
+    private lateinit var tvAutoDismissValue: TextView
+    private lateinit var swAutoDismissOnlyUnlocked: SwitchCompat
     private lateinit var tvRateValue: TextView
     private lateinit var sbRate: SeekBar
     private lateinit var tvPitchValue: TextView
@@ -352,6 +356,7 @@ class MainActivity : AppCompatActivity() {
             AppNetBlockVpnService.startOrRefresh(this)
         }
         refreshNetBlockUi()
+        updateAutoDismissUi()
         refreshStatusAndSummary()
         renderRecentLogs()
         if (appsLoaded) {
@@ -756,6 +761,9 @@ class MainActivity : AppCompatActivity() {
         tvDelayValue = findViewById(R.id.tvDelayValue)
         sbDelay = findViewById(R.id.sbDelay)
         tvCooldownValue = findViewById(R.id.tvCooldownValue)
+        tvAutoDismissDesc = findViewById(R.id.tvAutoDismissDesc)
+        tvAutoDismissValue = findViewById(R.id.tvAutoDismissValue)
+        swAutoDismissOnlyUnlocked = findViewById(R.id.swAutoDismissOnlyUnlocked)
         tvRateValue = findViewById(R.id.tvRateValue)
         sbRate = findViewById(R.id.sbRate)
         tvPitchValue = findViewById(R.id.tvPitchValue)
@@ -853,6 +861,14 @@ class MainActivity : AppCompatActivity() {
         // Cooldown selector
         updateCooldownLabel()
         findViewById<View>(R.id.rowCooldown).setOnClickListener { showCooldownDialog() }
+
+        // Auto-dismiss notifications (global timer + lockscreen guard)
+        updateAutoDismissUi()
+        findViewById<View>(R.id.rowAutoDismiss).setOnClickListener { showAutoDismissDialog() }
+        swAutoDismissOnlyUnlocked.isChecked = settings.autoDismissOnlyUnlocked
+        swAutoDismissOnlyUnlocked.setOnCheckedChangeListener { _, checked ->
+            settings.autoDismissOnlyUnlocked = checked
+        }
 
         // Speech rate seekbar: 0..18 => 0.70 .. 1.60 (step 0.05)
         sbRate.progress = (((settings.speechRate - 0.70f) / 0.05f) + 0.5f).toInt().coerceIn(0, 18)
@@ -1226,6 +1242,8 @@ class MainActivity : AppCompatActivity() {
         val isNetBlocked = settings.isNetBlocked(info.packageName)
         val isProtected = NetBlockPolicy.isProtectedPackage(info.packageName, packageName)
         val vpnActive = AppNetBlockVpnService.isRunning || settings.netBlockEnabled
+        val autoDismissSec = settings.getAppAutoDismissSecondsOverride(info.packageName)
+        val autoDismissUnlocked = settings.getAppAutoDismissOnlyUnlockedOverride(info.packageName)
         return AppRowItem(
             packageName = info.packageName,
             rawName = info.rawName,
@@ -1240,7 +1258,9 @@ class MainActivity : AppCompatActivity() {
             isSystem = info.isSystem,
             isNetBlocked = isNetBlocked,
             isNetBlockProtected = isProtected,
-            isNetBlockVpnActive = vpnActive
+            isNetBlockVpnActive = vpnActive,
+            autoDismissOverride = autoDismissSec,
+            autoDismissOnlyUnlockedOverride = autoDismissUnlocked
         )
     }
 
@@ -1258,6 +1278,37 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Đóng", null)
             .show()
+    }
+
+    private fun showAutoDismissDialog() {
+        val values = AutoDismissEvaluator.PRESET_SECONDS
+        val labels = values.map { AutoDismissEvaluator.formatSecondsLabel(it) }.toTypedArray()
+        val currentIdx = values.indexOf(settings.autoDismissSeconds).coerceAtLeast(0)
+
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.setting_auto_dismiss))
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                settings.autoDismissSeconds = values[which]
+                updateAutoDismissUi()
+                NotificationReaderService.syncServiceFromUi(this)
+                dialog.dismiss()
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
+    private fun updateAutoDismissUi() {
+        tvAutoDismissValue.text = AutoDismissEvaluator.formatSecondsLabel(settings.autoDismissSeconds)
+        val overrideCount = settings.countAppsWithAutoDismissOverride()
+        val baseDesc = getString(R.string.setting_auto_dismiss_desc)
+        tvAutoDismissDesc.text = if (overrideCount > 0) {
+            "$baseDesc · Đang có $overrideCount app chỉnh riêng"
+        } else {
+            baseDesc
+        }
+        if (swAutoDismissOnlyUnlocked.isChecked != settings.autoDismissOnlyUnlocked) {
+            swAutoDismissOnlyUnlocked.isChecked = settings.autoDismissOnlyUnlocked
+        }
     }
 
     private fun updateDefaultRuleToggle() {

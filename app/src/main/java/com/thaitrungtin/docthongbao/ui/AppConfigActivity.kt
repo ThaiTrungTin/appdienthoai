@@ -15,11 +15,13 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.thaitrungtin.docthongbao.R
+import com.thaitrungtin.docthongbao.core.AutoDismissEvaluator
 import com.thaitrungtin.docthongbao.core.BankNotificationParser
 import com.thaitrungtin.docthongbao.core.BankSpeechConfig
 import com.thaitrungtin.docthongbao.core.NotificationFormatter
@@ -33,6 +35,7 @@ import com.thaitrungtin.docthongbao.data.BankReadStyle
 import com.thaitrungtin.docthongbao.data.ImportantReadMode
 import com.thaitrungtin.docthongbao.data.ScreenCondition
 import com.thaitrungtin.docthongbao.data.TriStateOverride
+import com.thaitrungtin.docthongbao.service.NotificationReaderService
 import java.util.Locale
 
 class AppConfigActivity : AppCompatActivity() {
@@ -58,6 +61,9 @@ class AppConfigActivity : AppCompatActivity() {
     private var quietOverride: TriStateOverride = TriStateOverride.INHERIT
     private var delayOverride: Long? = null
 
+    private var autoDismissSecOverride: Int? = null
+    private var autoDismissOnlyUnlockedOverride: TriStateOverride = TriStateOverride.INHERIT
+
     // Views
     private lateinit var aliasSectionContainer: View
     private lateinit var etAlias: EditText
@@ -66,6 +72,14 @@ class AppConfigActivity : AppCompatActivity() {
     private lateinit var cfgPrioMuted: TextView
     private lateinit var cfgPrioNormal: TextView
     private lateinit var cfgPrioImportant: TextView
+
+    private lateinit var rowCfgAutoDismiss: View
+    private lateinit var tagAutoDismissSource: TextView
+    private lateinit var tvCfgAutoDismissValue: TextView
+    private lateinit var cfgAutoDismissScreenRow: View
+    private lateinit var tagAutoDismissScreenSource: TextView
+    private lateinit var cfgAutoDismissUnlockedOnly: TextView
+    private lateinit var cfgAutoDismissAlways: TextView
 
     private lateinit var readModeHeaderRow: View
     private lateinit var tvSectionReadMode: TextView
@@ -128,6 +142,7 @@ class AppConfigActivity : AppCompatActivity() {
         loadInitialState()
         bindHeader()
         bindBasicSection()
+        bindAutoDismissSection()
         bindReadModesSection()
         bindConditionsSection()
         bindBottomBar()
@@ -159,6 +174,9 @@ class AppConfigActivity : AppCompatActivity() {
         hpOverride = cond.onlyHeadphones
         quietOverride = cond.respectQuietHours
         delayOverride = cond.delayMsOverride
+
+        autoDismissSecOverride = settings.getAppAutoDismissSecondsOverride(targetPackage)
+        autoDismissOnlyUnlockedOverride = settings.getAppAutoDismissOnlyUnlockedOverride(targetPackage)
     }
 
     private fun resolveGlobalDefaultReadMode(): ImportantReadMode {
@@ -196,6 +214,8 @@ class AppConfigActivity : AppCompatActivity() {
             hpOverride = TriStateOverride.INHERIT
             quietOverride = TriStateOverride.INHERIT
             delayOverride = null
+            autoDismissSecOverride = null
+            autoDismissOnlyUnlockedOverride = TriStateOverride.INHERIT
             renderAll()
         }
     }
@@ -239,6 +259,68 @@ class AppConfigActivity : AppCompatActivity() {
             if (!isAliasSectionEnabled()) return@setOnClickListener
             speakSample("Thông báo từ ${currentSpokenName()}")
         }
+    }
+
+    private fun bindAutoDismissSection() {
+        rowCfgAutoDismiss = findViewById(R.id.rowCfgAutoDismiss)
+        tagAutoDismissSource = findViewById(R.id.tagAutoDismissSource)
+        tvCfgAutoDismissValue = findViewById(R.id.tvCfgAutoDismissValue)
+        cfgAutoDismissScreenRow = findViewById(R.id.cfgAutoDismissScreenRow)
+        tagAutoDismissScreenSource = findViewById(R.id.tagAutoDismissScreenSource)
+        cfgAutoDismissUnlockedOnly = findViewById(R.id.cfgAutoDismissUnlockedOnly)
+        cfgAutoDismissAlways = findViewById(R.id.cfgAutoDismissAlways)
+
+        rowCfgAutoDismiss.setOnClickListener { showAppAutoDismissDialog() }
+
+        cfgAutoDismissUnlockedOnly.setOnClickListener {
+            val effSec = AutoDismissEvaluator.resolveEffectiveSeconds(settings.autoDismissSeconds, autoDismissSecOverride)
+            if (effSec <= 0) return@setOnClickListener
+            autoDismissOnlyUnlockedOverride = if (settings.autoDismissOnlyUnlocked) {
+                TriStateOverride.INHERIT
+            } else {
+                TriStateOverride.FORCE_ON
+            }
+            renderAutoDismiss()
+        }
+
+        cfgAutoDismissAlways.setOnClickListener {
+            val effSec = AutoDismissEvaluator.resolveEffectiveSeconds(settings.autoDismissSeconds, autoDismissSecOverride)
+            if (effSec <= 0) return@setOnClickListener
+            autoDismissOnlyUnlockedOverride = if (!settings.autoDismissOnlyUnlocked) {
+                TriStateOverride.INHERIT
+            } else {
+                TriStateOverride.FORCE_OFF
+            }
+            renderAutoDismiss()
+        }
+    }
+
+    private fun showAppAutoDismissDialog() {
+        val globalLabel = AutoDismissEvaluator.formatSecondsLabel(settings.autoDismissSeconds)
+        val presetsPositive = AutoDismissEvaluator.PRESET_SECONDS.filter { it > 0 }
+        val values: List<Int?> = buildList {
+            add(null)
+            add(0)
+            addAll(presetsPositive)
+        }
+        val labels: Array<String> = values.map { sec ->
+            when {
+                sec == null -> "Theo cài đặt chung ($globalLabel)"
+                sec <= 0 -> "Không gạt (luôn giữ thông báo)"
+                else -> "$sec giây"
+            }
+        }.toTypedArray()
+
+        val currentIdx = values.indexOf(autoDismissSecOverride).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.cfg_auto_dismiss_label))
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                autoDismissSecOverride = values[which]
+                renderAutoDismiss()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
     }
 
     private fun bindReadModesSection() {
@@ -455,17 +537,56 @@ class AppConfigActivity : AppCompatActivity() {
                 delayMsOverride = delayOverride
             )
         )
+        settings.setAppAutoDismissSecondsOverride(targetPackage, autoDismissSecOverride)
+        settings.setAppAutoDismissOnlyUnlockedOverride(targetPackage, autoDismissOnlyUnlockedOverride)
+        NotificationReaderService.syncServiceFromUi(this)
         setResult(RESULT_OK)
         finish()
     }
 
     private fun renderAll() {
         renderPriority()
+        renderAutoDismiss()
         renderPreviews()
         renderReadModes()
         renderConditions()
         renderDelay()
         applySectionEnabledStates()
+    }
+
+    private fun renderAutoDismiss() {
+        tvCfgAutoDismissValue.text = AutoDismissEvaluator.formatPerAppLabel(
+            autoDismissSecOverride,
+            settings.autoDismissSeconds
+        )
+        styleSourceTag(tagAutoDismissSource, overridden = autoDismissSecOverride != null)
+
+        val effSeconds = AutoDismissEvaluator.resolveEffectiveSeconds(
+            settings.autoDismissSeconds,
+            autoDismissSecOverride
+        )
+        val screenActive = effSeconds > 0
+        setSectionInteractive(cfgAutoDismissScreenRow, screenActive)
+
+        val textPrimary = ContextCompat.getColor(this, R.color.text_primary)
+        val textSecondary = ContextCompat.getColor(this, R.color.text_secondary)
+        val effOnlyUnlocked = AutoDismissEvaluator.resolveEffectiveOnlyUnlocked(
+            settings.autoDismissOnlyUnlocked,
+            autoDismissOnlyUnlockedOverride
+        )
+        styleSeg(cfgAutoDismissUnlockedOnly, effOnlyUnlocked, R.drawable.bg_segment_active, textPrimary, textSecondary)
+        styleSeg(cfgAutoDismissAlways, !effOnlyUnlocked, R.drawable.bg_segment_active, textPrimary, textSecondary)
+
+        if (!screenActive) {
+            tagAutoDismissScreenSource.text = "Đang tắt"
+            tagAutoDismissScreenSource.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+            tagAutoDismissScreenSource.setTypeface(null, Typeface.NORMAL)
+        } else {
+            styleSourceTag(
+                tagAutoDismissScreenSource,
+                overridden = autoDismissOnlyUnlockedOverride != TriStateOverride.INHERIT
+            )
+        }
     }
 
     private fun isAliasSectionEnabled(): Boolean = currentPriority != AppPriority.MUTED

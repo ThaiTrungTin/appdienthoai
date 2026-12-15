@@ -1436,4 +1436,98 @@ class NotificationCoreTest {
             NetBlockPolicy.formatBlockedSummary(listOf("Messenger", "Telegram", "WhatsApp", "Zalo"))
         )
     }
+
+    @Test
+    fun autoDismissEvaluatorHandlesGlobalPerAppLockStateAndSafetyGuards() {
+        val ownPkg = "com.thaitrungtin.docthongbao"
+        val base = AutoDismissInput(
+            packageName = "com.shopee.vn",
+            ownPackageName = ownPkg,
+            globalSeconds = 0,
+            perAppOverrideSeconds = null,
+            globalOnlyUnlocked = true,
+            perAppOnlyUnlockedOverride = TriStateOverride.INHERIT,
+            isPhoneUnlocked = true,
+            isClearable = true,
+            isOngoing = false,
+            isForegroundService = false,
+            isGroupSummary = false,
+            hasProgress = false,
+            category = null
+        )
+
+        // 1. Global OFF + no per-app override -> null (disabled)
+        assertNull(AutoDismissEvaluator.resolveDelayMs(base))
+
+        // 2. Global OFF + per-app override 5s -> auto-dismisses Shopee after 5000ms when unlocked
+        assertEquals(5_000L, AutoDismissEvaluator.resolveDelayMs(base.copy(perAppOverrideSeconds = 5)))
+
+        // 3. Global 10s + per-app override 0 (protect Zalo/Outlook/Bank) -> null (never dismiss!)
+        assertNull(
+            AutoDismissEvaluator.resolveDelayMs(
+                base.copy(
+                    packageName = "com.zing.zalo",
+                    globalSeconds = 10,
+                    perAppOverrideSeconds = 0
+                )
+            )
+        )
+
+        // 4. Global 10s + onlyUnlocked=true -> unlocked dismisses, locked preserves notification
+        val globalOn = base.copy(globalSeconds = 10, globalOnlyUnlocked = true)
+        assertEquals(10_000L, AutoDismissEvaluator.resolveDelayMs(globalOn.copy(isPhoneUnlocked = true)))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(isPhoneUnlocked = false)))
+
+        // 5. Global onlyUnlocked=false OR per-app override FORCE_OFF -> also dismisses while locked
+        assertEquals(
+            10_000L,
+            AutoDismissEvaluator.resolveDelayMs(globalOn.copy(globalOnlyUnlocked = false, isPhoneUnlocked = false))
+        )
+        assertEquals(
+            10_000L,
+            AutoDismissEvaluator.resolveDelayMs(
+                globalOn.copy(
+                    isPhoneUnlocked = false,
+                    perAppOnlyUnlockedOverride = TriStateOverride.FORCE_OFF
+                )
+            )
+        )
+
+        // 6. Per-app FORCE_ON protects notification on lockscreen even when global allows lockscreen dismiss
+        assertNull(
+            AutoDismissEvaluator.resolveDelayMs(
+                globalOn.copy(
+                    globalOnlyUnlocked = false,
+                    isPhoneUnlocked = false,
+                    perAppOnlyUnlockedOverride = TriStateOverride.FORCE_ON
+                )
+            )
+        )
+
+        // 7. Strict safety guards: ongoing, non-clearable, foreground service, group summary,
+        //    progress bars, calls, alarms, media, navigation, and protected system/own packages
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(isClearable = false)))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(isOngoing = true)))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(isForegroundService = true)))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(isGroupSummary = true)))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(hasProgress = true)))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(category = "call")))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(category = "alarm")))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(category = "transport")))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(category = "navigation")))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(packageName = ownPkg)))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(packageName = "com.android.systemui")))
+        assertNull(AutoDismissEvaluator.resolveDelayMs(globalOn.copy(packageName = "com.google.android.dialer")))
+
+        // 8. Formatting helpers
+        assertEquals("Tắt", AutoDismissEvaluator.formatSecondsLabel(0))
+        assertEquals("5 giây", AutoDismissEvaluator.formatSecondsLabel(5))
+        assertEquals("Theo chung (Tắt)", AutoDismissEvaluator.formatPerAppLabel(null, 0))
+        assertEquals("Theo chung (10 giây)", AutoDismissEvaluator.formatPerAppLabel(null, 10))
+        assertEquals("Không gạt (giữ lại)", AutoDismissEvaluator.formatPerAppLabel(0, 10))
+        assertEquals("15 giây", AutoDismissEvaluator.formatPerAppLabel(15, 0))
+        assertNull(AutoDismissEvaluator.formatPerAppBadge(null))
+        assertEquals("Giữ t.báo", AutoDismissEvaluator.formatPerAppBadge(0))
+        assertEquals("Tự gạt 5s", AutoDismissEvaluator.formatPerAppBadge(5))
+    }
 }

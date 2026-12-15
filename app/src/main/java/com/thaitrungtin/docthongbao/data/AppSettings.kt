@@ -136,6 +136,69 @@ class AppSettings(context: Context) {
         prefs.edit().putStringSet(KEY_NET_BLOCK_PACKAGES, clean).apply()
     }
 
+    // Auto-Dismiss Notifications ("Tự gạt thông báo sau X giây") — global & per-app
+    var autoDismissSeconds: Int
+        get() = prefs.getInt(KEY_AUTO_DISMISS_SEC, 0).coerceIn(0, 300)
+        set(value) = prefs.edit().putInt(KEY_AUTO_DISMISS_SEC, value.coerceIn(0, 300)).apply()
+
+    var autoDismissOnlyUnlocked: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_DISMISS_ONLY_UNLOCKED, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_DISMISS_ONLY_UNLOCKED, value).apply()
+
+    /**
+     * Per-app auto-dismiss override:
+     * - `null`: follow global [autoDismissSeconds]
+     * - `0`: explicitly never auto-dismiss (protect this app's notifications)
+     * - `> 0`: auto-dismiss after this many seconds (even if global is OFF)
+     */
+    fun getAppAutoDismissSecondsOverride(packageName: String): Int? {
+        val key = appAutoDismissSecKey(packageName)
+        if (!prefs.contains(key)) return null
+        return prefs.getInt(key, 0).coerceIn(0, 300)
+    }
+
+    fun setAppAutoDismissSecondsOverride(packageName: String, seconds: Int?) {
+        val editor = prefs.edit()
+        if (seconds == null) {
+            editor.remove(appAutoDismissSecKey(packageName))
+        } else {
+            editor.putInt(appAutoDismissSecKey(packageName), seconds.coerceIn(0, 300))
+        }
+        editor.apply()
+    }
+
+    fun getAppAutoDismissOnlyUnlockedOverride(packageName: String): TriStateOverride {
+        return TriStateOverride.fromCode(
+            prefs.getInt(appAutoDismissUnlockedKey(packageName), TriStateOverride.INHERIT.code)
+        )
+    }
+
+    fun setAppAutoDismissOnlyUnlockedOverride(packageName: String, value: TriStateOverride) {
+        val editor = prefs.edit()
+        putTriState(editor, appAutoDismissUnlockedKey(packageName), value)
+        editor.apply()
+    }
+
+    fun countAppsWithAutoDismissOverride(): Int {
+        val pkgs = HashSet<String>()
+        for (key in prefs.all.keys) {
+            when {
+                key.startsWith(PREFIX_APP_AUTO_DISMISS_SEC) ->
+                    pkgs.add(key.removePrefix(PREFIX_APP_AUTO_DISMISS_SEC))
+                key.startsWith(PREFIX_APP_AUTO_DISMISS_UNLOCKED) ->
+                    pkgs.add(key.removePrefix(PREFIX_APP_AUTO_DISMISS_UNLOCKED))
+            }
+        }
+        return pkgs.size
+    }
+
+    fun hasAnyActiveAutoDismissRule(): Boolean {
+        if (autoDismissSeconds > 0) return true
+        return prefs.all.entries.any { (key, value) ->
+            key.startsWith(PREFIX_APP_AUTO_DISMISS_SEC) && (value as? Int ?: 0) > 0
+        }
+    }
+
     /**
      * Ensures default unlisted apps are muted (user explicitly opts in per app)
      * while preserving any per-app rules the user already configured.
@@ -266,6 +329,8 @@ class AppSettings(context: Context) {
             .remove(appHeadphonesKey(packageName))
             .remove(appQuietKey(packageName))
             .remove(appDelayKey(packageName))
+            .remove(appAutoDismissSecKey(packageName))
+            .remove(appAutoDismissUnlockedKey(packageName))
             .apply()
     }
 
@@ -286,6 +351,8 @@ class AppSettings(context: Context) {
     private fun appHeadphonesKey(packageName: String) = "${PREFIX_APP_HEADPHONES}$packageName"
     private fun appQuietKey(packageName: String) = "${PREFIX_APP_QUIET}$packageName"
     private fun appDelayKey(packageName: String) = "${PREFIX_APP_DELAY}$packageName"
+    private fun appAutoDismissSecKey(packageName: String) = "${PREFIX_APP_AUTO_DISMISS_SEC}$packageName"
+    private fun appAutoDismissUnlockedKey(packageName: String) = "${PREFIX_APP_AUTO_DISMISS_UNLOCKED}$packageName"
 
     companion object {
         private const val PREF_NAME = "doc_thong_bao_prefs"
@@ -313,6 +380,8 @@ class AppSettings(context: Context) {
         private const val KEY_BANK_SKIP_PROMOS = "bank_skip_promos"
         private const val KEY_NET_BLOCK_ENABLED = "net_block_enabled"
         private const val KEY_NET_BLOCK_PACKAGES = "net_block_packages"
+        private const val KEY_AUTO_DISMISS_SEC = "auto_dismiss_seconds"
+        private const val KEY_AUTO_DISMISS_ONLY_UNLOCKED = "auto_dismiss_only_unlocked"
         private const val PREFIX_PRIORITY = "prio_"
         private const val PREFIX_ALIAS = "alias_"
         private const val PREFIX_READ_MODE = "readmode_"
@@ -322,5 +391,7 @@ class AppSettings(context: Context) {
         private const val PREFIX_APP_HEADPHONES = "apphp_"
         private const val PREFIX_APP_QUIET = "appqt_"
         private const val PREFIX_APP_DELAY = "appdly_"
+        private const val PREFIX_APP_AUTO_DISMISS_SEC = "appadsec_"
+        private const val PREFIX_APP_AUTO_DISMISS_UNLOCKED = "appadulk_"
     }
 }

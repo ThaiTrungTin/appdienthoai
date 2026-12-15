@@ -1,6 +1,6 @@
 {
-  "versionCode": 37,
-  "versionName": "2.17.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.17.0.apk",
-  "notes": "- Tính năng mới: Chặn mạng ứng dụng 1 chạm (Chế độ Ẩn thân — VPN cục bộ 100% trên máy, không qua máy chủ ngoài). Vào tab Ứng dụng → chạm biểu tượng Wi-Fi bên cạnh Messenger, Zalo hoặc bất kỳ app nào để ngắt hoàn toàn Wi-Fi & 4G/5G (chặn cả IPv4, IPv6 và DNS) của riêng app đó trong khi Google FCM & mọi app khác vẫn chạy 100% tốc độ gốc! Kèm nút bật/tắt nhanh ở tab Chính, thông báo trạng thái và nút Chặn mạng trên Trung tâm điều khiển.\n- Trả lại nền kính mờ đẹp (#B30B1220) cho thẻ Đảo bung ra khi bạn chọn chế độ Trong suốt (còn chế độ Tối vẫn giữ nền đen đặc 100% #FF000000 không nhìn xuyên phía sau).\n- Nâng cấp nhận diện Màn hình chính bằng đúng tên gói cửa sổ đang mở để ngoài Màn hình chính tuyệt đối không bung đè thêm lớp Widget lên Widget sẵn có, còn khi vào Facebook/YouTube/TikTok bấm vẫn mở Widget mượt mà."
+  "versionCode": 38,
+  "versionName": "2.18.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.18.0.apk",
+  "notes": "- Tính năng mới: Tự gạt thông báo sau X giây (3 / 5 / 10 / 15 / 30 / 60 giây) với đầy đủ 2 luồng cài đặt:\n  1. Chỉnh chung + ngoại lệ từng app: Vào tab Cài đặt → Tự gạt thông báo để đặt thời gian chung, đồng thời vào tab Ứng dụng → chạm tên bất kỳ app nào để đặt thời gian riêng (hoạt động cả khi đã tắt đọc giọng app đó, ví dụ Shopee/TikTok tự gạt 5s) hoặc chọn 'Không gạt (giữ lại)' cho Zalo, Outlook, Ngân hàng.\n  2. Chọn điều kiện màn hình: Công tắc 'Chỉ tự gạt khi đang mở khóa màn hình' (mặc định BẬT để giữ nguyên thông báo lúc khóa màn hình, hoặc tắt để tự gạt cả lúc khóa màn hình — có thể chỉnh riêng từng app).\n- An toàn tuyệt đối: Luôn giữ nguyên cuộc gọi, báo thức, tải xuống, điều hướng, trình phát nhạc, dịch vụ nền; tự kiểm tra lại trạng thái khóa màn hình trước khi gạt và không bao giờ cắt ngang giọng đọc đang phát."
 }

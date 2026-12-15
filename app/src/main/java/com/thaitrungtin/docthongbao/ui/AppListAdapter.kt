@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.thaitrungtin.docthongbao.R
+import com.thaitrungtin.docthongbao.core.AutoDismissEvaluator
 import com.thaitrungtin.docthongbao.data.AppConditionOverrides
 import com.thaitrungtin.docthongbao.data.AppPriority
 import com.thaitrungtin.docthongbao.data.ImportantReadMode
@@ -37,7 +38,9 @@ data class AppRowItem(
     val isSystem: Boolean,
     val isNetBlocked: Boolean = false,
     val isNetBlockProtected: Boolean = false,
-    val isNetBlockVpnActive: Boolean = false
+    val isNetBlockVpnActive: Boolean = false,
+    val autoDismissOverride: Int? = null,
+    val autoDismissOnlyUnlockedOverride: TriStateOverride = TriStateOverride.INHERIT
 )
 
 class AppListAdapter(
@@ -108,15 +111,25 @@ class AppListAdapter(
                 item.conditionOverrides.delayMsOverride != null
             ).count { it }
 
+            val autoDismissBadge = AutoDismissEvaluator.formatPerAppBadge(item.autoDismissOverride)
+                ?: when (item.autoDismissOnlyUnlockedOverride) {
+                    TriStateOverride.FORCE_OFF -> "Gạt cả khóa MH"
+                    TriStateOverride.FORCE_ON -> "Gạt khi mở khóa"
+                    TriStateOverride.INHERIT -> null
+                }
+            val hasAutoDismissOverride = item.autoDismissOverride != null ||
+                item.autoDismissOnlyUnlockedOverride != TriStateOverride.INHERIT
+
             val parts = buildList {
                 if (item.isNetBlocked) {
                     add(if (item.isNetBlockVpnActive) "Đang chặn mạng" else "Đã chọn chặn mạng")
                 }
+                if (autoDismissBadge != null) add(autoDismissBadge)
                 if (modeBadge != null) add(modeBadge)
                 if (screenTag != null) add(screenTag)
                 if (otherOverrideCount > 0) add("+$otherOverrideCount ngoại lệ")
                 if (!item.customAlias.isNullOrEmpty()) add("Gốc: ${item.rawName}")
-                else if (!item.hasExplicitRule && !item.conditionOverrides.hasAnyOverride() && !item.isNetBlocked) add("Theo mặc định")
+                else if (!item.hasExplicitRule && !item.conditionOverrides.hasAnyOverride() && !item.isNetBlocked && !hasAutoDismissOverride) add("Theo mặc định")
             }
             val subtitle = parts.joinToString(" · ")
             if (subtitle.isEmpty()) {

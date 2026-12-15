@@ -146,6 +146,18 @@
     <string name="setting_cooldown">Chống đọc lặp</string>
     <string name="setting_cooldown_desc">Bỏ qua thông báo trùng liên tiếp trong khoảng thời gian này</string>
 
+    <string name="section_auto_dismiss">Tự gạt thông báo (Thanh trạng thái)</string>
+    <string name="setting_auto_dismiss">Tự gạt thông báo sau</string>
+    <string name="setting_auto_dismiss_desc">Tự ẩn thông báo khỏi thanh trạng thái sau X giây · Luôn giữ cuộc gọi, báo thức, tải xuống · Chỉnh riêng từng app ở tab Ứng dụng</string>
+    <string name="setting_auto_dismiss_only_unlocked">Chỉ tự gạt khi đang mở khóa màn hình</string>
+    <string name="setting_auto_dismiss_only_unlocked_desc">Bật: giữ nguyên thông báo khi khóa màn hình · Tắt: tự gạt cả lúc đang khóa màn hình</string>
+    <string name="cfg_section_auto_dismiss">Tự gạt thông báo (Hoạt động cả khi tắt đọc giọng)</string>
+    <string name="cfg_auto_dismiss_label">Tự gạt sau</string>
+    <string name="cfg_auto_dismiss_desc">Chọn thời gian riêng hoặc chọn Không gạt để luôn giữ thông báo của app này</string>
+    <string name="cfg_auto_dismiss_screen_label">Điều kiện màn hình khi tự gạt</string>
+    <string name="ov_auto_dismiss_unlocked">Chỉ khi mở khóa</string>
+    <string name="ov_auto_dismiss_always">Cả lúc khóa MH</string>
+
     <string name="section_voice">Giọng nói</string>
     <string name="setting_rate">Tốc độ đọc</string>
     <string name="setting_pitch">Cao độ giọng</string>
