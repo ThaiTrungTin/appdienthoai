@@ -197,6 +197,34 @@
                 android:value="true" />
         </service>
 
+        <service
+            android:name=".service.NetBlockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_net_blocked"
+            android:label="@string/netblock_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <service
+            android:name=".service.AppNetBlockVpnService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:label="@string/netblock_vpn_session"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local-only per-app network firewall using VpnService to block Wi-Fi/cellular traffic for user-selected apps while keeping FCM push delivery active" />
+        </service>
+
         <receiver
             android:name=".service.BootRebindReceiver"
             android:directBootAware="false"

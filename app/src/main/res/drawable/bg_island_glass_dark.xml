@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <!-- 100% solid opaque pitch black for floating Island card over apps so nothing behind bleeds through -->
-    <solid android:color="#FF000000" />
+    <!-- Frosted translucent dark glass for Transparent theme when Island card opens over any app -->
+    <solid android:color="#B30B1220" />
     <stroke
         android:width="1dp"
         android:color="#33FFFFFF" />

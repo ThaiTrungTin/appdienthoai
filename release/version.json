@@ -1,6 +1,6 @@
 {
-  "versionCode": 35,
-  "versionName": "2.16.1",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.16.1.apk",
-  "notes": "- Sửa triệt để lỗi ở Màn hình chính vẫn bung trùng Widget đè lên nhau: kiểm tra trực tiếp cửa sổ ứng dụng đang hoạt động ngay thời điểm bấm viên thuốc (hỗ trợ cả cử chỉ vuốt về Home & mở khóa thẳng ra Home trên HyperOS 3) nên ngoài Màn hình chính và Màn hình khóa tuyệt đối không bung đè Widget, còn vào Facebook/YouTube/TikTok bấm vẫn mở Widget ngay!\n- Chế độ Tối thành ĐEN HOÀN TOÀN (#FF000000, đặc 100% không nhìn xuyên phía sau) cho cả Widget màn hình chính, thẻ Đảo bung ra khi mở trong app, và hỗ trợ kéo độ đậm nền Màn hình khóa lên tới 100% đen tuyệt đối."
+  "versionCode": 37,
+  "versionName": "2.17.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.17.0.apk",
+  "notes": "- Tính năng mới: Chặn mạng ứng dụng 1 chạm (Chế độ Ẩn thân — VPN cục bộ 100% trên máy, không qua máy chủ ngoài). Vào tab Ứng dụng → chạm biểu tượng Wi-Fi bên cạnh Messenger, Zalo hoặc bất kỳ app nào để ngắt hoàn toàn Wi-Fi & 4G/5G (chặn cả IPv4, IPv6 và DNS) của riêng app đó trong khi Google FCM & mọi app khác vẫn chạy 100% tốc độ gốc! Kèm nút bật/tắt nhanh ở tab Chính, thông báo trạng thái và nút Chặn mạng trên Trung tâm điều khiển.\n- Trả lại nền kính mờ đẹp (#B30B1220) cho thẻ Đảo bung ra khi bạn chọn chế độ Trong suốt (còn chế độ Tối vẫn giữ nền đen đặc 100% #FF000000 không nhìn xuyên phía sau).\n- Nâng cấp nhận diện Màn hình chính bằng đúng tên gói cửa sổ đang mở để ngoài Màn hình chính tuyệt đối không bung đè thêm lớp Widget lên Widget sẵn có, còn khi vào Facebook/YouTube/TikTok bấm vẫn mở Widget mượt mà."
 }

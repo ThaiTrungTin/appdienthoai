@@ -83,7 +83,18 @@ class IslandAccessibilityService : AccessibilityService() {
             .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
             .sortedByDescending { it.layer }
 
-        val topWin = appWindows.firstOrNull { it.isActive } ?: appWindows.firstOrNull()
+        val topWin = appWindows.firstOrNull { it.isFocused }
+            ?: appWindows.firstOrNull { it.isActive }
+            ?: appWindows.firstOrNull()
+
+        // 1. Most reliable: exact package name of the top-most visible app window (launcher vs Facebook/YouTube...)
+        val rootPkg = runCatching { topWin?.root?.packageName?.toString()?.trim() }.getOrNull()
+        if (!rootPkg.isNullOrEmpty() && rootPkg != packageName && !isIgnoredTransientPackage(rootPkg)) {
+            lastForegroundPkg = rootPkg
+            return rootPkg in homeLauncherPackages
+        }
+
+        // 2. Fallback: window title
         val topTitle = topWin?.title?.toString()?.trim().orEmpty()
         if (topTitle.isNotEmpty()) {
             val lower = topTitle.lowercase(Locale.ROOT)

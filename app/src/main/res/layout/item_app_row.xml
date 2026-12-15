@@ -54,6 +54,19 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
+        <!-- 1-tap Wi-Fi / 4G Per-App Network Block Toggle -->
+        <ImageView
+            android:id="@+id/btnAppNetBlock"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="6dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/netblock_title"
+            android:focusable="true"
+            android:padding="6dp"
+            android:src="@drawable/ic_net_online" />
+
         <!-- Clean 3-state text selector: Tắt | Thường | Q.Trọng -->
         <LinearLayout
             android:layout_width="wrap_content"

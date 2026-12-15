@@ -110,6 +110,32 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_BANK_SKIP_PROMOS, true)
         set(value) = prefs.edit().putBoolean(KEY_BANK_SKIP_PROMOS, value).apply()
 
+    // Per-app Local VPN Network Blocker ("Chặn mạng / Ẩn thân") settings
+    var netBlockEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NET_BLOCK_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_NET_BLOCK_ENABLED, value).apply()
+
+    fun getNetBlockedPackages(): Set<String> {
+        val stored = prefs.getStringSet(KEY_NET_BLOCK_PACKAGES, null) ?: return emptySet()
+        return stored.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun isNetBlocked(packageName: String): Boolean =
+        packageName in getNetBlockedPackages()
+
+    fun setNetBlocked(packageName: String, blocked: Boolean) {
+        val pkg = packageName.trim()
+        if (pkg.isEmpty()) return
+        val next = HashSet<String>(getNetBlockedPackages())
+        if (blocked) next.add(pkg) else next.remove(pkg)
+        prefs.edit().putStringSet(KEY_NET_BLOCK_PACKAGES, next).apply()
+    }
+
+    fun setNetBlockedPackages(packages: Set<String>) {
+        val clean = packages.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        prefs.edit().putStringSet(KEY_NET_BLOCK_PACKAGES, clean).apply()
+    }
+
     /**
      * Ensures default unlisted apps are muted (user explicitly opts in per app)
      * while preserving any per-app rules the user already configured.
@@ -285,6 +311,8 @@ class AppSettings(context: Context) {
         private const val KEY_BANK_READ_STYLE = "bank_read_style"
         private const val KEY_BANK_ONLY_INCOMING = "bank_only_incoming"
         private const val KEY_BANK_SKIP_PROMOS = "bank_skip_promos"
+        private const val KEY_NET_BLOCK_ENABLED = "net_block_enabled"
+        private const val KEY_NET_BLOCK_PACKAGES = "net_block_packages"
         private const val PREFIX_PRIORITY = "prio_"
         private const val PREFIX_ALIAS = "alias_"
         private const val PREFIX_READ_MODE = "readmode_"

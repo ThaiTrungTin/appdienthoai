@@ -29,6 +29,7 @@ import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
@@ -46,6 +47,7 @@ import com.thaitrungtin.docthongbao.core.BankSpeechConfig
 import com.thaitrungtin.docthongbao.core.DeviceCalendarReader
 import com.thaitrungtin.docthongbao.core.DeviceStatusReader
 import com.thaitrungtin.docthongbao.core.HyperIslandBridge
+import com.thaitrungtin.docthongbao.core.NetBlockPolicy
 import com.thaitrungtin.docthongbao.core.NotificationFormatter
 import com.thaitrungtin.docthongbao.core.NotificationPayload
 import com.thaitrungtin.docthongbao.core.OemSettingsHelper
@@ -68,6 +70,7 @@ import com.thaitrungtin.docthongbao.data.WidgetLayoutStyle
 import com.thaitrungtin.docthongbao.data.WidgetPrefs
 import com.thaitrungtin.docthongbao.data.WidgetThemeStyle
 import com.thaitrungtin.docthongbao.island.IslandOverlayManager
+import com.thaitrungtin.docthongbao.service.AppNetBlockVpnService
 import com.thaitrungtin.docthongbao.service.NotificationReaderService
 import com.thaitrungtin.docthongbao.service.QuickToggleTileService
 import com.thaitrungtin.docthongbao.widget.HomeInfoWidgetProvider
@@ -80,7 +83,7 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
 
     private enum class Tab { HOME, APPS, WIDGET, SETTINGS }
-    private enum class AppFilter { ALL, ENABLED, BANK, IMPORTANT, MUTED }
+    private enum class AppFilter { ALL, ENABLED, NET_BLOCKED, BANK, IMPORTANT, MUTED }
 
     private lateinit var settings: AppSettings
     private lateinit var widgetPrefs: WidgetPrefs
@@ -193,18 +196,52 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGrantPerm: TextView
     private lateinit var tvTtsStatus: TextView
     private lateinit var btnOpenTtsHome: TextView
+    private lateinit var tvHomeNetBlockStatus: TextView
+    private lateinit var swHomeNetBlock: SwitchCompat
     private lateinit var tvRuleSummary: TextView
     private lateinit var tvRecentEmpty: TextView
     private lateinit var recentLogList: LinearLayout
 
     // Apps views
+    private lateinit var tvAppsNetBlockStatus: TextView
+    private lateinit var swAppsNetBlock: SwitchCompat
     private lateinit var chipAll: TextView
     private lateinit var chipEnabled: TextView
+    private lateinit var chipNetBlocked: TextView
     private lateinit var chipBank: TextView
     private lateinit var chipImportant: TextView
     private lateinit var chipMuted: TextView
     private lateinit var tvAppsState: TextView
     private lateinit var rvApps: RecyclerView
+    private var syncingNetBlockSwitches = false
+
+    private val vpnConsentLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            settings.netBlockEnabled = true
+            val started = AppNetBlockVpnService.startOrRefresh(this)
+            if (started) {
+                Toast.makeText(
+                    this,
+                    "Đã bật Chặn mạng cục bộ (chỉ ngắt mạng các app đã chọn · FCM vẫn hoạt động)",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        } else {
+            settings.netBlockEnabled = false
+            Toast.makeText(this, "Bạn chưa cấp quyền VPN cục bộ để chặn mạng ứng dụng", Toast.LENGTH_SHORT).show()
+        }
+        refreshNetBlockUi()
+        if (appsLoaded) refreshFilteredApps(rebuildFilter = false)
+    }
+
+    private val netBlockStateListener: (Boolean) -> Unit = {
+        runOnUiThread {
+            refreshNetBlockUi()
+            if (appsLoaded) refreshFilteredApps(rebuildFilter = false)
+        }
+    }
 
     // Settings views — Bank dedicated section
     private lateinit var swBankEnabled: SwitchCompat
@@ -282,8 +319,13 @@ class MainActivity : AppCompatActivity() {
         SpeechLogStore.addListener(logListener)
         NotificationReaderService.addConnectionListener(connectionListener)
         QuickToggleTileService.addMasterStateListener(masterTileListener)
+        AppNetBlockVpnService.addStateListener(netBlockStateListener)
 
-        val initialTab = if (intent?.getStringExtra(EXTRA_OPEN_TAB) == "widget") Tab.WIDGET else Tab.HOME
+        val initialTab = when (intent?.getStringExtra(EXTRA_OPEN_TAB)) {
+            "widget" -> Tab.WIDGET
+            "apps" -> Tab.APPS
+            else -> Tab.HOME
+        }
         switchTab(initialTab)
         probeTtsStatus()
         loadInstalledAppsAsync()
@@ -292,8 +334,9 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getStringExtra(EXTRA_OPEN_TAB) == "widget") {
-            switchTab(Tab.WIDGET)
+        when (intent.getStringExtra(EXTRA_OPEN_TAB)) {
+            "widget" -> switchTab(Tab.WIDGET)
+            "apps" -> switchTab(Tab.APPS)
         }
     }
 
@@ -305,6 +348,10 @@ class MainActivity : AppCompatActivity() {
         }
         NotificationReaderService.syncServiceFromUi(this)
         QuickToggleTileService.requestSync(this)
+        if (settings.netBlockEnabled && settings.getNetBlockedPackages().isNotEmpty() && !AppNetBlockVpnService.isRunning) {
+            AppNetBlockVpnService.startOrRefresh(this)
+        }
+        refreshNetBlockUi()
         refreshStatusAndSummary()
         renderRecentLogs()
         if (appsLoaded) {
@@ -339,6 +386,7 @@ class MainActivity : AppCompatActivity() {
         SpeechLogStore.removeListener(logListener)
         NotificationReaderService.removeConnectionListener(connectionListener)
         QuickToggleTileService.removeMasterStateListener(masterTileListener)
+        AppNetBlockVpnService.removeStateListener(netBlockStateListener)
         bgExecutor.shutdownNow()
         updateExecutor.shutdownNow()
         super.onDestroy()
@@ -434,9 +482,22 @@ class MainActivity : AppCompatActivity() {
         btnGrantPerm = findViewById(R.id.btnGrantPerm)
         tvTtsStatus = findViewById(R.id.tvTtsStatus)
         btnOpenTtsHome = findViewById(R.id.btnOpenTtsHome)
+        tvHomeNetBlockStatus = findViewById(R.id.tvHomeNetBlockStatus)
+        swHomeNetBlock = findViewById(R.id.swHomeNetBlock)
         tvRuleSummary = findViewById(R.id.tvRuleSummary)
         tvRecentEmpty = findViewById(R.id.tvRecentEmpty)
         recentLogList = findViewById(R.id.recentLogList)
+
+        findViewById<View>(R.id.rowHomeNetBlock).setOnClickListener {
+            switchTab(Tab.APPS)
+            if (settings.getNetBlockedPackages().isNotEmpty()) {
+                setAppFilter(AppFilter.NET_BLOCKED)
+            }
+        }
+        swHomeNetBlock.setOnCheckedChangeListener { _, checked ->
+            if (syncingNetBlockSwitches) return@setOnCheckedChangeListener
+            onMasterNetBlockToggled(checked)
+        }
 
         swMaster.isChecked = settings.masterEnabled
         swMaster.setOnCheckedChangeListener { _, isChecked ->
@@ -520,13 +581,21 @@ class MainActivity : AppCompatActivity() {
     private fun bindAppsTab() {
         val etSearch = findViewById<EditText>(R.id.etSearchApp)
         val cbSystem = findViewById<CheckBox>(R.id.cbSystemApps)
+        tvAppsNetBlockStatus = findViewById(R.id.tvAppsNetBlockStatus)
+        swAppsNetBlock = findViewById(R.id.swAppsNetBlock)
         chipAll = findViewById(R.id.chipAll)
         chipEnabled = findViewById(R.id.chipEnabled)
+        chipNetBlocked = findViewById(R.id.chipNetBlocked)
         chipBank = findViewById(R.id.chipBank)
         chipImportant = findViewById(R.id.chipImportant)
         chipMuted = findViewById(R.id.chipMuted)
         tvAppsState = findViewById(R.id.tvAppsState)
         rvApps = findViewById(R.id.rvApps)
+
+        swAppsNetBlock.setOnCheckedChangeListener { _, checked ->
+            if (syncingNetBlockSwitches) return@setOnCheckedChangeListener
+            onMasterNetBlockToggled(checked)
+        }
 
         appAdapter = AppListAdapter(
             packageManager = packageManager,
@@ -539,6 +608,9 @@ class MainActivity : AppCompatActivity() {
             },
             onAliasClicked = { item ->
                 startActivity(AppConfigActivity.createIntent(this, item.packageName, item.rawName))
+            },
+            onNetBlockToggled = { item ->
+                onAppNetBlockRowToggled(item)
             }
         )
 
@@ -557,6 +629,7 @@ class MainActivity : AppCompatActivity() {
 
         chipAll.setOnClickListener { setAppFilter(AppFilter.ALL) }
         chipEnabled.setOnClickListener { setAppFilter(AppFilter.ENABLED) }
+        chipNetBlocked.setOnClickListener { setAppFilter(AppFilter.NET_BLOCKED) }
         chipBank.setOnClickListener { setAppFilter(AppFilter.BANK) }
         chipImportant.setOnClickListener { setAppFilter(AppFilter.IMPORTANT) }
         chipMuted.setOnClickListener { setAppFilter(AppFilter.MUTED) }
@@ -564,6 +637,109 @@ class MainActivity : AppCompatActivity() {
         cbSystem.setOnCheckedChangeListener { _, isChecked ->
             showSystemApps = isChecked
             refreshFilteredApps()
+        }
+    }
+
+    private fun onMasterNetBlockToggled(enable: Boolean) {
+        if (!enable) {
+            settings.netBlockEnabled = false
+            AppNetBlockVpnService.stop(this)
+            refreshNetBlockUi()
+            if (appsLoaded) refreshFilteredApps(rebuildFilter = false)
+            return
+        }
+        val blocked = settings.getNetBlockedPackages()
+        if (blocked.isEmpty()) {
+            refreshNetBlockUi()
+            switchTab(Tab.APPS)
+            Toast.makeText(
+                this,
+                "Hãy chạm biểu tượng Wi-Fi bên cạnh Zalo, Messenger hoặc app muốn chặn trước nhé!",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        startOrPromptNetBlockVpn()
+    }
+
+    private fun onAppNetBlockRowToggled(item: AppRowItem) {
+        if (NetBlockPolicy.isProtectedPackage(item.packageName, packageName)) return
+        val nextBlocked = !item.isNetBlocked
+        settings.setNetBlocked(item.packageName, nextBlocked)
+
+        if (nextBlocked) {
+            val needsConsent = AppNetBlockVpnService.prepareConsentIntent(this) != null
+            startOrPromptNetBlockVpn()
+            if (!needsConsent) {
+                Toast.makeText(
+                    this,
+                    "Đã chặn mạng ${item.spokenName} (vẫn nhận thông báo FCM nếu app hỗ trợ)",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        } else {
+            val remaining = settings.getNetBlockedPackages()
+            if (remaining.isEmpty()) {
+                settings.netBlockEnabled = false
+                AppNetBlockVpnService.stop(this)
+            } else if (settings.netBlockEnabled) {
+                AppNetBlockVpnService.startOrRefresh(this)
+            }
+            Toast.makeText(this, "Đã mở lại mạng cho ${item.spokenName}", Toast.LENGTH_SHORT).show()
+        }
+        refreshNetBlockUi()
+        refreshFilteredApps(rebuildFilter = false)
+    }
+
+    private fun startOrPromptNetBlockVpn() {
+        val consent = AppNetBlockVpnService.prepareConsentIntent(this)
+        if (consent != null) {
+            vpnConsentLauncher.launch(consent)
+            return
+        }
+        settings.netBlockEnabled = true
+        AppNetBlockVpnService.startOrRefresh(this)
+        refreshNetBlockUi()
+    }
+
+    private fun refreshNetBlockUi() {
+        val blockedPkgs = settings.getNetBlockedPackages()
+        val isActive = AppNetBlockVpnService.isRunning || (settings.netBlockEnabled && blockedPkgs.isNotEmpty() && AppNetBlockVpnService.prepareConsentIntent(this) == null)
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val secondaryColor = ContextCompat.getColor(this, R.color.text_secondary)
+
+        val names = blockedPkgs.map { pkg ->
+            installedAppMap[pkg]?.rawName ?: runCatching {
+                val ai = packageManager.getApplicationInfo(pkg, 0)
+                packageManager.getApplicationLabel(ai)?.toString()?.trim().orEmpty().ifEmpty { pkg }
+            }.getOrDefault(pkg)
+        }.sorted()
+        val summary = NetBlockPolicy.formatBlockedSummary(names)
+
+        syncingNetBlockSwitches = true
+        swHomeNetBlock.isChecked = isActive
+        swAppsNetBlock.isChecked = isActive
+        syncingNetBlockSwitches = false
+
+        when {
+            isActive && blockedPkgs.isNotEmpty() -> {
+                tvHomeNetBlockStatus.text = "Đang chặn (${blockedPkgs.size} app): $summary · FCM vẫn mở"
+                tvHomeNetBlockStatus.setTextColor(okColor)
+                tvAppsNetBlockStatus.text = "Đang chặn ${blockedPkgs.size} app: $summary"
+                tvAppsNetBlockStatus.setTextColor(okColor)
+            }
+            blockedPkgs.isNotEmpty() -> {
+                tvHomeNetBlockStatus.text = "Đang tắt · Đã chọn ${blockedPkgs.size} app ($summary)"
+                tvHomeNetBlockStatus.setTextColor(secondaryColor)
+                tvAppsNetBlockStatus.text = "Tạm tắt · Đã chọn: $summary"
+                tvAppsNetBlockStatus.setTextColor(secondaryColor)
+            }
+            else -> {
+                tvHomeNetBlockStatus.text = getString(R.string.netblock_subtitle_off)
+                tvHomeNetBlockStatus.setTextColor(secondaryColor)
+                tvAppsNetBlockStatus.text = getString(R.string.netblock_subtitle_off)
+                tvAppsNetBlockStatus.setTextColor(secondaryColor)
+            }
         }
     }
 
@@ -961,6 +1137,7 @@ class MainActivity : AppCompatActivity() {
                 installedAppMap = list.associateBy { it.packageName }
                 appsLoaded = true
                 updateDefaultRuleToggle()
+                refreshNetBlockUi()
                 refreshFilteredApps(rebuildFilter = true)
                 refreshStatusAndSummary()
             }
@@ -971,6 +1148,7 @@ class MainActivity : AppCompatActivity() {
         appFilter = filter
         styleChip(chipAll, filter == AppFilter.ALL)
         styleChip(chipEnabled, filter == AppFilter.ENABLED)
+        styleChip(chipNetBlocked, filter == AppFilter.NET_BLOCKED)
         styleChip(chipBank, filter == AppFilter.BANK)
         styleChip(chipImportant, filter == AppFilter.IMPORTANT)
         styleChip(chipMuted, filter == AppFilter.MUTED)
@@ -1007,6 +1185,7 @@ class MainActivity : AppCompatActivity() {
                     when (appFilter) {
                         AppFilter.ALL -> true
                         AppFilter.ENABLED -> row.effectivePriority != AppPriority.MUTED
+                        AppFilter.NET_BLOCKED -> row.isNetBlocked
                         AppFilter.BANK -> row.isBankApp
                         AppFilter.IMPORTANT -> row.effectivePriority == AppPriority.IMPORTANT
                         AppFilter.MUTED -> row.effectivePriority == AppPriority.MUTED
@@ -1044,6 +1223,9 @@ class MainActivity : AppCompatActivity() {
         val readOverride = settings.getAppReadModeOverride(info.packageName)
         val condOverrides = settings.getAppConditionOverrides(info.packageName)
         val isBank = BankNotificationParser.isKnownBankPackage(info.packageName)
+        val isNetBlocked = settings.isNetBlocked(info.packageName)
+        val isProtected = NetBlockPolicy.isProtectedPackage(info.packageName, packageName)
+        val vpnActive = AppNetBlockVpnService.isRunning || settings.netBlockEnabled
         return AppRowItem(
             packageName = info.packageName,
             rawName = info.rawName,
@@ -1055,7 +1237,10 @@ class MainActivity : AppCompatActivity() {
             isBankApp = isBank,
             bankSectionEnabled = settings.bankSectionEnabled,
             hasExplicitRule = explicit != null,
-            isSystem = info.isSystem
+            isSystem = info.isSystem,
+            isNetBlocked = isNetBlocked,
+            isNetBlockProtected = isProtected,
+            isNetBlockVpnActive = vpnActive
         )
     }
 

@@ -1388,4 +1388,52 @@ class NotificationCoreTest {
 
         DeliveryTrackerStore.clearAll()
     }
+
+    @Test
+    fun netBlockPolicyProtectsFcmSystemAndOwnAppAndFormatsSummary() {
+        val ownPkg = "com.thaitrungtin.docthongbao"
+        val installed = setOf(
+            ownPkg,
+            "com.google.android.gms",
+            "com.xiaomi.xmsf",
+            "com.facebook.orca",
+            "com.zing.zalo",
+            "org.telegram.messenger"
+        )
+        // Must NEVER allow blocking Google Play Services (FCM), Xiaomi Push, or our own app!
+        assertTrue(NetBlockPolicy.isProtectedPackage("com.google.android.gms", ownPkg))
+        assertTrue(NetBlockPolicy.isProtectedPackage("com.xiaomi.xmsf", ownPkg))
+        assertTrue(NetBlockPolicy.isProtectedPackage(ownPkg, ownPkg))
+        assertFalse(NetBlockPolicy.isProtectedPackage("com.facebook.orca", ownPkg))
+        assertFalse(NetBlockPolicy.isProtectedPackage("com.zing.zalo", ownPkg))
+
+        // Filtering selected packages strips protected & uninstalled apps cleanly
+        val effective = NetBlockPolicy.resolveEffectiveBlockedPackages(
+            selectedPackages = listOf(
+                "com.zing.zalo",
+                "com.google.android.gms",
+                ownPkg,
+                "com.facebook.orca",
+                "com.uninstalled.fake"
+            ),
+            installedPackages = installed,
+            ownPackageName = ownPkg
+        )
+        assertEquals(listOf("com.facebook.orca", "com.zing.zalo"), effective)
+
+        // Empty selection returns empty list so VPN is NEVER started globally
+        assertTrue(
+            NetBlockPolicy.resolveEffectiveBlockedPackages(
+                selectedPackages = listOf("com.google.android.gms"),
+                installedPackages = installed,
+                ownPackageName = ownPkg
+            ).isEmpty()
+        )
+
+        assertEquals("Messenger, Zalo", NetBlockPolicy.formatBlockedSummary(listOf("Messenger", "Zalo")))
+        assertEquals(
+            "Messenger, Telegram và +2 app khác",
+            NetBlockPolicy.formatBlockedSummary(listOf("Messenger", "Telegram", "WhatsApp", "Zalo"))
+        )
+    }
 }

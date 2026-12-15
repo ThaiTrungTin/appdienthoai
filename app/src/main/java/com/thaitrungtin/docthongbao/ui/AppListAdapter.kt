@@ -34,14 +34,18 @@ data class AppRowItem(
     val isBankApp: Boolean,
     val bankSectionEnabled: Boolean,
     val hasExplicitRule: Boolean,
-    val isSystem: Boolean
+    val isSystem: Boolean,
+    val isNetBlocked: Boolean = false,
+    val isNetBlockProtected: Boolean = false,
+    val isNetBlockVpnActive: Boolean = false
 )
 
 class AppListAdapter(
     private val packageManager: PackageManager,
     private val iconExecutor: ExecutorService,
     private val onPriorityChanged: (AppRowItem, AppPriority) -> Unit,
-    private val onAliasClicked: (AppRowItem) -> Unit
+    private val onAliasClicked: (AppRowItem) -> Unit,
+    private val onNetBlockToggled: (AppRowItem) -> Unit
 ) : ListAdapter<AppRowItem, AppListAdapter.AppViewHolder>(DIFF_CALLBACK) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -62,6 +66,7 @@ class AppListAdapter(
         private val nameContainer: View = itemView.findViewById(R.id.appNameContainer)
         private val tvName: TextView = itemView.findViewById(R.id.tvAppName)
         private val tvSub: TextView = itemView.findViewById(R.id.tvAppSub)
+        private val btnNetBlock: ImageView = itemView.findViewById(R.id.btnAppNetBlock)
         private val segMuted: TextView = itemView.findViewById(R.id.segMuted)
         private val segNormal: TextView = itemView.findViewById(R.id.segNormal)
         private val segImportant: TextView = itemView.findViewById(R.id.segImportant)
@@ -104,11 +109,14 @@ class AppListAdapter(
             ).count { it }
 
             val parts = buildList {
+                if (item.isNetBlocked) {
+                    add(if (item.isNetBlockVpnActive) "Đang chặn mạng" else "Đã chọn chặn mạng")
+                }
                 if (modeBadge != null) add(modeBadge)
                 if (screenTag != null) add(screenTag)
                 if (otherOverrideCount > 0) add("+$otherOverrideCount ngoại lệ")
                 if (!item.customAlias.isNullOrEmpty()) add("Gốc: ${item.rawName}")
-                else if (!item.hasExplicitRule && !item.conditionOverrides.hasAnyOverride()) add("Theo mặc định")
+                else if (!item.hasExplicitRule && !item.conditionOverrides.hasAnyOverride() && !item.isNetBlocked) add("Theo mặc định")
             }
             val subtitle = parts.joinToString(" · ")
             if (subtitle.isEmpty()) {
@@ -116,6 +124,22 @@ class AppListAdapter(
             } else {
                 tvSub.visibility = View.VISIBLE
                 tvSub.text = subtitle
+            }
+
+            if (item.isNetBlockProtected) {
+                btnNetBlock.visibility = View.GONE
+            } else {
+                btnNetBlock.visibility = View.VISIBLE
+                if (item.isNetBlocked) {
+                    btnNetBlock.setImageResource(R.drawable.ic_net_blocked)
+                    btnNetBlock.setBackgroundResource(R.drawable.bg_chip_normal)
+                    btnNetBlock.alpha = if (item.isNetBlockVpnActive) 1.0f else 0.78f
+                } else {
+                    btnNetBlock.setImageResource(R.drawable.ic_net_online)
+                    btnNetBlock.background = null
+                    btnNetBlock.alpha = 0.50f
+                }
+                btnNetBlock.setOnClickListener { onNetBlockToggled(item) }
             }
 
             bindIcon(item.packageName)

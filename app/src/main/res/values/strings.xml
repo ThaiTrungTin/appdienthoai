@@ -9,6 +9,12 @@
     <string name="keep_alive_channel_desc">Giữ dịch vụ đọc thông báo không bị hệ thống tắt khi dọn RAM</string>
     <string name="keep_alive_notif_title">Đọc Thông Báo đang sẵn sàng</string>
     <string name="keep_alive_notif_text">Giữ kết nối nền ổn định · Có thể ẩn trong cài đặt thông báo</string>
+    <string name="netblock_vpn_session">Chặn mạng · Đọc Thông Báo</string>
+    <string name="netblock_channel_name">Chặn mạng ứng dụng (Ẩn thân)</string>
+    <string name="netblock_channel_desc">Tường lửa VPN cục bộ chỉ ngắt Wi-Fi/4G các app bạn chọn (không qua máy chủ ngoài)</string>
+    <string name="netblock_tile_label">Chặn mạng</string>
+    <string name="netblock_title">Chặn mạng ứng dụng (Ẩn thân)</string>
+    <string name="netblock_subtitle_off">Chạm biểu tượng Wi-Fi bên cạnh app để tắt Wi-Fi/4G (vẫn nhận thông báo FCM)</string>
     <string name="hyperisland_channel_name">Xiaomi HyperIsland · Live Updates</string>
     <string name="hyperisland_channel_desc">Đẩy thẻ Thông báo chưa đọc, Tai nghe, Nhiệt độ và nút mở Widget lên Xiaomi HyperIsland gốc (không rung, không chuông)</string>
     <string name="section_hyperisland_native">Xiaomi HyperIsland gốc (Tùy chọn phụ)</string>
@@ -52,7 +58,7 @@
     <string name="widget_perm_cal_label">Quyền đọc Lịch (sinh nhật &amp; sự kiện cá nhân)</string>
     <string name="section_widget_island">Đảo thông minh (Tai thỏ · Giao hàng · Widget)</string>
     <string name="island_accessibility_label">Đọc Thông Báo — Đảo thông minh</string>
-    <string name="island_accessibility_desc">Chỉ dùng để vẽ viên thuốc Đảo thông minh ôm khít lỗ camera trên thanh trạng thái (theo dõi giao hàng, nhạc, lướt xem Widget). Không đọc nội dung màn hình hay mật khẩu.</string>
+    <string name="island_accessibility_desc">Chỉ dùng để vẽ viên thuốc Đảo thông minh ôm khít lỗ camera, hiện Widget trên màn hình khóa và nhận biết bạn đang ở Màn hình chính hay trong app (chỉ đọc tên gói ứng dụng đang mở). Không đọc nội dung màn hình, tin nhắn hay mật khẩu.</string>
     <string name="island_master_title">Bật Đảo thông minh quanh lỗ camera</string>
     <string name="island_master_desc">Vuốt ngang qua Thông báo · Tai nghe · Nhiệt độ · Ẩn · Bấm vào Thông báo để đọc &amp; mở thẳng tin nhắn (không bung trùng Widget)</string>
     <string name="island_perm_acc_label">Quyền Trợ năng (ôm khít lỗ camera — khuyên dùng)</string>
@@ -97,11 +103,12 @@
     <string name="search_apps_hint">Tìm theo tên ứng dụng…</string>
     <string name="filter_all">Tất cả</string>
     <string name="filter_enabled">Đang bật</string>
+    <string name="filter_net_blocked">Chặn mạng</string>
     <string name="filter_bank">Ngân hàng</string>
     <string name="filter_important">Q.Trọng</string>
     <string name="filter_muted">Đã tắt</string>
     <string name="show_system_apps">Hệ thống</string>
-    <string name="apps_tip">Chạm tên ứng dụng để chỉnh riêng tên đọc, kiểu đọc và điều kiện màn hình / im lặng.</string>
+    <string name="apps_tip">Chạm tên app để chỉnh riêng · Chạm biểu tượng Wi-Fi để ngắt mạng riêng app đó (Ẩn thân).</string>
     <string name="apps_loading">Đang tải danh sách ứng dụng…</string>
     <string name="apps_empty">Không tìm thấy ứng dụng phù hợp.</string>
 

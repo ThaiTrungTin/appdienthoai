@@ -18,6 +18,10 @@ class BootRebindReceiver : BroadcastReceiver() {
         if (action !in SUPPORTED_ACTIONS) return
 
         val settings = AppSettings(context)
+        if (settings.netBlockEnabled && settings.getNetBlockedPackages().isNotEmpty()) {
+            AppNetBlockVpnService.startOrRefresh(context)
+        }
+
         if (!settings.masterEnabled) return
         if (!NotificationReaderService.hasNotificationAccess(context)) return
 
