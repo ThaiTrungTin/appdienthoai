@@ -1,85 +1,84 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Đọc Thông Báo</string>
+    <string name="app_name">Tiện Ích</string>
+    <string name="tile_voice_label">Đọc thông báo</string>
     <string name="badge_active">Đang bật</string>
     <string name="badge_paused">Đang tắt</string>
     <string name="badge_no_perm">Chưa cấp quyền</string>
 
     <string name="keep_alive_channel_name">Giữ kết nối nền</string>
-    <string name="keep_alive_channel_desc">Giữ dịch vụ đọc thông báo không bị hệ thống tắt khi dọn RAM</string>
-    <string name="keep_alive_notif_title">Đọc Thông Báo đang sẵn sàng</string>
-    <string name="keep_alive_notif_text">Giữ kết nối nền ổn định · Có thể ẩn trong cài đặt thông báo</string>
-    <string name="netblock_vpn_session">Chặn mạng · Đọc Thông Báo</string>
-    <string name="netblock_channel_name">Chặn mạng ứng dụng (Ẩn thân)</string>
-    <string name="netblock_channel_desc">Tường lửa VPN cục bộ chỉ ngắt Wi-Fi/4G các app bạn chọn (không qua máy chủ ngoài)</string>
+    <string name="keep_alive_channel_desc">Giữ dịch vụ chạy nền ổn định</string>
+    <string name="keep_alive_notif_title">Tiện Ích đang chạy nền</string>
+    <string name="keep_alive_notif_text">Đang sẵn sàng</string>
+    <string name="netblock_vpn_session">Chặn mạng · Tiện Ích</string>
+    <string name="netblock_channel_name">Chặn mạng ứng dụng</string>
+    <string name="netblock_channel_desc">VPN cục bộ chặn mạng theo ứng dụng</string>
     <string name="netblock_tile_label">Chặn mạng</string>
-    <string name="netblock_title">Chặn mạng ứng dụng (Ẩn thân)</string>
-    <string name="netblock_subtitle_off">Chạm biểu tượng Wi-Fi bên cạnh app để tắt Wi-Fi/4G (vẫn nhận thông báo FCM)</string>
-    <string name="netblock_pin_desc">Ghim vào danh sách Chặn mạng</string>
-    <string name="btn_add_netblock_tile_short">＋ Thêm nút Chặn mạng lên thanh kéo xuống</string>
-    <string name="hyperisland_channel_name">Xiaomi HyperIsland · Live Updates</string>
-    <string name="hyperisland_channel_desc">Đẩy thẻ Thông báo chưa đọc, Tai nghe, Nhiệt độ và nút mở Widget lên Xiaomi HyperIsland gốc (không rung, không chuông)</string>
-    <string name="section_hyperisland_native">Xiaomi HyperIsland gốc (Tùy chọn phụ)</string>
-    <string name="hyperisland_native_title">Đẩy lên Xiaomi HyperIsland gốc (thay Đảo tự vẽ)</string>
-    <string name="hyperisland_native_desc">Tùy chọn phụ dùng hệ thống Android 16 / HyperOS 3 · Tự động tắt Đảo tự vẽ khi bật để không bị trùng</string>
-    <string name="section_lockscreen_widget">Widget &amp; Đơn hàng trên Màn hình khóa</string>
-    <string name="lockscreen_widget_title">Hiện Widget khi bật sáng Màn hình khóa</string>
-    <string name="lockscreen_widget_desc">Tự hiện khi sáng màn hình, xuyên chạm 100% (chạm ô ảnh bìa nhạc để mở khung tạm dừng/tua nhạc) và tự tắt ngay khi mở khóa</string>
-    <string name="lockscreen_delivery_title">Hiện Grab · Xanh SM · Be · Shopee trên Màn hình khóa</string>
-    <string name="lockscreen_delivery_desc">Tự lọc bỏ thông báo chạy nền rác · Hiện biển số xe, tài xế, phút tới &amp; thanh tiến trình trực tiếp ngoài màn hình khóa</string>
+    <string name="netblock_title">Chặn mạng ứng dụng</string>
+    <string name="netblock_subtitle_off">Đang tắt</string>
+    <string name="netblock_pin_desc">Ghim ứng dụng</string>
+    <string name="btn_add_netblock_tile_short">＋ Thêm nút lên thanh kéo xuống</string>
+    <string name="hyperisland_channel_name">HyperIsland</string>
+    <string name="hyperisland_channel_desc">Hiển thị thẻ trên Xiaomi HyperIsland</string>
+    <string name="section_hyperisland_native">Xiaomi HyperIsland gốc</string>
+    <string name="hyperisland_native_title">Đẩy lên HyperIsland gốc</string>
+    <string name="section_lockscreen_widget">Màn hình khóa</string>
+    <string name="lockscreen_widget_title">Hiện Widget ngoài màn hình khóa</string>
+    <string name="lockscreen_delivery_title">Đơn hàng &amp; Đặt xe màn hình khóa</string>
 
-    <string name="tab_home">Chính</string>
-    <string name="tab_apps">Ứng dụng</string>
+    <!-- 3 Main Flows -->
+    <string name="tab_voice">Đọc thông báo</string>
     <string name="tab_widget">Widget</string>
-    <string name="tab_settings">Cài đặt</string>
+    <string name="tab_connect">Cài đặt kết nối</string>
 
+    <!-- Sub-tabs -->
+    <string name="subtab_overview">Tổng quan</string>
+    <string name="subtab_apps">Ứng dụng</string>
+    <string name="subtab_settings">Cài đặt</string>
+    <string name="subtab_netblock">Chặn mạng</string>
+    <string name="subtab_system">Hệ thống</string>
+
+    <!-- Widget -->
     <string name="widget_name">Đồng hồ · Thời tiết · Pin · RAM</string>
-    <string name="widget_desc">Đồng hồ ngang, lịch hôm nay Dương &amp; Âm lịch, icon thời tiết động ngày/đêm, pin &amp; tai nghe (T/P/Hộp), RAM &amp; Bộ nhớ realtime</string>
-    <string name="section_widget_preview">Xem trước trực tiếp (Realtime)</string>
+    <string name="widget_desc">Đồng hồ, lịch Dương &amp; Âm, thời tiết, pin, tai nghe, RAM &amp; bộ nhớ</string>
+    <string name="section_widget_preview">Xem trước</string>
     <string name="btn_pin_widget">Thêm ra màn hình chính</string>
     <string name="btn_refresh_widget">Làm mới</string>
     <string name="section_widget_style">Giao diện Widget</string>
-    <string name="widget_theme_label">Màu nền widget</string>
+    <string name="widget_theme_label">Màu nền</string>
     <string name="widget_theme_light">Sáng</string>
     <string name="widget_theme_dark">Tối</string>
     <string name="widget_theme_translucent">Mờ</string>
     <string name="widget_theme_transparent">Trong suốt</string>
     <string name="widget_theme_auto">Theo máy</string>
     <string name="widget_theme_time">Theo giờ</string>
-    <string name="widget_layout_label">Kiểu hiển thị Pin · Tai nghe · RAM · Bộ nhớ</string>
+    <string name="widget_layout_label">Kiểu hiển thị</string>
     <string name="widget_layout_hybrid">Kết hợp</string>
     <string name="widget_layout_rings">4 Vòng tròn</string>
     <string name="widget_layout_bars">Thanh ngang</string>
-    <string name="widget_tap_hint">Chạm: Đồng hồ → Đồng hồ · Ngày/Âm lịch → Lịch · Thời tiết → làm mới · La bàn → Thời tiết (đang phát nhạc tự thành ô Nhạc) · Pin → Cài đặt Pin · Tai nghe → Chọn Loa/Tai nghe/Bluetooth · Bộ nhớ → Dọn dẹp · RAM → Tăng tốc ngay. Không vùng nào mở vào app này.</string>
-    <string name="section_widget_status">Thiết bị &amp; Quyền Widget</string>
-    <string name="widget_headset_label">Tai nghe kết nối (Bluetooth / dây · Trái / Phải / Hộp)</string>
-    <string name="widget_memory_label">RAM &amp; Bộ nhớ trong (Realtime)</string>
-    <string name="widget_weather_label">Vị trí (Quận/Huyện, Tỉnh/TP) &amp; Thời tiết</string>
-    <string name="widget_perm_location_label">Quyền vị trí (tự định vị Quận/Huyện &amp; thời tiết)</string>
-    <string name="widget_perm_bt_label">Quyền Thiết bị ở gần (tên &amp; pin 2 tai / hộp sạc)</string>
-    <string name="widget_perm_cal_label">Quyền đọc Lịch (sinh nhật &amp; sự kiện cá nhân)</string>
-    <string name="section_widget_island">Đảo thông minh (Tai thỏ · Giao hàng · Widget)</string>
-    <string name="island_accessibility_label">Đọc Thông Báo — Đảo thông minh</string>
-    <string name="island_accessibility_desc">Chỉ dùng để vẽ viên thuốc Đảo thông minh ôm khít lỗ camera, hiện Widget trên màn hình khóa và nhận biết bạn đang ở Màn hình chính hay trong app (chỉ đọc tên gói ứng dụng đang mở). Không đọc nội dung màn hình, tin nhắn hay mật khẩu.</string>
-    <string name="island_master_title">Bật Đảo thông minh quanh lỗ camera</string>
-    <string name="island_master_desc">Vuốt ngang qua Thông báo · Tai nghe · Nhiệt độ · Ẩn · Bấm vào Thông báo để đọc &amp; mở thẳng tin nhắn (không bung trùng Widget)</string>
-    <string name="island_perm_acc_label">Quyền Trợ năng (ôm khít lỗ camera — khuyên dùng)</string>
-    <string name="island_perm_overlay_label">Quyền Hiển thị trên app khác (dự phòng)</string>
+    <string name="section_widget_status">Thiết bị &amp; Quyền</string>
+    <string name="widget_headset_label">Tai nghe</string>
+    <string name="widget_memory_label">RAM &amp; Bộ nhớ</string>
+    <string name="widget_weather_label">Vị trí &amp; Thời tiết</string>
+    <string name="widget_perm_location_label">Quyền vị trí</string>
+    <string name="widget_perm_bt_label">Thiết bị ở gần</string>
+    <string name="widget_perm_cal_label">Quyền đọc Lịch</string>
+    <string name="section_widget_island">Đảo thông minh</string>
+    <string name="island_accessibility_label">Tiện Ích — Đảo thông minh</string>
+    <string name="island_accessibility_desc">Dùng để vẽ Đảo thông minh quanh lỗ camera, hiện Widget màn hình khóa và nhận biết màn hình chính.</string>
+    <string name="island_master_title">Bật Đảo thông minh</string>
+    <string name="island_perm_acc_label">Quyền Trợ năng</string>
+    <string name="island_perm_overlay_label">Hiển thị trên app khác</string>
     <string name="island_opt_delivery">Theo dõi Đặt xe &amp; Giao hàng</string>
-    <string name="island_opt_delivery_desc">Grab, Xanh SM, Be, ShopeeFood, Shopee, GHN, GHTK… (tự lọc bỏ thông báo chạy nền, tách riêng Đặt xe &amp; Giao đồ)</string>
-    <string name="island_opt_music">Nhường Đảo nhạc gốc của máy (HyperOS)</string>
-    <string name="island_opt_music_desc">Khi phát nhạc chỉ dùng Đảo gốc của máy · Vuốt 1 lần qua camera để lật sang Widget/Đơn hàng (tự che kín mép), vuốt lại trả về Nhạc gốc</string>
-    <string name="island_opt_idle">Giữ viên thuốc chờ mọi lúc</string>
-    <string name="island_opt_idle_desc">Tự hiện Thông báo chưa đọc (icon trượt + số đếm) → Tai nghe (% pin) → Nhiệt độ pin (đổi màu theo nhiệt)</string>
-    <string name="island_btn_demo">Thử chuyến Grab mẫu (50N1-817.34 · 4p)</string>
-    <string name="widget_battery_note">Dữ liệu Pin, Tai nghe, RAM và Bộ nhớ cập nhật realtime khi màn hình sáng và tự dừng ngay khi tắt màn hình để không hao pin.</string>
+    <string name="island_opt_music">Nhường Đảo nhạc gốc (HyperOS)</string>
+    <string name="island_opt_idle">Giữ viên thuốc chờ</string>
+    <string name="island_btn_demo">Thử chuyến Grab mẫu</string>
 
+    <!-- Voice Overview -->
     <string name="master_switch_title">Bật đọc thông báo</string>
-    <string name="master_switch_subtitle">Tự động đọc tên ứng dụng hoặc người gửi sau tiếng ting</string>
-
     <string name="perm_label">Quyền đọc thông báo</string>
     <string name="perm_active">Đang hoạt động</string>
-    <string name="perm_granted_waiting">Đã cấp quyền (đang chờ hệ thống kết nối)</string>
+    <string name="perm_granted_waiting">Đã cấp quyền (đang chờ kết nối)</string>
     <string name="perm_missing">Chưa cấp quyền</string>
     <string name="btn_grant">Cấp quyền</string>
 
@@ -87,77 +86,66 @@
     <string name="tts_checking">Đang kiểm tra…</string>
     <string name="tts_ready">Sẵn sàng</string>
     <string name="tts_missing">Chưa có giọng Tiếng Việt</string>
-    <string name="tts_fallback">Dùng giọng mặc định của máy</string>
+    <string name="tts_fallback">Dùng giọng mặc định</string>
     <string name="tts_error">Không khởi tạo được TTS</string>
     <string name="btn_open_tts">Cài đặt TTS</string>
 
     <string name="section_test">Đọc thử giọng</string>
-    <string name="test_hint">Kiểm tra tốc độ, độ trễ sau tiếng ting và chất lượng giọng đọc.</string>
     <string name="btn_test_important">Mẫu quan trọng</string>
     <string name="btn_test_normal">Mẫu thường</string>
-    <string name="btn_test_bank">Thử biến động ngân hàng</string>
+    <string name="btn_test_bank">Thử ngân hàng</string>
     <string name="btn_stop_speaking">Dừng đọc</string>
 
     <string name="section_recent">Lịch sử gần đây</string>
     <string name="btn_clear">Xóa</string>
-    <string name="recent_empty">Chưa có thông báo nào được xử lý trong phiên này.</string>
+    <string name="recent_empty">Chưa có thông báo nào.</string>
 
-    <string name="search_apps_hint">Tìm theo tên ứng dụng…</string>
+    <!-- Apps & NetBlock Filters -->
+    <string name="search_apps_hint">Tìm ứng dụng…</string>
     <string name="filter_all">Tất cả</string>
     <string name="filter_enabled">Đang bật</string>
-    <string name="filter_net_blocked">Chặn mạng</string>
+    <string name="filter_net_blocked">Chặn &amp; Ghim</string>
     <string name="filter_bank">Ngân hàng</string>
     <string name="filter_important">Q.Trọng</string>
     <string name="filter_muted">Đã tắt</string>
     <string name="show_system_apps">Hệ thống</string>
-    <string name="apps_tip">Chạm tên app để chỉnh riêng · Chạm Wi-Fi để ngắt mạng · Nhấn giữ Wi-Fi để ghim vào mục Chặn mạng.</string>
-    <string name="apps_tip_netblock">Ghim để giữ app luôn ở đây kể cả khi mở mạng riêng · Nút kéo xuống / công tắc Ẩn thân chỉ bật tắt các app có Wi-Fi đỏ mờ.</string>
-    <string name="apps_loading">Đang tải danh sách ứng dụng…</string>
-    <string name="apps_empty">Không tìm thấy ứng dụng phù hợp.</string>
+    <string name="apps_loading">Đang tải danh sách…</string>
+    <string name="apps_empty">Không tìm thấy ứng dụng.</string>
 
     <string name="seg_muted">Tắt</string>
     <string name="seg_normal">Thường</string>
     <string name="seg_important">Q.Trọng</string>
 
+    <!-- Voice Settings -->
     <string name="section_bank">Ngân hàng &amp; Ví điện tử</string>
-    <string name="setting_bank_enabled">Tự động đọc biến động số dư</string>
-    <string name="setting_bank_enabled_desc">Áp dụng cho app ngân hàng &amp; ví điện tử khi đặt mức Q.Trọng</string>
-    <string name="setting_bank_style">Kiểu đọc giao dịch tiền</string>
-    <string name="bank_style_amount_only">Siêu gọn ("Bạn đã nhận 10.000 đồng")</string>
-    <string name="bank_style_with_app">Có tên ngân hàng ("VCB: Bạn đã nhận 10.000 đồng")</string>
-    <string name="bank_style_with_note">Số tiền + nội dung chuyển khoản (ẩn số dư)</string>
-    <string name="bank_style_full">Đọc đầy đủ toàn bộ thông báo</string>
-    <string name="setting_bank_only_in">Chỉ đọc tiền VÀO (bỏ qua khi trừ tiền)</string>
-    <string name="setting_bank_only_in_desc">Chỉ báo khi nhận chuyển khoản, không đọc khi thanh toán hay rút tiền</string>
-    <string name="setting_bank_skip_promos">Bỏ qua tin quảng cáo ngân hàng / ví</string>
-    <string name="setting_bank_skip_promos_desc">Chỉ đọc khi có giao dịch tiền, tránh đọc tin khuyến mãi</string>
+    <string name="setting_bank_enabled">Đọc biến động số dư</string>
+    <string name="setting_bank_style">Kiểu đọc giao dịch</string>
+    <string name="bank_style_amount_only">Chỉ số tiền</string>
+    <string name="bank_style_with_app">Tên ngân hàng + số tiền</string>
+    <string name="bank_style_with_note">Số tiền + nội dung (ẩn số dư)</string>
+    <string name="bank_style_full">Đọc đầy đủ</string>
+    <string name="setting_bank_only_in">Chỉ đọc tiền vào</string>
+    <string name="setting_bank_skip_promos">Bỏ qua quảng cáo</string>
 
-    <string name="section_rules">Ứng dụng khác (Zalo, tin nhắn…)</string>
+    <string name="section_rules">Quy tắc đọc</string>
     <string name="setting_default_app">Ứng dụng chưa chọn riêng</string>
-    <string name="setting_default_app_desc">Áp dụng cho các ứng dụng khác (không phải ngân hàng)</string>
     <string name="default_read_name">Đọc tên app</string>
     <string name="default_ignore">Bỏ qua</string>
 
-    <string name="setting_important_mode">Kiểu đọc ứng dụng Quan trọng</string>
-    <string name="mode_sender">Người gửi ("Zalo: Nguyễn Văn A vừa gửi tin nhắn")</string>
-    <string name="mode_title">Tiêu đề ngắn ("Zalo: Nguyễn Văn A")</string>
-    <string name="mode_body">Đọc đầy đủ nội dung (tối đa 450 ký tự)</string>
+    <string name="setting_important_mode">Kiểu đọc Q.Trọng</string>
+    <string name="mode_sender">Người gửi + tin nhắn</string>
+    <string name="mode_title">Tiêu đề ngắn</string>
+    <string name="mode_body">Đọc đầy đủ nội dung</string>
 
     <string name="setting_delay">Độ trễ sau tiếng "ting"</string>
-    <string name="setting_delay_desc">Đợi chuông thông báo xong rồi mới đọc</string>
-
     <string name="setting_cooldown">Chống đọc lặp</string>
-    <string name="setting_cooldown_desc">Bỏ qua thông báo trùng liên tiếp trong khoảng thời gian này</string>
 
-    <string name="section_auto_dismiss">Tự gạt thông báo (Thanh trạng thái)</string>
-    <string name="setting_auto_dismiss">Tự gạt thông báo sau</string>
-    <string name="setting_auto_dismiss_desc">Tự ẩn thông báo khỏi thanh trạng thái sau X giây · Luôn giữ cuộc gọi, báo thức, tải xuống · Chỉnh riêng từng app ở tab Ứng dụng</string>
-    <string name="setting_auto_dismiss_only_unlocked">Chỉ tự gạt khi đang mở khóa màn hình</string>
-    <string name="setting_auto_dismiss_only_unlocked_desc">Bật: giữ nguyên thông báo khi khóa màn hình · Tắt: tự gạt cả lúc đang khóa màn hình</string>
-    <string name="cfg_section_auto_dismiss">Tự gạt thông báo (Hoạt động cả khi tắt đọc giọng)</string>
+    <string name="section_auto_dismiss">Tự gạt thông báo</string>
+    <string name="setting_auto_dismiss">Tự gạt sau</string>
+    <string name="setting_auto_dismiss_only_unlocked">Chỉ gạt khi đang mở khóa</string>
+    <string name="cfg_section_auto_dismiss">Tự gạt thông báo</string>
     <string name="cfg_auto_dismiss_label">Tự gạt sau</string>
-    <string name="cfg_auto_dismiss_desc">Chọn thời gian riêng hoặc chọn Không gạt để luôn giữ thông báo của app này</string>
-    <string name="cfg_auto_dismiss_screen_label">Điều kiện màn hình khi tự gạt</string>
+    <string name="cfg_auto_dismiss_screen_label">Điều kiện màn hình</string>
     <string name="ov_auto_dismiss_unlocked">Chỉ khi mở khóa</string>
     <string name="ov_auto_dismiss_always">Cả lúc khóa MH</string>
 
@@ -165,64 +153,55 @@
     <string name="setting_rate">Tốc độ đọc</string>
     <string name="setting_pitch">Cao độ giọng</string>
     <string name="setting_audio_channel">Kênh âm lượng</string>
-    <string name="channel_media">Media (rõ)</string>
+    <string name="channel_media">Media</string>
     <string name="channel_notification">Thông báo</string>
     <string name="setting_open_tts">Cài đặt giọng nói hệ thống (TTS)</string>
-    <string name="setting_open_tts_desc">Chọn Google Speech hoặc tải gói giọng Tiếng Việt</string>
 
-    <string name="section_smart">Điều kiện &amp; Tiết kiệm pin</string>
-    <string name="setting_keep_alive">Giữ dịch vụ bền bỉ (chống dọn RAM)</string>
-    <string name="setting_keep_alive_desc">Tránh bị Oppo/Xiaomi tắt app khi vuốt đa nhiệm hoặc dọn bộ nhớ đệm</string>
-    <string name="setting_respect_silent">Tôn trọng chế độ Im lặng / Rung</string>
-    <string name="setting_respect_silent_desc">Không đọc khi điện thoại đang tắt chuông</string>
+    <string name="section_smart">Điều kiện đọc</string>
+    <string name="setting_keep_alive">Giữ dịch vụ chạy nền</string>
+    <string name="setting_respect_silent">Tôn trọng Im lặng / Rung</string>
     <string name="setting_respect_dnd">Tôn trọng Không làm phiền (DND)</string>
-    <string name="setting_respect_dnd_desc">Không đọc khi đang bật chế độ DND</string>
     <string name="setting_screen_condition">Điều kiện khóa màn hình</string>
-    <string name="setting_screen_condition_desc">Đọc khi đang khóa màn hình (kể cả lúc màn hình khóa tự sáng), khi đã mở khóa, hoặc cả hai</string>
     <string name="screen_both">Cả 2</string>
     <string name="screen_off_only">Khi khóa MH</string>
     <string name="screen_on_only">Khi mở khóa</string>
     <string name="screen_off_short">Khóa MH</string>
     <string name="screen_on_short">Mở khóa</string>
 
-    <string name="dlg_alias_label">Tên đọc ngắn gọn (để trống nếu dùng mặc định)</string>
-    <string name="dlg_silent_label">Khi máy đang Im lặng / Rung</string>
-    <string name="dlg_dnd_label">Khi bật Không làm phiền (DND)</string>
+    <string name="dlg_alias_label">Tên đọc ngắn gọn</string>
+    <string name="dlg_silent_label">Khi Im lặng / Rung</string>
+    <string name="dlg_dnd_label">Khi Không làm phiền (DND)</string>
     <string name="dlg_headphones_label">Tai nghe / Bluetooth</string>
     <string name="ov_always_speak">Vẫn đọc</string>
     <string name="ov_respect_silent">Tôn trọng im lặng</string>
     <string name="ov_respect_dnd">Tôn trọng DND</string>
     <string name="ov_respect_quiet">Tôn trọng giờ yên lặng</string>
     <string name="ov_any_speaker_full">Loa ngoài &amp; tai nghe</string>
-    <string name="ov_only_headphones_full">Chỉ khi đeo tai nghe</string>
+    <string name="ov_only_headphones_full">Chỉ tai nghe</string>
 
     <string name="btn_reset_global">Theo chung</string>
     <string name="btn_try_short">Đọc thử</string>
     <string name="btn_save">Lưu cấu hình</string>
     <string name="cfg_section_basic">Mức ưu tiên &amp; Tên đọc</string>
     <string name="cfg_priority_label">Mức thông báo</string>
-    <string name="cfg_section_read_mode">Kiểu đọc khi ở mức Q.Trọng</string>
+    <string name="cfg_section_read_mode">Kiểu đọc Q.Trọng</string>
     <string name="cfg_section_read_mode_bank">Kiểu đọc biến động số dư</string>
-    <string name="cfg_section_conditions">Điều kiện đọc (mặc định đang theo cài đặt chung)</string>
-    <string name="setting_only_headphones">Chỉ đọc khi đeo tai nghe / Bluetooth</string>
-    <string name="setting_only_headphones_desc">Giữ riêng tư ở nơi đông người</string>
+    <string name="cfg_section_conditions">Điều kiện đọc</string>
+    <string name="setting_only_headphones">Chỉ đọc khi đeo tai nghe</string>
     <string name="setting_quiet_hours">Giờ yên lặng</string>
-    <string name="setting_quiet_hours_desc">Tự động tạm ngưng đọc trong khung giờ nghỉ ngơi</string>
     <string name="quiet_start_label">Bắt đầu</string>
     <string name="quiet_end_label">Kết thúc</string>
 
-    <string name="section_system">Hệ thống</string>
-    <string name="setting_add_qs_tile">Thêm nút Bật/Tắt nhanh lên thanh vuốt xuống</string>
-    <string name="setting_add_qs_tile_desc">Bật/tắt toàn bộ giọng đọc chỉ với 1 chạm trong Trung tâm điều khiển</string>
-    <string name="setting_add_netblock_tile">Thêm nút Chặn mạng lên thanh vuốt xuống</string>
-    <string name="setting_add_netblock_tile_desc">Bật/tắt Chặn mạng (Ẩn thân) chỉ với 1 chạm trong Trung tâm điều khiển (áp dụng cho các app Wi-Fi đỏ mờ)</string>
-    <string name="setting_autostart">Cho phép tự khởi chạy (Oppo / Xiaomi / Vivo)</string>
-    <string name="setting_autostart_desc">Bật 1 lần để tắt app hoặc khởi động lại máy vẫn tự đọc bình thường</string>
-    <string name="setting_hide_keepalive_notif">Ẩn biểu tượng thông báo nền</string>
-    <string name="setting_hide_keepalive_notif_desc">Tắt hiển thị dòng trạng thái nền nhưng vẫn giữ dịch vụ chạy</string>
+    <!-- Connectivity & System -->
+    <string name="section_system">Kết nối nền &amp; Quyền</string>
+    <string name="section_quick_tiles">Thanh tiện ích kéo xuống</string>
+    <string name="section_app_info">Ứng dụng</string>
+    <string name="setting_add_qs_tile">Thêm nút Đọc thông báo</string>
+    <string name="setting_add_netblock_tile">Thêm nút Chặn mạng</string>
+    <string name="setting_autostart">Cho phép tự khởi chạy</string>
+    <string name="setting_hide_keepalive_notif">Ẩn thông báo chạy nền</string>
     <string name="setting_battery">Miễn trừ giới hạn pin</string>
-    <string name="battery_exempt">Đã miễn trừ (ổn định khi chạy nền)</string>
-    <string name="battery_restricted">Nên bật để tránh bị hệ điều hành tắt ngầm</string>
+    <string name="battery_exempt">Đã miễn trừ</string>
+    <string name="battery_restricted">Chưa miễn trừ</string>
     <string name="setting_update">Kiểm tra cập nhật (GitHub)</string>
-    <string name="footer_note">Đọc Thông Báo · Đọc thông báo xử lý 100% trên máy · Chỉ dùng mạng cho thời tiết Widget và cập nhật</string>
 </resources>

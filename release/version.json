@@ -1,6 +1,6 @@
 {
-  "versionCode": 39,
-  "versionName": "2.19.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.19.0.apk",
-  "notes": "- Thêm nút nhanh 'Chặn mạng' lên thanh kéo xuống (Trung tâm điều khiển): Bấm '＋ Thêm nút Chặn mạng lên thanh kéo xuống' ngay trong mục Ứng dụng (hoặc tab Cài đặt → Hệ thống) để đưa nút bật/tắt 1 chạm lên bảng tiện ích kéo xuống, tự đồng bộ tức thì 2 chiều với công tắc Chặn mạng (Ẩn thân) trong app.\n- Thêm chức năng Ghim trong mục Chặn mạng: Khi ghim 1 app (chạm biểu tượng ghim ở tab Chặn mạng hoặc nhấn giữ biểu tượng Wi-Fi ở bất kỳ tab nào), kể cả khi bạn tắt chặn mạng riêng app đó (chuyển về Wi-Fi xám) thì app vẫn nằm cố định trong mục Chặn mạng để lần sau bật lại 1 chạm.\n- Tách bạch rõ trạng thái Ghim vs Tạm thời (Wi-Fi đỏ mờ): Công tắc Ẩn thân và nút kéo xuống trên thanh thông báo chỉ bật/tắt nhóm app đang ở trạng thái chờ (Wi-Fi đỏ mờ ↔ đỏ đậm), hoàn toàn không tự chặn lại các app đã ghim nhưng đang mở mạng riêng."
+  "versionCode": 40,
+  "versionName": "2.20.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.20.0.apk",
+  "notes": "- Đổi tên ứng dụng thành Tiện Ích cùng logo mới tối giản (giữ nguyên mã gói và chữ ký số nên cài đè trực tiếp không mất cài đặt hay quyền).\n- Sắp xếp lại toàn bộ giao diện gọn gàng theo đúng 3 luồng: Đọc thông báo (Tổng quan · Ứng dụng · Cài đặt), Widget (Widget · Đảo thông minh · Màn hình khóa), và Cài đặt kết nối (Chặn mạng & Ghim · Hệ thống).\n- Đổi biểu tượng nút Chặn mạng trên thanh kéo xuống thành chìa khóa gạch chéo sắc nét.\n- Lược bỏ toàn bộ các dòng chú thích rườm rà trên tất cả các màn hình cho gọn sạch, dễ nhìn."
 }

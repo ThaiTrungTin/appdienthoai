@@ -203,9 +203,9 @@ class AppNetBlockVpnService : VpnService() {
         val summary = NetBlockPolicy.formatBlockedSummary(names)
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_net_blocked)
-            .setContentTitle("Đang chặn mạng ${blockedPackages.size} ứng dụng (Ẩn thân)")
-            .setContentText("$summary · Thông báo FCM vẫn hoạt động bình thường")
+            .setSmallIcon(R.drawable.ic_tile_netblock)
+            .setContentTitle("Đang chặn mạng ${blockedPackages.size} ứng dụng")
+            .setContentText(summary)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setOngoing(true)

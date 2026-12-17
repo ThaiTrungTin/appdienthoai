@@ -133,28 +133,33 @@ class AppListAdapter(
                 isMasterActive = item.isNetBlockVpnActive
             )
 
-            val parts = buildList {
-                when (netState) {
-                    NetBlockItemState.ACTIVE_BLOCKED -> {
-                        add("Đang chặn mạng")
-                        if (item.isNetPinned) add("Đã ghim")
+            val parts = if (item.showPinControl) {
+                buildList {
+                    when (netState) {
+                        NetBlockItemState.ACTIVE_BLOCKED -> {
+                            add("Đang chặn")
+                            if (item.isNetPinned) add("Đã ghim")
+                        }
+                        NetBlockItemState.PAUSED_TEMPORARY -> {
+                            add("Tạm tắt (đỏ mờ)")
+                            if (item.isNetPinned) add("Đã ghim")
+                        }
+                        NetBlockItemState.PINNED_ONLINE -> {
+                            add("Đang mở mạng")
+                            add("Đã ghim")
+                        }
+                        NetBlockItemState.NONE -> Unit
                     }
-                    NetBlockItemState.PAUSED_TEMPORARY -> {
-                        add("Tạm tắt (đỏ mờ)")
-                        if (item.isNetPinned) add("Đã ghim")
-                    }
-                    NetBlockItemState.PINNED_ONLINE -> {
-                        add("Đang mở mạng")
-                        add("Đã ghim")
-                    }
-                    NetBlockItemState.NONE -> Unit
                 }
-                if (autoDismissBadge != null) add(autoDismissBadge)
-                if (modeBadge != null) add(modeBadge)
-                if (screenTag != null) add(screenTag)
-                if (otherOverrideCount > 0) add("+$otherOverrideCount ngoại lệ")
-                if (!item.customAlias.isNullOrEmpty()) add("Gốc: ${item.rawName}")
-                else if (!item.hasExplicitRule && !item.conditionOverrides.hasAnyOverride() && !item.isNetBlocked && !item.isNetPinned && !hasAutoDismissOverride) add("Theo mặc định")
+            } else {
+                buildList {
+                    if (autoDismissBadge != null) add(autoDismissBadge)
+                    if (modeBadge != null) add(modeBadge)
+                    if (screenTag != null) add(screenTag)
+                    if (otherOverrideCount > 0) add("+$otherOverrideCount ngoại lệ")
+                    if (!item.customAlias.isNullOrEmpty()) add("Gốc: ${item.rawName}")
+                    else if (!item.hasExplicitRule && !item.conditionOverrides.hasAnyOverride() && !hasAutoDismissOverride) add("Mặc định")
+                }
             }
             val subtitle = parts.joinToString(" · ")
             if (subtitle.isEmpty()) {
@@ -164,11 +169,12 @@ class AppListAdapter(
                 tvSub.text = subtitle
             }
 
-            if (item.isNetBlockProtected) {
-                btnPin.visibility = View.GONE
-                btnNetBlock.visibility = View.GONE
-            } else {
-                if (item.showPinControl) {
+            if (item.showPinControl) {
+                prioritySegmentGroup.visibility = View.GONE
+                if (item.isNetBlockProtected) {
+                    btnPin.visibility = View.GONE
+                    btnNetBlock.visibility = View.GONE
+                } else {
                     btnPin.visibility = View.VISIBLE
                     if (item.isNetPinned) {
                         btnPin.setImageResource(R.drawable.ic_pin_filled)
@@ -180,37 +186,37 @@ class AppListAdapter(
                         btnPin.alpha = 0.58f
                     }
                     btnPin.setOnClickListener { onNetPinToggled(item) }
-                } else {
-                    btnPin.visibility = View.GONE
-                }
 
-                btnNetBlock.visibility = View.VISIBLE
-                when (netState) {
-                    NetBlockItemState.ACTIVE_BLOCKED -> {
-                        btnNetBlock.setImageResource(R.drawable.ic_net_blocked)
-                        btnNetBlock.setBackgroundResource(R.drawable.bg_chip_normal)
-                        btnNetBlock.alpha = 1.0f
+                    btnNetBlock.visibility = View.VISIBLE
+                    when (netState) {
+                        NetBlockItemState.ACTIVE_BLOCKED -> {
+                            btnNetBlock.setImageResource(R.drawable.ic_net_blocked)
+                            btnNetBlock.setBackgroundResource(R.drawable.bg_chip_normal)
+                            btnNetBlock.alpha = 1.0f
+                        }
+                        NetBlockItemState.PAUSED_TEMPORARY -> {
+                            btnNetBlock.setImageResource(R.drawable.ic_net_blocked)
+                            btnNetBlock.setBackgroundResource(R.drawable.bg_chip_normal)
+                            btnNetBlock.alpha = 0.55f
+                        }
+                        NetBlockItemState.PINNED_ONLINE,
+                        NetBlockItemState.NONE -> {
+                            btnNetBlock.setImageResource(R.drawable.ic_net_online)
+                            btnNetBlock.background = null
+                            btnNetBlock.alpha = 0.50f
+                        }
                     }
-                    NetBlockItemState.PAUSED_TEMPORARY -> {
-                        btnNetBlock.setImageResource(R.drawable.ic_net_blocked)
-                        btnNetBlock.setBackgroundResource(R.drawable.bg_chip_normal)
-                        btnNetBlock.alpha = 0.55f
-                    }
-                    NetBlockItemState.PINNED_ONLINE,
-                    NetBlockItemState.NONE -> {
-                        btnNetBlock.setImageResource(R.drawable.ic_net_online)
-                        btnNetBlock.background = null
-                        btnNetBlock.alpha = 0.50f
+                    btnNetBlock.setOnClickListener { onNetBlockToggled(item) }
+                    btnNetBlock.setOnLongClickListener {
+                        onNetPinToggled(item)
+                        true
                     }
                 }
-                btnNetBlock.setOnClickListener { onNetBlockToggled(item) }
-                btnNetBlock.setOnLongClickListener {
-                    onNetPinToggled(item)
-                    true
-                }
+            } else {
+                btnPin.visibility = View.GONE
+                btnNetBlock.visibility = View.GONE
+                prioritySegmentGroup.visibility = View.VISIBLE
             }
-
-            prioritySegmentGroup.visibility = if (item.showPinControl) View.GONE else View.VISIBLE
 
             bindIcon(item.packageName)
             bindSegments(item.effectivePriority)

@@ -84,8 +84,11 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
-    private enum class Tab { HOME, APPS, WIDGET, SETTINGS }
-    private enum class AppFilter { ALL, ENABLED, NET_BLOCKED, BANK, IMPORTANT, MUTED }
+    private enum class Tab { VOICE, WIDGET, CONNECT }
+    private enum class VoiceSubTab { OVERVIEW, APPS, SETTINGS }
+    private enum class ConnectSubTab { NET_BLOCK, SYSTEM }
+    private enum class AppFilter { ALL, ENABLED, BANK, IMPORTANT, MUTED }
+    private enum class NetAppFilter { ALL, PINNED_OR_BLOCKED }
 
     private lateinit var settings: AppSettings
     private lateinit var widgetPrefs: WidgetPrefs
@@ -109,31 +112,49 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private var activeTab = Tab.HOME
+    private var activeTab = Tab.VOICE
+    private var voiceSubTab = VoiceSubTab.OVERVIEW
+    private var connectSubTab = ConnectSubTab.NET_BLOCK
     private var appFilter = AppFilter.ALL
     private var searchQuery = ""
     private var showSystemApps = false
+    private var netAppFilter = NetAppFilter.ALL
+    private var netSearchQuery = ""
+    private var netShowSystemApps = false
     private var allInstalledApps: List<InstalledAppInfo> = emptyList()
     private var installedAppMap: Map<String, InstalledAppInfo> = emptyMap()
     private var displayedPackageOrder: List<String> = emptyList()
+    private var displayedNetPackageOrder: List<String> = emptyList()
     private var appsLoaded = false
 
     private lateinit var appAdapter: AppListAdapter
+    private lateinit var netAppAdapter: AppListAdapter
 
-    // Tabs & Header
+    // Top 3 Main Tabs & Header
     private lateinit var tvHeaderBadge: TextView
-    private lateinit var tvTabHome: TextView
-    private lateinit var tvTabApps: TextView
+    private lateinit var tvTabVoice: TextView
     private lateinit var tvTabWidget: TextView
-    private lateinit var tvTabSettings: TextView
-    private lateinit var indTabHome: View
-    private lateinit var indTabApps: View
+    private lateinit var tvTabConnect: TextView
+    private lateinit var indTabVoice: View
     private lateinit var indTabWidget: View
-    private lateinit var indTabSettings: View
+    private lateinit var indTabConnect: View
+    private lateinit var panelVoice: View
+    private lateinit var panelWidget: View
+    private lateinit var panelConnect: View
+
+    // Voice sub-tabs & panels
+    private lateinit var subTabVoiceOverview: TextView
+    private lateinit var subTabVoiceApps: TextView
+    private lateinit var subTabVoiceSettings: TextView
     private lateinit var panelHome: View
     private lateinit var panelApps: View
-    private lateinit var panelWidget: View
     private lateinit var panelSettings: View
+
+    // Connect sub-tabs & panels
+    private lateinit var subTabConnectNet: TextView
+    private lateinit var subTabConnectSystem: TextView
+    private lateinit var panelConnectNet: View
+    private lateinit var panelConnectSystem: View
 
     // Widget views
     private lateinit var widgetPreviewInclude: View
@@ -146,7 +167,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var optWidgetTransparent: TextView
     private lateinit var optWidgetAuto: TextView
     private lateinit var optWidgetTimeOfDay: TextView
-    private lateinit var tvWidgetThemeHint: TextView
     private lateinit var optLayoutHybrid: TextView
     private lateinit var optLayoutRings: TextView
     private lateinit var optLayoutBars: TextView
@@ -192,30 +212,32 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnCalibrateIslandIdle: TextView
     private lateinit var btnTestIslandDelivery: TextView
 
-    // Home views
+    // Voice Overview views
     private lateinit var swMaster: SwitchCompat
     private lateinit var tvPermStatus: TextView
     private lateinit var btnGrantPerm: TextView
     private lateinit var tvTtsStatus: TextView
     private lateinit var btnOpenTtsHome: TextView
-    private lateinit var tvHomeNetBlockStatus: TextView
-    private lateinit var swHomeNetBlock: SwitchCompat
     private lateinit var tvRuleSummary: TextView
     private lateinit var tvRecentEmpty: TextView
     private lateinit var recentLogList: LinearLayout
 
-    // Apps views
-    private lateinit var tvAppsNetBlockStatus: TextView
-    private lateinit var swAppsNetBlock: SwitchCompat
+    // Voice Apps views
     private lateinit var chipAll: TextView
     private lateinit var chipEnabled: TextView
-    private lateinit var chipNetBlocked: TextView
     private lateinit var chipBank: TextView
     private lateinit var chipImportant: TextView
     private lateinit var chipMuted: TextView
-    private lateinit var tvAppsTip: TextView
     private lateinit var tvAppsState: TextView
     private lateinit var rvApps: RecyclerView
+
+    // Connect / NetBlock views
+    private lateinit var tvNetBlockStatus: TextView
+    private lateinit var swNetBlockMaster: SwitchCompat
+    private lateinit var chipNetAll: TextView
+    private lateinit var chipNetPinned: TextView
+    private lateinit var tvNetAppsState: TextView
+    private lateinit var rvNetApps: RecyclerView
     private var syncingNetBlockSwitches = false
 
     private val vpnConsentLauncher = registerForActivityResult(
@@ -236,13 +258,13 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Bạn chưa cấp quyền VPN cục bộ để chặn mạng ứng dụng", Toast.LENGTH_SHORT).show()
         }
         refreshNetBlockUi()
-        if (appsLoaded) refreshFilteredApps(rebuildFilter = false)
+        if (appsLoaded) refreshNetFilteredApps(rebuildFilter = false)
     }
 
     private val netBlockStateListener: (Boolean) -> Unit = {
         runOnUiThread {
             refreshNetBlockUi()
-            if (appsLoaded) refreshFilteredApps(rebuildFilter = false)
+            if (appsLoaded) refreshNetFilteredApps(rebuildFilter = false)
         }
     }
 
@@ -319,6 +341,7 @@ class MainActivity : AppCompatActivity() {
         bindTabs()
         bindHomeTab()
         bindAppsTab()
+        bindConnectTab()
         bindWidgetTab()
         bindSettingsTab()
 
@@ -327,15 +350,27 @@ class MainActivity : AppCompatActivity() {
         QuickToggleTileService.addMasterStateListener(masterTileListener)
         AppNetBlockVpnService.addStateListener(netBlockStateListener)
 
-        val openTarget = intent?.getStringExtra(EXTRA_OPEN_TAB)
-        val initialTab = when (openTarget) {
-            "widget" -> Tab.WIDGET
-            "apps", "net_blocked" -> Tab.APPS
-            else -> Tab.HOME
+        if (settings.getNetBlockedPackages().isNotEmpty() || settings.getNetPinnedPackages().isNotEmpty()) {
+            setNetAppFilter(NetAppFilter.PINNED_OR_BLOCKED)
+        } else {
+            setNetAppFilter(NetAppFilter.ALL)
         }
-        switchTab(initialTab)
-        if (openTarget == "net_blocked") {
-            setAppFilter(AppFilter.NET_BLOCKED)
+
+        val openTarget = intent?.getStringExtra(EXTRA_OPEN_TAB)
+        when (openTarget) {
+            "widget" -> switchTab(Tab.WIDGET)
+            "apps" -> {
+                switchTab(Tab.VOICE)
+                switchVoiceSubTab(VoiceSubTab.APPS)
+            }
+            "net_blocked", "connect" -> {
+                switchTab(Tab.CONNECT)
+                switchConnectSubTab(ConnectSubTab.NET_BLOCK)
+            }
+            else -> {
+                switchTab(Tab.VOICE)
+                switchVoiceSubTab(VoiceSubTab.OVERVIEW)
+            }
         }
         probeTtsStatus()
         loadInstalledAppsAsync()
@@ -346,10 +381,13 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         when (intent.getStringExtra(EXTRA_OPEN_TAB)) {
             "widget" -> switchTab(Tab.WIDGET)
-            "apps" -> switchTab(Tab.APPS)
-            "net_blocked" -> {
-                switchTab(Tab.APPS)
-                setAppFilter(AppFilter.NET_BLOCKED)
+            "apps" -> {
+                switchTab(Tab.VOICE)
+                switchVoiceSubTab(VoiceSubTab.APPS)
+            }
+            "net_blocked", "connect" -> {
+                switchTab(Tab.CONNECT)
+                switchConnectSubTab(ConnectSubTab.NET_BLOCK)
             }
         }
     }
@@ -372,6 +410,7 @@ class MainActivity : AppCompatActivity() {
         renderRecentLogs()
         if (appsLoaded) {
             refreshFilteredApps()
+            refreshNetFilteredApps()
         }
         if (activeTab == Tab.WIDGET) {
             refreshWidgetTabUi()
@@ -419,46 +458,59 @@ class MainActivity : AppCompatActivity() {
 
     private fun bindTabs() {
         tvHeaderBadge = findViewById(R.id.tvHeaderBadge)
-        tvTabHome = findViewById(R.id.tvTabHome)
-        tvTabApps = findViewById(R.id.tvTabApps)
+        tvTabVoice = findViewById(R.id.tvTabVoice)
         tvTabWidget = findViewById(R.id.tvTabWidget)
-        tvTabSettings = findViewById(R.id.tvTabSettings)
-        indTabHome = findViewById(R.id.indTabHome)
-        indTabApps = findViewById(R.id.indTabApps)
+        tvTabConnect = findViewById(R.id.tvTabConnect)
+        indTabVoice = findViewById(R.id.indTabVoice)
         indTabWidget = findViewById(R.id.indTabWidget)
-        indTabSettings = findViewById(R.id.indTabSettings)
+        indTabConnect = findViewById(R.id.indTabConnect)
+        panelVoice = findViewById(R.id.panelVoice)
+        panelWidget = findViewById(R.id.panelWidget)
+        panelConnect = findViewById(R.id.panelConnect)
+
+        subTabVoiceOverview = findViewById(R.id.subTabVoiceOverview)
+        subTabVoiceApps = findViewById(R.id.subTabVoiceApps)
+        subTabVoiceSettings = findViewById(R.id.subTabVoiceSettings)
         panelHome = findViewById(R.id.panelHome)
         panelApps = findViewById(R.id.panelApps)
-        panelWidget = findViewById(R.id.panelWidget)
         panelSettings = findViewById(R.id.panelSettings)
 
-        findViewById<View>(R.id.tabHome).setOnClickListener { switchTab(Tab.HOME) }
-        findViewById<View>(R.id.tabApps).setOnClickListener { switchTab(Tab.APPS) }
+        subTabConnectNet = findViewById(R.id.subTabConnectNet)
+        subTabConnectSystem = findViewById(R.id.subTabConnectSystem)
+        panelConnectNet = findViewById(R.id.panelConnectNet)
+        panelConnectSystem = findViewById(R.id.panelConnectSystem)
+
+        findViewById<View>(R.id.tabVoice).setOnClickListener { switchTab(Tab.VOICE) }
         findViewById<View>(R.id.tabWidget).setOnClickListener { switchTab(Tab.WIDGET) }
-        findViewById<View>(R.id.tabSettings).setOnClickListener { switchTab(Tab.SETTINGS) }
+        findViewById<View>(R.id.tabConnect).setOnClickListener { switchTab(Tab.CONNECT) }
+
+        subTabVoiceOverview.setOnClickListener { switchVoiceSubTab(VoiceSubTab.OVERVIEW) }
+        subTabVoiceApps.setOnClickListener { switchVoiceSubTab(VoiceSubTab.APPS) }
+        subTabVoiceSettings.setOnClickListener { switchVoiceSubTab(VoiceSubTab.SETTINGS) }
+
+        subTabConnectNet.setOnClickListener { switchConnectSubTab(ConnectSubTab.NET_BLOCK) }
+        subTabConnectSystem.setOnClickListener { switchConnectSubTab(ConnectSubTab.SYSTEM) }
+
+        switchVoiceSubTab(VoiceSubTab.OVERVIEW)
+        switchConnectSubTab(ConnectSubTab.NET_BLOCK)
     }
 
     private fun switchTab(tab: Tab) {
         activeTab = tab
-        panelHome.visibility = if (tab == Tab.HOME) View.VISIBLE else View.GONE
-        panelApps.visibility = if (tab == Tab.APPS) View.VISIBLE else View.GONE
+        panelVoice.visibility = if (tab == Tab.VOICE) View.VISIBLE else View.GONE
         panelWidget.visibility = if (tab == Tab.WIDGET) View.VISIBLE else View.GONE
-        panelSettings.visibility = if (tab == Tab.SETTINGS) View.VISIBLE else View.GONE
+        panelConnect.visibility = if (tab == Tab.CONNECT) View.VISIBLE else View.GONE
 
-        styleTab(tvTabHome, indTabHome, tab == Tab.HOME)
-        styleTab(tvTabApps, indTabApps, tab == Tab.APPS)
+        styleTab(tvTabVoice, indTabVoice, tab == Tab.VOICE)
         styleTab(tvTabWidget, indTabWidget, tab == Tab.WIDGET)
-        styleTab(tvTabSettings, indTabSettings, tab == Tab.SETTINGS)
+        styleTab(tvTabConnect, indTabConnect, tab == Tab.CONNECT)
 
         when (tab) {
-            Tab.HOME -> {
+            Tab.VOICE -> {
                 stopWidgetTabTicker()
                 refreshStatusAndSummary()
                 renderRecentLogs()
-            }
-            Tab.APPS -> {
-                stopWidgetTabTicker()
-                refreshFilteredApps()
+                if (voiceSubTab == VoiceSubTab.APPS) refreshFilteredApps()
             }
             Tab.WIDGET -> {
                 refreshWidgetTabUi()
@@ -476,9 +528,48 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
-            Tab.SETTINGS -> {
+            Tab.CONNECT -> {
                 stopWidgetTabTicker()
+                refreshNetBlockUi()
+                refreshStatusAndSummary()
+                if (connectSubTab == ConnectSubTab.NET_BLOCK) refreshNetFilteredApps()
             }
+        }
+    }
+
+    private fun switchVoiceSubTab(sub: VoiceSubTab) {
+        voiceSubTab = sub
+        panelHome.visibility = if (sub == VoiceSubTab.OVERVIEW) View.VISIBLE else View.GONE
+        panelApps.visibility = if (sub == VoiceSubTab.APPS) View.VISIBLE else View.GONE
+        panelSettings.visibility = if (sub == VoiceSubTab.SETTINGS) View.VISIBLE else View.GONE
+
+        styleToggleOption(subTabVoiceOverview, sub == VoiceSubTab.OVERVIEW)
+        styleToggleOption(subTabVoiceApps, sub == VoiceSubTab.APPS)
+        styleToggleOption(subTabVoiceSettings, sub == VoiceSubTab.SETTINGS)
+
+        if (sub == VoiceSubTab.OVERVIEW) {
+            refreshStatusAndSummary()
+            renderRecentLogs()
+        } else if (sub == VoiceSubTab.APPS) {
+            refreshFilteredApps()
+        } else if (sub == VoiceSubTab.SETTINGS) {
+            updateAutoDismissUi()
+        }
+    }
+
+    private fun switchConnectSubTab(sub: ConnectSubTab) {
+        connectSubTab = sub
+        panelConnectNet.visibility = if (sub == ConnectSubTab.NET_BLOCK) View.VISIBLE else View.GONE
+        panelConnectSystem.visibility = if (sub == ConnectSubTab.SYSTEM) View.VISIBLE else View.GONE
+
+        styleToggleOption(subTabConnectNet, sub == ConnectSubTab.NET_BLOCK)
+        styleToggleOption(subTabConnectSystem, sub == ConnectSubTab.SYSTEM)
+
+        if (sub == ConnectSubTab.NET_BLOCK) {
+            refreshNetBlockUi()
+            refreshNetFilteredApps()
+        } else {
+            refreshStatusAndSummary()
         }
     }
 
@@ -498,22 +589,9 @@ class MainActivity : AppCompatActivity() {
         btnGrantPerm = findViewById(R.id.btnGrantPerm)
         tvTtsStatus = findViewById(R.id.tvTtsStatus)
         btnOpenTtsHome = findViewById(R.id.btnOpenTtsHome)
-        tvHomeNetBlockStatus = findViewById(R.id.tvHomeNetBlockStatus)
-        swHomeNetBlock = findViewById(R.id.swHomeNetBlock)
         tvRuleSummary = findViewById(R.id.tvRuleSummary)
         tvRecentEmpty = findViewById(R.id.tvRecentEmpty)
         recentLogList = findViewById(R.id.recentLogList)
-
-        findViewById<View>(R.id.rowHomeNetBlock).setOnClickListener {
-            switchTab(Tab.APPS)
-            if (settings.getNetBlockedPackages().isNotEmpty()) {
-                setAppFilter(AppFilter.NET_BLOCKED)
-            }
-        }
-        swHomeNetBlock.setOnCheckedChangeListener { _, checked ->
-            if (syncingNetBlockSwitches) return@setOnCheckedChangeListener
-            onMasterNetBlockToggled(checked)
-        }
 
         swMaster.isChecked = settings.masterEnabled
         swMaster.setOnCheckedChangeListener { _, isChecked ->
@@ -597,44 +675,27 @@ class MainActivity : AppCompatActivity() {
     private fun bindAppsTab() {
         val etSearch = findViewById<EditText>(R.id.etSearchApp)
         val cbSystem = findViewById<CheckBox>(R.id.cbSystemApps)
-        tvAppsNetBlockStatus = findViewById(R.id.tvAppsNetBlockStatus)
-        swAppsNetBlock = findViewById(R.id.swAppsNetBlock)
         chipAll = findViewById(R.id.chipAll)
         chipEnabled = findViewById(R.id.chipEnabled)
-        chipNetBlocked = findViewById(R.id.chipNetBlocked)
         chipBank = findViewById(R.id.chipBank)
         chipImportant = findViewById(R.id.chipImportant)
         chipMuted = findViewById(R.id.chipMuted)
-        tvAppsTip = findViewById(R.id.tvAppsTip)
         tvAppsState = findViewById(R.id.tvAppsState)
         rvApps = findViewById(R.id.rvApps)
-
-        swAppsNetBlock.setOnCheckedChangeListener { _, checked ->
-            if (syncingNetBlockSwitches) return@setOnCheckedChangeListener
-            onMasterNetBlockToggled(checked)
-        }
-        findViewById<View>(R.id.btnAddNetBlockTileApps).setOnClickListener {
-            requestAddNetBlockQuickTile()
-        }
 
         appAdapter = AppListAdapter(
             packageManager = packageManager,
             iconExecutor = bgExecutor,
             onPriorityChanged = { item, newPriority ->
                 settings.setAppPriority(item.packageName, newPriority)
-                // Keep exact current list items & positions in place until user switches view/filter.
                 refreshFilteredApps(rebuildFilter = false)
                 refreshStatusAndSummary()
             },
             onAliasClicked = { item ->
                 startActivity(AppConfigActivity.createIntent(this, item.packageName, item.rawName))
             },
-            onNetBlockToggled = { item ->
-                onAppNetBlockRowToggled(item)
-            },
-            onNetPinToggled = { item ->
-                onAppNetPinToggled(item)
-            }
+            onNetBlockToggled = { },
+            onNetPinToggled = { }
         )
 
         rvApps.layoutManager = LinearLayoutManager(this)
@@ -652,7 +713,6 @@ class MainActivity : AppCompatActivity() {
 
         chipAll.setOnClickListener { setAppFilter(AppFilter.ALL) }
         chipEnabled.setOnClickListener { setAppFilter(AppFilter.ENABLED) }
-        chipNetBlocked.setOnClickListener { setAppFilter(AppFilter.NET_BLOCKED) }
         chipBank.setOnClickListener { setAppFilter(AppFilter.BANK) }
         chipImportant.setOnClickListener { setAppFilter(AppFilter.IMPORTANT) }
         chipMuted.setOnClickListener { setAppFilter(AppFilter.MUTED) }
@@ -663,29 +723,84 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun bindConnectTab() {
+        tvNetBlockStatus = findViewById(R.id.tvNetBlockStatus)
+        swNetBlockMaster = findViewById(R.id.swNetBlockMaster)
+        chipNetAll = findViewById(R.id.chipNetAll)
+        chipNetPinned = findViewById(R.id.chipNetPinned)
+        tvNetAppsState = findViewById(R.id.tvNetAppsState)
+        rvNetApps = findViewById(R.id.rvNetApps)
+
+        val etNetSearch = findViewById<EditText>(R.id.etSearchNetApp)
+        val cbNetSystem = findViewById<CheckBox>(R.id.cbNetSystemApps)
+
+        swNetBlockMaster.setOnCheckedChangeListener { _, checked ->
+            if (syncingNetBlockSwitches) return@setOnCheckedChangeListener
+            onMasterNetBlockToggled(checked)
+        }
+        findViewById<View>(R.id.btnAddNetBlockTileApps).setOnClickListener {
+            requestAddNetBlockQuickTile()
+        }
+
+        netAppAdapter = AppListAdapter(
+            packageManager = packageManager,
+            iconExecutor = bgExecutor,
+            onPriorityChanged = { _, _ -> },
+            onAliasClicked = { item ->
+                startActivity(AppConfigActivity.createIntent(this, item.packageName, item.rawName))
+            },
+            onNetBlockToggled = { item ->
+                onAppNetBlockRowToggled(item)
+            },
+            onNetPinToggled = { item ->
+                onAppNetPinToggled(item)
+            }
+        )
+
+        rvNetApps.layoutManager = LinearLayoutManager(this)
+        rvNetApps.itemAnimator = null
+        rvNetApps.adapter = netAppAdapter
+
+        etNetSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                netSearchQuery = s?.toString()?.trim().orEmpty()
+                refreshNetFilteredApps()
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+
+        chipNetAll.setOnClickListener { setNetAppFilter(NetAppFilter.ALL) }
+        chipNetPinned.setOnClickListener { setNetAppFilter(NetAppFilter.PINNED_OR_BLOCKED) }
+
+        cbNetSystem.setOnCheckedChangeListener { _, isChecked ->
+            netShowSystemApps = isChecked
+            refreshNetFilteredApps()
+        }
+    }
+
     private fun onMasterNetBlockToggled(enable: Boolean) {
         if (!enable) {
             settings.netBlockEnabled = false
             AppNetBlockVpnService.stop(this)
             NetBlockTileService.requestSync(this)
             refreshNetBlockUi()
-            if (appsLoaded) refreshFilteredApps(rebuildFilter = false)
+            if (appsLoaded) refreshNetFilteredApps(rebuildFilter = false)
             return
         }
         val blocked = settings.getNetBlockedPackages()
         if (blocked.isEmpty()) {
             refreshNetBlockUi()
-            switchTab(Tab.APPS)
+            switchTab(Tab.CONNECT)
+            switchConnectSubTab(ConnectSubTab.NET_BLOCK)
             val hasPinned = settings.getNetPinnedPackages().isNotEmpty()
-            if (hasPinned) {
-                setAppFilter(AppFilter.NET_BLOCKED)
-            }
+            setNetAppFilter(if (hasPinned) NetAppFilter.PINNED_OR_BLOCKED else NetAppFilter.ALL)
             Toast.makeText(
                 this,
                 if (hasPinned) {
-                    "Chưa có app nào ở trạng thái chờ chặn (Wi-Fi đỏ mờ). Chạm biểu tượng Wi-Fi bên cạnh app đã ghim để chặn!"
+                    "Chưa có app nào ở trạng thái chờ chặn (Wi-Fi đỏ mờ). Chạm biểu tượng Wi-Fi bên cạnh app muốn chặn!"
                 } else {
-                    "Hãy chạm biểu tượng Wi-Fi bên cạnh Zalo, Messenger hoặc app muốn chặn trước nhé!"
+                    "Chạm biểu tượng Wi-Fi bên cạnh app muốn chặn trước nhé!"
                 },
                 Toast.LENGTH_LONG
             ).show()
@@ -700,15 +815,11 @@ class MainActivity : AppCompatActivity() {
         settings.setNetPinned(item.packageName, nextPinned)
         Toast.makeText(
             this,
-            if (nextPinned) {
-                "Đã ghim ${item.spokenName} ở mục Chặn mạng (bỏ chặn riêng vẫn giữ lại)"
-            } else {
-                "Đã bỏ ghim ${item.spokenName}"
-            },
+            if (nextPinned) "Đã ghim ${item.spokenName}" else "Đã bỏ ghim ${item.spokenName}",
             Toast.LENGTH_SHORT
         ).show()
         refreshNetBlockUi()
-        refreshFilteredApps(rebuildFilter = false)
+        refreshNetFilteredApps(rebuildFilter = false)
     }
 
     private fun onAppNetBlockRowToggled(item: AppRowItem) {
@@ -720,11 +831,7 @@ class MainActivity : AppCompatActivity() {
             val needsConsent = AppNetBlockVpnService.prepareConsentIntent(this) != null
             startOrPromptNetBlockVpn()
             if (!needsConsent) {
-                Toast.makeText(
-                    this,
-                    "Đã chặn mạng ${item.spokenName} (vẫn nhận thông báo FCM nếu app hỗ trợ)",
-                    Toast.LENGTH_SHORT
-                ).show()
+                Toast.makeText(this, "Đã chặn mạng ${item.spokenName}", Toast.LENGTH_SHORT).show()
             }
         } else {
             val remaining = settings.getNetBlockedPackages()
@@ -734,20 +841,11 @@ class MainActivity : AppCompatActivity() {
             } else if (settings.netBlockEnabled) {
                 AppNetBlockVpnService.startOrRefresh(this)
             }
-            val pinned = settings.isNetPinned(item.packageName)
-            Toast.makeText(
-                this,
-                if (pinned) {
-                    "Đã mở lại mạng cho ${item.spokenName} (vẫn giữ ghim ở mục Chặn mạng)"
-                } else {
-                    "Đã mở lại mạng cho ${item.spokenName}"
-                },
-                Toast.LENGTH_SHORT
-            ).show()
+            Toast.makeText(this, "Đã mở lại mạng ${item.spokenName}", Toast.LENGTH_SHORT).show()
         }
         NetBlockTileService.requestSync(this)
         refreshNetBlockUi()
-        refreshFilteredApps(rebuildFilter = false)
+        refreshNetFilteredApps(rebuildFilter = false)
     }
 
     private fun startOrPromptNetBlockVpn() {
@@ -780,34 +878,25 @@ class MainActivity : AppCompatActivity() {
         val summary = NetBlockPolicy.formatBlockedSummary(names)
 
         syncingNetBlockSwitches = true
-        swHomeNetBlock.isChecked = isActive
-        swAppsNetBlock.isChecked = isActive
+        swNetBlockMaster.isChecked = isActive
         syncingNetBlockSwitches = false
 
         when {
             isActive && blockedPkgs.isNotEmpty() -> {
-                tvHomeNetBlockStatus.text = "Đang chặn (${blockedPkgs.size} app): $summary · FCM vẫn mở"
-                tvHomeNetBlockStatus.setTextColor(okColor)
-                tvAppsNetBlockStatus.text = "Đang chặn ${blockedPkgs.size} app: $summary"
-                tvAppsNetBlockStatus.setTextColor(okColor)
+                tvNetBlockStatus.text = "Đang chặn ${blockedPkgs.size} app: $summary"
+                tvNetBlockStatus.setTextColor(okColor)
             }
             blockedPkgs.isNotEmpty() -> {
-                tvHomeNetBlockStatus.text = "Đang tắt · Chờ bật nhanh ${blockedPkgs.size} app ($summary)"
-                tvHomeNetBlockStatus.setTextColor(secondaryColor)
-                tvAppsNetBlockStatus.text = "Tạm tắt (đỏ mờ): $summary"
-                tvAppsNetBlockStatus.setTextColor(secondaryColor)
+                tvNetBlockStatus.text = "Tạm tắt (đỏ mờ): $summary"
+                tvNetBlockStatus.setTextColor(secondaryColor)
             }
             pinnedPkgs.isNotEmpty() -> {
-                tvHomeNetBlockStatus.text = "Đang tắt · Đã ghim ${pinnedPkgs.size} app (chưa chọn app chặn)"
-                tvHomeNetBlockStatus.setTextColor(secondaryColor)
-                tvAppsNetBlockStatus.text = "Đang tắt · Đã ghim ${pinnedPkgs.size} app (chạm Wi-Fi để chặn)"
-                tvAppsNetBlockStatus.setTextColor(secondaryColor)
+                tvNetBlockStatus.text = "Đang tắt · ${pinnedPkgs.size} app đã ghim"
+                tvNetBlockStatus.setTextColor(secondaryColor)
             }
             else -> {
-                tvHomeNetBlockStatus.text = getString(R.string.netblock_subtitle_off)
-                tvHomeNetBlockStatus.setTextColor(secondaryColor)
-                tvAppsNetBlockStatus.text = getString(R.string.netblock_subtitle_off)
-                tvAppsNetBlockStatus.setTextColor(secondaryColor)
+                tvNetBlockStatus.text = getString(R.string.netblock_subtitle_off)
+                tvNetBlockStatus.setTextColor(secondaryColor)
             }
         }
     }
@@ -1222,6 +1311,7 @@ class MainActivity : AppCompatActivity() {
                 updateDefaultRuleToggle()
                 refreshNetBlockUi()
                 refreshFilteredApps(rebuildFilter = true)
+                refreshNetFilteredApps(rebuildFilter = true)
                 refreshStatusAndSummary()
             }
         }
@@ -1231,14 +1321,17 @@ class MainActivity : AppCompatActivity() {
         appFilter = filter
         styleChip(chipAll, filter == AppFilter.ALL)
         styleChip(chipEnabled, filter == AppFilter.ENABLED)
-        styleChip(chipNetBlocked, filter == AppFilter.NET_BLOCKED)
         styleChip(chipBank, filter == AppFilter.BANK)
         styleChip(chipImportant, filter == AppFilter.IMPORTANT)
         styleChip(chipMuted, filter == AppFilter.MUTED)
-        tvAppsTip.text = getString(
-            if (filter == AppFilter.NET_BLOCKED) R.string.apps_tip_netblock else R.string.apps_tip
-        )
         refreshFilteredApps()
+    }
+
+    private fun setNetAppFilter(filter: NetAppFilter) {
+        netAppFilter = filter
+        styleChip(chipNetAll, filter == NetAppFilter.ALL)
+        styleChip(chipNetPinned, filter == NetAppFilter.PINNED_OR_BLOCKED)
+        refreshNetFilteredApps()
     }
 
     private fun styleChip(view: TextView, active: Boolean) {
@@ -1260,18 +1353,17 @@ class MainActivity : AppCompatActivity() {
 
         val rows: List<AppRowItem> = if (!rebuildFilter && displayedPackageOrder.isNotEmpty()) {
             displayedPackageOrder.mapNotNull { pkg ->
-                installedAppMap[pkg]?.let { buildAppRowItem(it) }
+                installedAppMap[pkg]?.let { buildAppRowItem(it, forNetBlock = false) }
             }
         } else {
             val query = searchQuery.lowercase(Locale.getDefault())
             val rebuilt = allInstalledApps.asSequence()
                 .filter { showSystemApps || !it.isSystem }
-                .map { buildAppRowItem(it) }
+                .map { buildAppRowItem(it, forNetBlock = false) }
                 .filter { row ->
                     when (appFilter) {
                         AppFilter.ALL -> true
                         AppFilter.ENABLED -> row.effectivePriority != AppPriority.MUTED
-                        AppFilter.NET_BLOCKED -> NetBlockPolicy.shouldAppearInNetBlockTab(row.isNetBlocked, row.isNetPinned)
                         AppFilter.BANK -> row.isBankApp
                         AppFilter.IMPORTANT -> row.effectivePriority == AppPriority.IMPORTANT
                         AppFilter.MUTED -> row.effectivePriority == AppPriority.MUTED
@@ -1284,15 +1376,8 @@ class MainActivity : AppCompatActivity() {
                         row.packageName.lowercase(Locale.getDefault()).contains(query)
                 }
                 .sortedWith(
-                    if (appFilter == AppFilter.NET_BLOCKED) {
-                        compareBy<AppRowItem> { !it.isNetPinned }
-                            .thenBy { !it.isNetBlocked }
-                            .thenBy { it.spokenName.lowercase(Locale.getDefault()) }
-                            .thenBy { it.packageName }
-                    } else {
-                        compareBy<AppRowItem> { it.spokenName.lowercase(Locale.getDefault()) }
-                            .thenBy { it.packageName }
-                    }
+                    compareBy<AppRowItem> { it.spokenName.lowercase(Locale.getDefault()) }
+                        .thenBy { it.packageName }
                 )
                 .toList()
             displayedPackageOrder = rebuilt.map { it.packageName }
@@ -1302,17 +1387,63 @@ class MainActivity : AppCompatActivity() {
         appAdapter.submitList(rows)
         if (rows.isEmpty()) {
             tvAppsState.visibility = View.VISIBLE
-            tvAppsState.text = if (appFilter == AppFilter.NET_BLOCKED && searchQuery.isEmpty()) {
-                "Chưa có app nào bị chặn hoặc ghim. Vào 'Tất cả' chạm biểu tượng Wi-Fi để chọn app."
-            } else {
-                getString(R.string.apps_empty)
-            }
+            tvAppsState.text = getString(R.string.apps_empty)
         } else {
             tvAppsState.visibility = View.GONE
         }
     }
 
-    private fun buildAppRowItem(info: InstalledAppInfo): AppRowItem {
+    private fun refreshNetFilteredApps(rebuildFilter: Boolean = true) {
+        if (!appsLoaded) {
+            tvNetAppsState.visibility = View.VISIBLE
+            tvNetAppsState.text = getString(R.string.apps_loading)
+            return
+        }
+
+        val rows: List<AppRowItem> = if (!rebuildFilter && displayedNetPackageOrder.isNotEmpty()) {
+            displayedNetPackageOrder.mapNotNull { pkg ->
+                installedAppMap[pkg]?.let { buildAppRowItem(it, forNetBlock = true) }
+            }
+        } else {
+            val query = netSearchQuery.lowercase(Locale.getDefault())
+            val rebuilt = allInstalledApps.asSequence()
+                .filter { netShowSystemApps || !it.isSystem }
+                .filter { !NetBlockPolicy.isProtectedPackage(it.packageName, packageName) }
+                .map { buildAppRowItem(it, forNetBlock = true) }
+                .filter { row ->
+                    when (netAppFilter) {
+                        NetAppFilter.ALL -> true
+                        NetAppFilter.PINNED_OR_BLOCKED ->
+                            NetBlockPolicy.shouldAppearInNetBlockTab(row.isNetBlocked, row.isNetPinned)
+                    }
+                }
+                .filter { row ->
+                    query.isEmpty() ||
+                        row.spokenName.lowercase(Locale.getDefault()).contains(query) ||
+                        row.rawName.lowercase(Locale.getDefault()).contains(query) ||
+                        row.packageName.lowercase(Locale.getDefault()).contains(query)
+                }
+                .sortedWith(
+                    compareBy<AppRowItem> { !it.isNetPinned }
+                        .thenBy { !it.isNetBlocked }
+                        .thenBy { it.spokenName.lowercase(Locale.getDefault()) }
+                        .thenBy { it.packageName }
+                )
+                .toList()
+            displayedNetPackageOrder = rebuilt.map { it.packageName }
+            rebuilt
+        }
+
+        netAppAdapter.submitList(rows)
+        if (rows.isEmpty()) {
+            tvNetAppsState.visibility = View.VISIBLE
+            tvNetAppsState.text = getString(R.string.apps_empty)
+        } else {
+            tvNetAppsState.visibility = View.GONE
+        }
+    }
+
+    private fun buildAppRowItem(info: InstalledAppInfo, forNetBlock: Boolean): AppRowItem {
         val explicit = settings.getExplicitPriority(info.packageName)
         val effective = explicit ?: settings.defaultUnlistedPriority
         val alias = settings.getCustomAlias(info.packageName)
@@ -1343,7 +1474,7 @@ class MainActivity : AppCompatActivity() {
             isNetPinned = isNetPinned,
             isNetBlockProtected = isProtected,
             isNetBlockVpnActive = vpnActive,
-            showPinControl = appFilter == AppFilter.NET_BLOCKED,
+            showPinControl = forNetBlock,
             autoDismissOverride = autoDismissSec,
             autoDismissOnlyUnlockedOverride = autoDismissUnlocked
         )
@@ -1385,11 +1516,11 @@ class MainActivity : AppCompatActivity() {
     private fun updateAutoDismissUi() {
         tvAutoDismissValue.text = AutoDismissEvaluator.formatSecondsLabel(settings.autoDismissSeconds)
         val overrideCount = settings.countAppsWithAutoDismissOverride()
-        val baseDesc = getString(R.string.setting_auto_dismiss_desc)
-        tvAutoDismissDesc.text = if (overrideCount > 0) {
-            "$baseDesc · Đang có $overrideCount app chỉnh riêng"
+        if (overrideCount > 0) {
+            tvAutoDismissDesc.visibility = View.VISIBLE
+            tvAutoDismissDesc.text = "$overrideCount app chỉnh riêng"
         } else {
-            baseDesc
+            tvAutoDismissDesc.visibility = View.GONE
         }
         if (swAutoDismissOnlyUnlocked.isChecked != settings.autoDismissOnlyUnlocked) {
             swAutoDismissOnlyUnlocked.isChecked = settings.autoDismissOnlyUnlocked
@@ -1508,7 +1639,7 @@ class MainActivity : AppCompatActivity() {
             if (sbm != null) {
                 sbm.requestAddTileService(
                     ComponentName(this, QuickToggleTileService::class.java),
-                    getString(R.string.app_name),
+                    getString(R.string.tile_voice_label),
                     Icon.createWithResource(this, R.drawable.ic_notif_small),
                     mainExecutor
                 ) { resultCode ->
@@ -1633,7 +1764,7 @@ class MainActivity : AppCompatActivity() {
                     pendingUpdateInfo = info
                     AlertDialog.Builder(this)
                         .setTitle("Cấp quyền cài bản cập nhật")
-                        .setMessage("Bật 'Cho phép từ nguồn này' cho Đọc Thông Báo 1 lần để cập nhật trực tiếp trong app.")
+                        .setMessage("Bật 'Cho phép từ nguồn này' cho Tiện Ích 1 lần để cập nhật trực tiếp trong app.")
                         .setPositiveButton("Mở cài đặt") { _, _ ->
                             AppUpdater.openInstallPermissionSettings(this)
                         }
@@ -1700,7 +1831,6 @@ class MainActivity : AppCompatActivity() {
         optWidgetTransparent = findViewById(R.id.optWidgetTransparent)
         optWidgetAuto = findViewById(R.id.optWidgetAuto)
         optWidgetTimeOfDay = findViewById(R.id.optWidgetTimeOfDay)
-        tvWidgetThemeHint = findViewById(R.id.tvWidgetThemeHint)
         optLayoutHybrid = findViewById(R.id.optLayoutHybrid)
         optLayoutRings = findViewById(R.id.optLayoutRings)
         optLayoutBars = findViewById(R.id.optLayoutBars)
@@ -1989,27 +2119,6 @@ class MainActivity : AppCompatActivity() {
         styleToggleOption(optWidgetTransparent, style == WidgetThemeStyle.TRANSPARENT)
         styleToggleOption(optWidgetAuto, style == WidgetThemeStyle.AUTO)
         styleToggleOption(optWidgetTimeOfDay, style == WidgetThemeStyle.TIME_OF_DAY)
-
-        when (style) {
-            WidgetThemeStyle.TIME_OF_DAY -> {
-                val slot = WidgetColorPalette.timeOfDaySlot(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
-                tvWidgetThemeHint.visibility = View.VISIBLE
-                tvWidgetThemeHint.text = "Đang áp dụng: ${slot.labelVi} (tự đổi Bình minh · Ban ngày · Hoàng hôn · Ban đêm)"
-            }
-            WidgetThemeStyle.TRANSPARENT -> {
-                val wpLight = HomeInfoWidgetProvider.isWallpaperLight(this)
-                val wpDesc = when (wpLight) {
-                    true -> "Hình nền SÁNG → chữ tối kính trong suốt"
-                    false -> "Hình nền TỐI → chữ sáng kính trong suốt"
-                    null -> "Tự nhận diện theo giao diện sáng/tối của máy"
-                }
-                tvWidgetThemeHint.visibility = View.VISIBLE
-                tvWidgetThemeHint.text = "Trong suốt thích ứng: $wpDesc"
-            }
-            else -> {
-                tvWidgetThemeHint.visibility = View.GONE
-            }
-        }
     }
 
     private fun updateWidgetLayoutToggle() {

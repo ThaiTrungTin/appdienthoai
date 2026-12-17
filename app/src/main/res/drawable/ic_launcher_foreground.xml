@@ -4,21 +4,24 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Minimal crisp speaker silhouette -->
+    <!-- Top-left rounded utility block -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M36,46 L46,46 L57,36 L57,72 L46,62 L36,62 Z" />
-    <!-- Two simple sound arcs -->
+        android:pathData="M37,32 H46 A5,5 0 0,1 51,37 V46 A5,5 0 0,1 46,51 H37 A5,5 0 0,1 32,46 V37 A5,5 0 0,1 37,32 Z" />
+    <!-- Top-right smart accent orb -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M64,46 C68,50 68,58 64,62"
-        android:strokeWidth="3.5"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
+        android:fillColor="#38BDF8"
+        android:pathData="M66.5,32 A9.5,9.5 0 1,0 66.5,51 A9.5,9.5 0 1,0 66.5,32 Z" />
+    <!-- Inner subtle highlight ring inside orb -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M71,40 C78,47 78,61 71,68"
-        android:strokeWidth="3.5"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M66.5,38 A3.5,3.5 0 1,0 66.5,45 A3.5,3.5 0 1,0 66.5,38 Z" />
+    <!-- Bottom-left rounded utility block -->
+    <path
+        android:fillColor="#DBEAFE"
+        android:pathData="M37,57 H46 A5,5 0 0,1 51,62 V71 A5,5 0 0,1 46,76 H37 A5,5 0 0,1 32,71 V62 A5,5 0 0,1 37,57 Z" />
+    <!-- Bottom-right rounded utility block -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62,57 H71 A5,5 0 0,1 76,62 V71 A5,5 0 0,1 71,76 H62 A5,5 0 0,1 57,71 V62 A5,5 0 0,1 62,57 Z" />
 </vector>

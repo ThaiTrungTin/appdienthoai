@@ -4,7 +4,18 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- Crossed-out VPN Key (Chìa khóa gạch chéo) for Quick Settings Control Center tile -->
+    <!-- Key bow (left circle with clean keyhole) below-left of diagonal slash -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M23.64,7c-0.45,-0.34 -4.93,-4 -11.64,-4 -1.5,0 -2.89,0.19 -4.15,0.48L18.18,13.8 23.64,7zM17.04,15.22L3.27,1.44 2,2.72l2.05,2.06C1.91,5.76 0.59,6.82 0.36,7l11.63,14.49 0.01,0.01 0.01,-0.01 3.9,-4.86 3.32,3.32 1.27,-1.27 -3.46,-3.46z" />
+        android:fillType="evenOdd"
+        android:pathData="M7,7 A5,5 0 1,0 12,12 L7,7 Z M7,10 A2,2 0 1,0 7,14 A2,2 0 1,0 7,10 Z" />
+    <!-- Key shaft + tooth above-right of diagonal slash (crisp 45° separation) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13.4,10 H22.8 V13.8 H21.5 V16.1 H19.5 V13.8 H17.2 L13.4,10 Z" />
+    <!-- Centered crisp diagonal slash bar -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M3.51,2.10 L21.90,20.49 L20.49,21.90 L2.10,3.51 Z" />
 </vector>

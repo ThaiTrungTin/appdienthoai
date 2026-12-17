@@ -11,8 +11,8 @@ android {
         applicationId = "com.thaitrungtin.docthongbao"
         minSdk = 26
         targetSdk = 35
-        versionCode = 39
-        versionName = "2.19.0"
+        versionCode = 40
+        versionName = "2.20.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -11,7 +11,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Section: Live Preview -->
+        <!-- Live Preview -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -38,7 +38,6 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Framed Live Widget Preview -->
         <FrameLayout
             android:id="@+id/widgetPreviewFrame"
             android:layout_width="match_parent"
@@ -91,7 +90,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Section: Theme & Appearance -->
+        <!-- Theme & Layout -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -204,15 +203,6 @@
             </LinearLayout>
 
             <TextView
-                android:id="@+id/tvWidgetThemeHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:textColor="@color/text_secondary"
-                android:textSize="11.5sp"
-                android:visibility="gone" />
-
-            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
@@ -262,17 +252,9 @@
                     android:text="@string/widget_layout_bars"
                     android:textSize="12sp" />
             </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/widget_tap_hint"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Section: Smart Dynamic Island (Primary - Camera Cutout Capsule) -->
+        <!-- Dynamic Island -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -291,7 +273,6 @@
             android:background="@drawable/bg_card"
             android:orientation="vertical">
 
-            <!-- Master Toggle -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -299,29 +280,15 @@
                 android:orientation="horizontal"
                 android:padding="14dp">
 
-                <LinearLayout
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/island_master_title"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/island_master_desc"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-                </LinearLayout>
+                    android:text="@string/island_master_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/swIslandEnabled"
@@ -334,7 +301,6 @@
                 android:layout_height="1dp"
                 android:background="@color/border_line" />
 
-            <!-- Accessibility Permission Row (Primary - hugs punch-hole camera inside status bar) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -386,7 +352,6 @@
                 android:layout_height="1dp"
                 android:background="@color/border_line" />
 
-            <!-- Fallback Overlay Permission Row -->
             <LinearLayout
                 android:id="@+id/rowIslandOverlayPerm"
                 android:layout_width="match_parent"
@@ -438,14 +403,12 @@
                 android:layout_height="1dp"
                 android:background="@color/border_line" />
 
-            <!-- Sub-options Container -->
             <LinearLayout
                 android:id="@+id/islandOptionsContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- Delivery & Ride-Hailing Toggle -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -453,29 +416,14 @@
                     android:orientation="horizontal"
                     android:padding="14dp">
 
-                    <LinearLayout
+                    <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/island_opt_delivery"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="@string/island_opt_delivery_desc"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="12sp" />
-                    </LinearLayout>
+                        android:text="@string/island_opt_delivery"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
 
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/swIslandDelivery"
@@ -488,7 +436,6 @@
                     android:layout_height="1dp"
                     android:background="@color/border_line" />
 
-                <!-- Music on Island Toggle -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -496,29 +443,14 @@
                     android:orientation="horizontal"
                     android:padding="14dp">
 
-                    <LinearLayout
+                    <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/island_opt_music"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="@string/island_opt_music_desc"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="12sp" />
-                    </LinearLayout>
+                        android:text="@string/island_opt_music"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
 
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/swIslandMusic"
@@ -531,7 +463,6 @@
                     android:layout_height="1dp"
                     android:background="@color/border_line" />
 
-                <!-- Idle Capsule Toggle -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -539,29 +470,14 @@
                     android:orientation="horizontal"
                     android:padding="14dp">
 
-                    <LinearLayout
+                    <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/island_opt_idle"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="@string/island_opt_idle_desc"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="12sp" />
-                    </LinearLayout>
+                        android:text="@string/island_opt_idle"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
 
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/swIslandAlwaysIdle"
@@ -574,7 +490,6 @@
                     android:layout_height="1dp"
                     android:background="@color/border_line" />
 
-                <!-- Device-Matched Calibration Row + Demo Button -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -607,7 +522,6 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Chưa đo (đang tự căn theo lỗ camera)"
                                 android:textColor="@color/text_secondary"
                                 android:textSize="12sp" />
                         </LinearLayout>
@@ -649,7 +563,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Kích thước khi không phát nhạc"
+                                android:text="Kích thước khi không nhạc"
                                 android:textColor="@color/text_primary"
                                 android:textSize="13.5sp"
                                 android:textStyle="bold" />
@@ -659,7 +573,6 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Mặc định gọn quanh lỗ camera"
                                 android:textColor="@color/text_secondary"
                                 android:textSize="12sp" />
                         </LinearLayout>
@@ -697,7 +610,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Section: Pass-Through Lockscreen Widget + Ride/Delivery Live Card -->
+        <!-- Lockscreen Widget -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -723,29 +636,15 @@
                 android:orientation="horizontal"
                 android:padding="14dp">
 
-                <LinearLayout
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/lockscreen_widget_title"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/lockscreen_widget_desc"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-                </LinearLayout>
+                    android:text="@string/lockscreen_widget_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/swLockscreenWidget"
@@ -765,29 +664,14 @@
                 android:orientation="horizontal"
                 android:padding="14dp">
 
-                <LinearLayout
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/lockscreen_delivery_title"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/lockscreen_delivery_desc"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-                </LinearLayout>
+                    android:text="@string/lockscreen_delivery_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/swLockscreenDelivery"
@@ -817,7 +701,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Vị trí &amp; Độ đậm nền kính"
+                        android:text="Vị trí &amp; Độ đậm nền"
                         android:textColor="@color/text_primary"
                         android:textSize="13.5sp"
                         android:textStyle="bold" />
@@ -827,7 +711,6 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Vị trí 9% · Nền kính 74% · Xuyên chạm 100%"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -848,7 +731,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Section: Native Xiaomi HyperIsland (Optional Secondary Mode) -->
+        <!-- Native Xiaomi HyperIsland -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -874,29 +757,15 @@
                 android:orientation="horizontal"
                 android:padding="14dp">
 
-                <LinearLayout
+                <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/hyperisland_native_title"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/hyperisland_native_desc"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
-                </LinearLayout>
+                    android:text="@string/hyperisland_native_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/swHyperIslandNative"
@@ -926,7 +795,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Quyền Xiaomi HyperIsland / Live Updates"
+                        android:text="Quyền HyperIsland"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 
@@ -976,7 +845,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:paddingVertical="10dp"
-                    android:text="Gửi thẻ lên HyperIsland"
+                    android:text="Gửi thẻ thử"
                     android:textColor="@color/text_primary"
                     android:textSize="12.5sp"
                     android:textStyle="bold" />
@@ -999,7 +868,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Section: Device Status & Permissions -->
+        <!-- Device Status & Permissions -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -1018,7 +887,6 @@
             android:background="@drawable/bg_card"
             android:orientation="vertical">
 
-            <!-- Headset live status row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1047,7 +915,6 @@
                 android:layout_height="1dp"
                 android:background="@color/border_line" />
 
-            <!-- RAM & Storage live status row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1075,7 +942,6 @@
                 android:layout_height="1dp"
                 android:background="@color/border_line" />
 
-            <!-- Weather update status row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1103,7 +969,6 @@
                 android:layout_height="1dp"
                 android:background="@color/border_line" />
 
-            <!-- Location permission row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1154,7 +1019,6 @@
                 android:layout_height="1dp"
                 android:background="@color/border_line" />
 
-            <!-- Bluetooth permission row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1205,7 +1069,6 @@
                 android:layout_height="1dp"
                 android:background="@color/border_line" />
 
-            <!-- Calendar permission row (birthdays & personal events for flipping date area) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1252,14 +1115,8 @@
             </LinearLayout>
         </LinearLayout>
 
-        <TextView
+        <View
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="16dp"
-            android:gravity="center"
-            android:text="@string/widget_battery_note"
-            android:textColor="@color/text_muted"
-            android:textSize="12sp" />
+            android:layout_height="20dp" />
     </LinearLayout>
 </ScrollView>

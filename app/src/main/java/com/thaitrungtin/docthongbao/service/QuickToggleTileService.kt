@@ -69,7 +69,7 @@ class QuickToggleTileService : TileService() {
         val hasAccess = NotificationReaderService.hasNotificationAccess(this)
 
         tile.icon = Icon.createWithResource(this, R.drawable.ic_notif_small)
-        tile.label = getString(R.string.app_name)
+        tile.label = getString(R.string.tile_voice_label)
 
         when {
             !hasAccess -> {
