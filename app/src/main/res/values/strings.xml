@@ -15,6 +15,8 @@
     <string name="netblock_tile_label">Chặn mạng</string>
     <string name="netblock_title">Chặn mạng ứng dụng (Ẩn thân)</string>
     <string name="netblock_subtitle_off">Chạm biểu tượng Wi-Fi bên cạnh app để tắt Wi-Fi/4G (vẫn nhận thông báo FCM)</string>
+    <string name="netblock_pin_desc">Ghim vào danh sách Chặn mạng</string>
+    <string name="btn_add_netblock_tile_short">＋ Thêm nút Chặn mạng lên thanh kéo xuống</string>
     <string name="hyperisland_channel_name">Xiaomi HyperIsland · Live Updates</string>
     <string name="hyperisland_channel_desc">Đẩy thẻ Thông báo chưa đọc, Tai nghe, Nhiệt độ và nút mở Widget lên Xiaomi HyperIsland gốc (không rung, không chuông)</string>
     <string name="section_hyperisland_native">Xiaomi HyperIsland gốc (Tùy chọn phụ)</string>
@@ -108,7 +110,8 @@
     <string name="filter_important">Q.Trọng</string>
     <string name="filter_muted">Đã tắt</string>
     <string name="show_system_apps">Hệ thống</string>
-    <string name="apps_tip">Chạm tên app để chỉnh riêng · Chạm biểu tượng Wi-Fi để ngắt mạng riêng app đó (Ẩn thân).</string>
+    <string name="apps_tip">Chạm tên app để chỉnh riêng · Chạm Wi-Fi để ngắt mạng · Nhấn giữ Wi-Fi để ghim vào mục Chặn mạng.</string>
+    <string name="apps_tip_netblock">Ghim để giữ app luôn ở đây kể cả khi mở mạng riêng · Nút kéo xuống / công tắc Ẩn thân chỉ bật tắt các app có Wi-Fi đỏ mờ.</string>
     <string name="apps_loading">Đang tải danh sách ứng dụng…</string>
     <string name="apps_empty">Không tìm thấy ứng dụng phù hợp.</string>
 
@@ -211,6 +214,8 @@
     <string name="section_system">Hệ thống</string>
     <string name="setting_add_qs_tile">Thêm nút Bật/Tắt nhanh lên thanh vuốt xuống</string>
     <string name="setting_add_qs_tile_desc">Bật/tắt toàn bộ giọng đọc chỉ với 1 chạm trong Trung tâm điều khiển</string>
+    <string name="setting_add_netblock_tile">Thêm nút Chặn mạng lên thanh vuốt xuống</string>
+    <string name="setting_add_netblock_tile_desc">Bật/tắt Chặn mạng (Ẩn thân) chỉ với 1 chạm trong Trung tâm điều khiển (áp dụng cho các app Wi-Fi đỏ mờ)</string>
     <string name="setting_autostart">Cho phép tự khởi chạy (Oppo / Xiaomi / Vivo)</string>
     <string name="setting_autostart_desc">Bật 1 lần để tắt app hoặc khởi động lại máy vẫn tự đọc bình thường</string>
     <string name="setting_hide_keepalive_notif">Ẩn biểu tượng thông báo nền</string>

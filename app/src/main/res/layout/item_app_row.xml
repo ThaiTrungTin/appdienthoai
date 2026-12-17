@@ -54,11 +54,25 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
+        <!-- 1-tap Pin to Chặn mạng tab (shown in Chặn mạng tab) -->
+        <ImageView
+            android:id="@+id/btnAppPin"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/netblock_pin_desc"
+            android:focusable="true"
+            android:padding="6dp"
+            android:src="@drawable/ic_pin_outline"
+            android:visibility="gone" />
+
         <!-- 1-tap Wi-Fi / 4G Per-App Network Block Toggle -->
         <ImageView
             android:id="@+id/btnAppNetBlock"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:layout_marginEnd="6dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
@@ -69,6 +83,7 @@
 
         <!-- Clean 3-state text selector: Tắt | Thường | Q.Trọng -->
         <LinearLayout
+            android:id="@+id/prioritySegmentGroup"
             android:layout_width="wrap_content"
             android:layout_height="32dp"
             android:background="@drawable/bg_segment_group"

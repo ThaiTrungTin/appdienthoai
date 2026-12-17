@@ -1435,6 +1435,45 @@ class NotificationCoreTest {
             "Messenger, Telegram và +2 app khác",
             NetBlockPolicy.formatBlockedSummary(listOf("Messenger", "Telegram", "WhatsApp", "Zalo"))
         )
+
+        // Pin vs Temporary (faded-red) state separation:
+        // 1. Queued + master ON -> ACTIVE_BLOCKED (solid red)
+        assertEquals(
+            NetBlockItemState.ACTIVE_BLOCKED,
+            NetBlockPolicy.resolveItemState(isBlocked = true, isPinned = true, isMasterActive = true)
+        )
+        assertEquals(
+            NetBlockItemState.ACTIVE_BLOCKED,
+            NetBlockPolicy.resolveItemState(isBlocked = true, isPinned = false, isMasterActive = true)
+        )
+        // 2. Queued + master OFF -> PAUSED_TEMPORARY (faded red — toggled by Quick Tile / Master switch)
+        assertEquals(
+            NetBlockItemState.PAUSED_TEMPORARY,
+            NetBlockPolicy.resolveItemState(isBlocked = true, isPinned = false, isMasterActive = false)
+        )
+        assertEquals(
+            NetBlockItemState.PAUSED_TEMPORARY,
+            NetBlockPolicy.resolveItemState(isBlocked = true, isPinned = true, isMasterActive = false)
+        )
+        // 3. Pinned + individually unblocked -> PINNED_ONLINE (stays in tab, untouched by Master ON/OFF!)
+        assertEquals(
+            NetBlockItemState.PINNED_ONLINE,
+            NetBlockPolicy.resolveItemState(isBlocked = false, isPinned = true, isMasterActive = true)
+        )
+        assertEquals(
+            NetBlockItemState.PINNED_ONLINE,
+            NetBlockPolicy.resolveItemState(isBlocked = false, isPinned = true, isMasterActive = false)
+        )
+        // 4. Neither blocked nor pinned -> NONE
+        assertEquals(
+            NetBlockItemState.NONE,
+            NetBlockPolicy.resolveItemState(isBlocked = false, isPinned = false, isMasterActive = false)
+        )
+        // 5. Tab visibility: both blocked/faded-red AND pinned-online stay visible in Chặn mạng tab
+        assertTrue(NetBlockPolicy.shouldAppearInNetBlockTab(isBlocked = true, isPinned = false))
+        assertTrue(NetBlockPolicy.shouldAppearInNetBlockTab(isBlocked = false, isPinned = true))
+        assertTrue(NetBlockPolicy.shouldAppearInNetBlockTab(isBlocked = true, isPinned = true))
+        assertFalse(NetBlockPolicy.shouldAppearInNetBlockTab(isBlocked = false, isPinned = false))
     }
 
     @Test

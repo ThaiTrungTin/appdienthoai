@@ -136,6 +136,26 @@ class AppSettings(context: Context) {
         prefs.edit().putStringSet(KEY_NET_BLOCK_PACKAGES, clean).apply()
     }
 
+    /**
+     * Apps pinned inside the "Chặn mạng" list so they stay visible even when individually unblocked.
+     * Pinned-but-unblocked apps are NOT affected by the Master Stealth switch or Quick Tile.
+     */
+    fun getNetPinnedPackages(): Set<String> {
+        val stored = prefs.getStringSet(KEY_NET_PINNED_PACKAGES, null) ?: return emptySet()
+        return stored.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun isNetPinned(packageName: String): Boolean =
+        packageName in getNetPinnedPackages()
+
+    fun setNetPinned(packageName: String, pinned: Boolean) {
+        val pkg = packageName.trim()
+        if (pkg.isEmpty()) return
+        val next = HashSet<String>(getNetPinnedPackages())
+        if (pinned) next.add(pkg) else next.remove(pkg)
+        prefs.edit().putStringSet(KEY_NET_PINNED_PACKAGES, next).apply()
+    }
+
     // Auto-Dismiss Notifications ("Tự gạt thông báo sau X giây") — global & per-app
     var autoDismissSeconds: Int
         get() = prefs.getInt(KEY_AUTO_DISMISS_SEC, 0).coerceIn(0, 300)
@@ -380,6 +400,7 @@ class AppSettings(context: Context) {
         private const val KEY_BANK_SKIP_PROMOS = "bank_skip_promos"
         private const val KEY_NET_BLOCK_ENABLED = "net_block_enabled"
         private const val KEY_NET_BLOCK_PACKAGES = "net_block_packages"
+        private const val KEY_NET_PINNED_PACKAGES = "net_pinned_packages"
         private const val KEY_AUTO_DISMISS_SEC = "auto_dismiss_seconds"
         private const val KEY_AUTO_DISMISS_ONLY_UNLOCKED = "auto_dismiss_only_unlocked"
         private const val PREFIX_PRIORITY = "prio_"

@@ -1,5 +1,19 @@
 package com.thaitrungtin.docthongbao.core
 
+enum class NetBlockItemState {
+    /** Actively blocked by the local VPN right now (solid red Wi-Fi). */
+    ACTIVE_BLOCKED,
+
+    /** Queued in the temporary block list while master switch is OFF (faded red Wi-Fi). */
+    PAUSED_TEMPORARY,
+
+    /** Pinned to stay visible in the NetBlock tab, currently allowed online (grey Wi-Fi + pin). */
+    PINNED_ONLINE,
+
+    /** Neither blocked nor pinned. */
+    NONE
+}
+
 /**
  * Pure-Kotlin policy & safety filter for the Local-Only Per-App Network Blocker (VpnService).
  *
@@ -35,6 +49,26 @@ object NetBlockPolicy {
         if (pkg.isEmpty() || pkg == ownPackageName) return true
         return pkg in NEVER_BLOCK_PACKAGES
     }
+
+    /**
+     * Resolves display & control state for an app row.
+     * Note: Master toggle / Quick Settings tile ONLY activates apps with [isBlocked] == true
+     * (PAUSED_TEMPORARY <-> ACTIVE_BLOCKED), and NEVER blocks [PINNED_ONLINE] apps!
+     */
+    fun resolveItemState(
+        isBlocked: Boolean,
+        isPinned: Boolean,
+        isMasterActive: Boolean
+    ): NetBlockItemState = when {
+        isBlocked && isMasterActive -> NetBlockItemState.ACTIVE_BLOCKED
+        isBlocked -> NetBlockItemState.PAUSED_TEMPORARY
+        isPinned -> NetBlockItemState.PINNED_ONLINE
+        else -> NetBlockItemState.NONE
+    }
+
+    /** Both actively/temporarily blocked apps AND pinned apps remain visible in the Chặn mạng tab. */
+    fun shouldAppearInNetBlockTab(isBlocked: Boolean, isPinned: Boolean): Boolean =
+        isBlocked || isPinned
 
     /**
      * Filters user-selected packages to a deterministic, safe list of installed packages

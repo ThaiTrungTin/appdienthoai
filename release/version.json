@@ -1,6 +1,6 @@
 {
-  "versionCode": 38,
-  "versionName": "2.18.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.18.0.apk",
-  "notes": "- Tính năng mới: Tự gạt thông báo sau X giây (3 / 5 / 10 / 15 / 30 / 60 giây) với đầy đủ 2 luồng cài đặt:\n  1. Chỉnh chung + ngoại lệ từng app: Vào tab Cài đặt → Tự gạt thông báo để đặt thời gian chung, đồng thời vào tab Ứng dụng → chạm tên bất kỳ app nào để đặt thời gian riêng (hoạt động cả khi đã tắt đọc giọng app đó, ví dụ Shopee/TikTok tự gạt 5s) hoặc chọn 'Không gạt (giữ lại)' cho Zalo, Outlook, Ngân hàng.\n  2. Chọn điều kiện màn hình: Công tắc 'Chỉ tự gạt khi đang mở khóa màn hình' (mặc định BẬT để giữ nguyên thông báo lúc khóa màn hình, hoặc tắt để tự gạt cả lúc khóa màn hình — có thể chỉnh riêng từng app).\n- An toàn tuyệt đối: Luôn giữ nguyên cuộc gọi, báo thức, tải xuống, điều hướng, trình phát nhạc, dịch vụ nền; tự kiểm tra lại trạng thái khóa màn hình trước khi gạt và không bao giờ cắt ngang giọng đọc đang phát."
+  "versionCode": 39,
+  "versionName": "2.19.0",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.19.0.apk",
+  "notes": "- Thêm nút nhanh 'Chặn mạng' lên thanh kéo xuống (Trung tâm điều khiển): Bấm '＋ Thêm nút Chặn mạng lên thanh kéo xuống' ngay trong mục Ứng dụng (hoặc tab Cài đặt → Hệ thống) để đưa nút bật/tắt 1 chạm lên bảng tiện ích kéo xuống, tự đồng bộ tức thì 2 chiều với công tắc Chặn mạng (Ẩn thân) trong app.\n- Thêm chức năng Ghim trong mục Chặn mạng: Khi ghim 1 app (chạm biểu tượng ghim ở tab Chặn mạng hoặc nhấn giữ biểu tượng Wi-Fi ở bất kỳ tab nào), kể cả khi bạn tắt chặn mạng riêng app đó (chuyển về Wi-Fi xám) thì app vẫn nằm cố định trong mục Chặn mạng để lần sau bật lại 1 chạm.\n- Tách bạch rõ trạng thái Ghim vs Tạm thời (Wi-Fi đỏ mờ): Công tắc Ẩn thân và nút kéo xuống trên thanh thông báo chỉ bật/tắt nhóm app đang ở trạng thái chờ (Wi-Fi đỏ mờ ↔ đỏ đậm), hoàn toàn không tự chặn lại các app đã ghim nhưng đang mở mạng riêng."
 }

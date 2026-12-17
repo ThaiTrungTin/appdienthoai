@@ -68,6 +68,7 @@ class AppNetBlockVpnService : VpnService() {
 
         startForegroundStatus(effective)
         setRunningState(true, effective.size)
+        NetBlockTileService.requestSync(this)
         return START_STICKY
     }
 
@@ -81,6 +82,7 @@ class AppNetBlockVpnService : VpnService() {
     override fun onDestroy() {
         stopDrainAndCloseTun()
         setRunningState(false, 0)
+        NetBlockTileService.requestSync(this)
         super.onDestroy()
     }
 
@@ -171,6 +173,7 @@ class AppNetBlockVpnService : VpnService() {
     private fun tearDownVpnAndStop() {
         stopDrainAndCloseTun()
         setRunningState(false, 0)
+        NetBlockTileService.requestSync(this)
         runCatching {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         }
@@ -306,6 +309,7 @@ class AppNetBlockVpnService : VpnService() {
             val appCtx = context.applicationContext
             if (!isRunning) {
                 setRunningState(false, 0)
+                NetBlockTileService.requestSync(appCtx)
                 return
             }
             val intent = Intent(appCtx, AppNetBlockVpnService::class.java).apply {
@@ -313,6 +317,7 @@ class AppNetBlockVpnService : VpnService() {
             }
             runCatching { appCtx.startService(intent) }
                 .onFailure { runCatching { appCtx.stopService(intent) } }
+            NetBlockTileService.requestSync(appCtx)
         }
     }
 }

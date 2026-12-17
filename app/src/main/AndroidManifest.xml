@@ -200,7 +200,7 @@
         <service
             android:name=".service.NetBlockTileService"
             android:exported="true"
-            android:icon="@drawable/ic_net_blocked"
+            android:icon="@drawable/ic_tile_netblock"
             android:label="@string/netblock_tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
