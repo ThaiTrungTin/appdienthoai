@@ -355,6 +355,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             setNetAppFilter(NetAppFilter.ALL)
         }
+        switchVoiceSubTab(VoiceSubTab.OVERVIEW)
+        switchConnectSubTab(ConnectSubTab.NET_BLOCK)
 
         val openTarget = intent?.getStringExtra(EXTRA_OPEN_TAB)
         when (openTarget) {
@@ -490,9 +492,6 @@ class MainActivity : AppCompatActivity() {
 
         subTabConnectNet.setOnClickListener { switchConnectSubTab(ConnectSubTab.NET_BLOCK) }
         subTabConnectSystem.setOnClickListener { switchConnectSubTab(ConnectSubTab.SYSTEM) }
-
-        switchVoiceSubTab(VoiceSubTab.OVERVIEW)
-        switchConnectSubTab(ConnectSubTab.NET_BLOCK)
     }
 
     private fun switchTab(tab: Tab) {

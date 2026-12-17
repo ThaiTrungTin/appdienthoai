@@ -1,6 +1,6 @@
 {
-  "versionCode": 40,
-  "versionName": "2.20.0",
-  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.20.0.apk",
-  "notes": "- Đổi tên ứng dụng thành Tiện Ích cùng logo mới tối giản (giữ nguyên mã gói và chữ ký số nên cài đè trực tiếp không mất cài đặt hay quyền).\n- Sắp xếp lại toàn bộ giao diện gọn gàng theo đúng 3 luồng: Đọc thông báo (Tổng quan · Ứng dụng · Cài đặt), Widget (Widget · Đảo thông minh · Màn hình khóa), và Cài đặt kết nối (Chặn mạng & Ghim · Hệ thống).\n- Đổi biểu tượng nút Chặn mạng trên thanh kéo xuống thành chìa khóa gạch chéo sắc nét.\n- Lược bỏ toàn bộ các dòng chú thích rườm rà trên tất cả các màn hình cho gọn sạch, dễ nhìn."
+  "versionCode": 41,
+  "versionName": "2.20.1",
+  "apkUrl": "https://raw.githubusercontent.com/ThaiTrungTin/appdienthoai/main/release/DocThongBao-v2.20.1.apk",
+  "notes": "- Bản vá khẩn: Sửa lỗi văng app khi mở giao diện chính ở v2.20.0 (đảm bảo toàn bộ giao diện 3 luồng Đọc thông báo · Widget · Cài đặt kết nối khởi tạo đầy đủ trước khi chuyển tab)."
 }
